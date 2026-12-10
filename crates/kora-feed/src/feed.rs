@@ -73,7 +73,10 @@ pub fn parse_feed_bytes(url: &str, bytes: &[u8]) -> Result<(ParsedFeed, Vec<Pars
                         .iter()
                         .find_map(|c| c.duration.map(|d| d.as_secs()))
                 }),
-                published: entry.published.map(|dt| dt.to_rfc2822()),
+                published: entry
+                    .published
+                    .as_ref()
+                    .map(|dt| dt.timestamp().strftime("%a, %-d %b %Y %T %z").to_string()),
                 chapters: item_chapters.get(idx).cloned().unwrap_or_default(),
             })
         })
@@ -109,6 +112,7 @@ mod tests {
 <enclosure url="https://example.com/video.mp4" type="video/mp4" length="1"/>
 </item>
 <item><title>Audio</title>
+<pubDate>Tue, 2 Jan 2024 01:30:00 +0200</pubDate>
 <enclosure url="https://example.com/audio.mp3" type="audio/mpeg" length="2"/>
 <psc:chapters>
 <psc:chapter start="00:00:00" title="Intro"/>
@@ -126,6 +130,10 @@ mod tests {
         assert_eq!(episodes.len(), 2);
         assert_eq!(episodes[0].title, "Audio");
         assert_eq!(episodes[0].audio_url, "https://example.com/audio.mp3");
+        assert_eq!(
+            episodes[0].published.as_deref(),
+            Some("Mon, 1 Jan 2024 23:30:00 +0000")
+        );
         assert_eq!(episodes[0].chapters.len(), 2);
         assert_eq!(episodes[0].chapters[1].start_ms, 330_000);
         assert_eq!(

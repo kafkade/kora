@@ -12,5 +12,5 @@ serde = ["dep:serde"]
 
 [dependencies]
 anyhow = "1"
-feed-rs = "2"
+feed-rs = "3"
 serde = { version = "1", features = ["derive"], optional = true }
