@@ -1,4 +1,4 @@
-name: Release
+name: Legacy release (disabled archive - never install as a workflow)
 
 on:
   push:

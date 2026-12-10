@@ -5,8 +5,6 @@
 
 use anyhow::Result;
 
-use super::podcast::PodcastFeed;
-
 /// A single entry parsed from an OPML file.
 #[derive(Debug, Clone, PartialEq)]
 pub struct OpmlEntry {
@@ -90,7 +88,7 @@ fn escape_xml(s: &str) -> String {
 }
 
 /// Generate OPML 2.0 XML from a list of podcast feeds.
-pub fn export_opml(feeds: &[PodcastFeed]) -> String {
+pub fn export_opml(feeds: &[OpmlEntry]) -> String {
     let mut xml = String::new();
     xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
     xml.push_str("<opml version=\"2.0\">\n");
@@ -202,15 +200,13 @@ mod tests {
     #[test]
     fn export_produces_valid_xml() {
         let feeds = vec![
-            PodcastFeed {
+            OpmlEntry {
                 url: "https://example.com/feed1".to_string(),
                 title: "Feed One".to_string(),
-                description: String::new(),
             },
-            PodcastFeed {
+            OpmlEntry {
                 url: "https://example.com/feed2".to_string(),
                 title: "Feed Two".to_string(),
-                description: "A great podcast".to_string(),
             },
         ];
 
@@ -226,10 +222,9 @@ mod tests {
 
     #[test]
     fn export_escapes_xml_entities() {
-        let feeds = vec![PodcastFeed {
+        let feeds = vec![OpmlEntry {
             url: "https://example.com/feed?a=1&b=2".to_string(),
             title: "Tom & Jerry's <Show>".to_string(),
-            description: String::new(),
         }];
 
         let xml = export_opml(&feeds);
@@ -240,15 +235,13 @@ mod tests {
     #[test]
     fn round_trip_export_import_preserves_feeds() {
         let feeds = vec![
-            PodcastFeed {
+            OpmlEntry {
                 url: "https://alpha.example.com/rss".to_string(),
                 title: "Alpha Pod".to_string(),
-                description: String::new(),
             },
-            PodcastFeed {
+            OpmlEntry {
                 url: "https://beta.example.com/feed.xml".to_string(),
                 title: "Beta Show".to_string(),
-                description: "desc".to_string(),
             },
         ];
 
@@ -264,10 +257,9 @@ mod tests {
 
     #[test]
     fn round_trip_with_special_chars() {
-        let feeds = vec![PodcastFeed {
+        let feeds = vec![OpmlEntry {
             url: "https://example.com/rss?format=xml&lang=en".to_string(),
             title: "A & B \"Podcast\" <Special>".to_string(),
-            description: String::new(),
         }];
 
         let xml = export_opml(&feeds);

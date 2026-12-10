@@ -1,0 +1,16 @@
+[package]
+name = "kora-feed"
+version = "0.3.0"
+edition = "2024"
+publish = false
+description = "Provisional, platform-independent podcast parsing for kora"
+license = "MIT OR Apache-2.0"
+
+[features]
+default = []
+serde = ["dep:serde"]
+
+[dependencies]
+anyhow = "1"
+feed-rs = "3"
+serde = { version = "1", features = ["derive"], optional = true }

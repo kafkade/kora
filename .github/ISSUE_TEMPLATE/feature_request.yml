@@ -6,7 +6,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for suggesting a feature! Please describe your idea below.
+        Describe the listener's task and whether it fits the iPhone/Mac alpha.
+        CarPlay, Watch and CLI companions follow alpha. Do not share private library data.
   - type: textarea
     id: problem
     attributes:
@@ -30,14 +31,15 @@ body:
     attributes:
       label: Which area does this relate to?
       options:
-        - Audio playback (decode, output, quality)
-        - DSP (equalizer, visualizer, effects)
-        - TUI (interface, themes, keybindings)
-        - Providers (local files, radio, podcasts)
-        - Playlists & queue management
-        - Configuration & settings
-        - IPC / remote control
-        - CLI flags & commands
+        - Native iPhone or Mac experience
+        - Podcast feeds and subscription portability
+        - Library, queue and resume
+        - Native playback or downloads
+        - Privacy, encrypted storage or recovery
+        - Encrypted iCloud sync
+        - Accessibility
+        - Brand and icons
+        - After-alpha CarPlay, Watch or companion
         - Documentation
         - Not sure
   - type: textarea

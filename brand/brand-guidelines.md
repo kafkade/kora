@@ -1,0 +1,121 @@
+# kora brand guidelines
+
+kora is a listener-owned podcast app for iPhone and Mac, **by kafkade**.
+The approved identity is the **listening fold**: paper on burnt umber, holding
+the family ember. Open [preview.html](preview.html) to see the generated assets.
+
+## Name and meaning
+
+The name comes from the [West African kora](https://www.metmuseum.org/art/collection/search/501115),
+an instrument associated with musicians and storytellers. The earlier terminal
+project already used that name; the podcast app retains its connection to
+listening and stories, rather than the old player's multi-source feature set.
+
+The mark is a listening curve opening into a fold, with an ember for the voice
+at its centre: **a voice held within an unfolding story**. It suggests listening
+and storytelling without depicting the instrument or borrowing cultural ornament.
+This is the identity's interpretation, not a claim that the glyph is a literal ear.
+
+Always write **kora** in lowercase, including the app name and wordmark.
+Use **by kafkade**, in IBM Plex Mono, for the endorsement.
+
+## The mark
+
+One contour and one circular ember on the shared 1024-unit superellipse tile:
+
+- The selected C silhouette keeps its curved opening and tapered lower fold.
+- Ember centre `(440, 510)`, radius **102**.
+- The supporting shape reaches radius **154** around the ember.
+- A radius-**122** mask leaves **20 units of genuine transparent clearance**.
+  Never paint that gap in a background colour.
+- Keep this geometry in light, dark, tinted, monochrome and layer exports.
+  Do not simplify the fold into a map pin, add a play triangle or move the dot.
+
+The source is [build.py](build.py); never edit generated SVGs by hand.
+The approved paper/control from round five matches the refined C from round four.
+[Concept history](https://github.com/kafkade/brand/tree/main/explorations/kora)
+retains the image-generated direction studies and exact-vector refinements.
+**A remains an unassigned reserve concept**, not a second kora identity.
+
+## Colour
+
+| Colour | Hex | Role |
+| --- | --- | --- |
+| Burnt umber | `#63281A` | Approved custom tile; kora's own colour |
+| Paper | `#FFFCF0` | Main shape on umber; light ground |
+| Ember | `#AF3029` | The dot in light appearance |
+| Light umber | `#DBAA91` | Main shape in dark appearance |
+| Bright ember | `#D14D41` | Dot in dark appearance |
+| Night | `#1C1B1A` | Dark tile |
+
+Paper on umber is **11.1 : 1**; light umber on night is **8.3 : 1**.
+Ember against paper is **6.2 : 1**, but against umber only **1.8 : 1**, so
+the light appearance keeps its supporting shape and clearance.
+Measurements use the shared
+[colour registry tool](https://github.com/kafkade/brand/blob/main/tools/contrast.py);
+the [registry](https://github.com/kafkade/brand/blob/main/docs/colour-registry.md)
+owns the assignment. Burnt umber is a custom colour, not a named Flexoki swatch.
+
+The owner's choice supersedes purple, orange, petrol and coloured-shape trials.
+Do not treat passing contrast figures as proof of perceived colour separation.
+Tinted uses a neutral shape and a brighter dot; it is not a second brand palette.
+
+## Type and usage
+
+Space Grotesk SemiBold 600, tracking -0.02em, is the outlined wordmark.
+Display uses Space Grotesk, body IBM Plex Sans, labels and endorsement IBM Plex Mono.
+Native application interfaces use system type, not these brand fonts.
+
+Keep one dot diameter clear around lockups. At very small sizes use the glyph,
+not the wordmark or endorsement. Review the native-size 29/16 px samples before
+using an icon in a small control; the mark is not a playback or location control.
+Do not rotate, stretch, outline or add effects to the flat master.
+
+## Assets
+
+| Use | Path |
+| --- | --- |
+| Rounded icon for documents and websites | `assets/kora-icon-{light,dark,tinted}.svg` |
+| Optional dimensional marketing treatment | `assets/kora-icon-dimensional.svg` |
+| Transparent one-colour glyph | `assets/kora-glyph.svg` |
+| Outlined wordmark | `assets/kora-wordmark.svg` |
+| Horizontal and stacked endorsed lockups | `assets/kora-lockup-*.svg` |
+| Full-bleed Apple sources | `assets/app-icon/kora-appicon-{light,dark,tinted}-1024.{svg,png}` |
+| Icon Composer input layers | `assets/app-icon/layers/{shape,dot}.svg` |
+| GitHub social image | `social/banner-github-1280x640.{svg,png}` |
+| Raster derivation hashes and renderer | [raster-provenance.json](raster-provenance.json) |
+
+Apple masters are opaque 1024 by 1024 **squares with no rounded corners**.
+The operating system supplies the mask and effects. The dimensional treatment is
+for marketing only, not a baked-in Apple master. Icon Composer inputs are
+transparent foreground layers; configure the background and appearance colours
+in the future Apple project. A layer export is not an integrated `.icon` bundle.
+
+## Regenerating
+
+With Python 3.11+ and `rsvg-convert` (librsvg), from the repository root:
+
+```sh
+python3 -m venv /tmp/kora-brand
+/tmp/kora-brand/bin/pip install -r brand/requirements.txt
+/tmp/kora-brand/bin/python brand/build.py
+/tmp/kora-brand/bin/python -m unittest discover -s brand
+```
+
+The shared generator is pinned by commit in [requirements.txt](requirements.txt).
+`build.py` owns SVGs, PNG exports, copied fonts, the self-contained preview and
+raster provenance. Its small preview adapter keeps flat Apple masters explicit
+and refreshes the download list after PNG generation. Two clean runs must produce
+identical outputs. The generator and renderer versions are recorded or pinned;
+a renderer change may change raster hashes without changing the vector mark.
+
+## Rollout and licensing
+
+These are approved local brand assets, **not an available Apple app**.
+Apple-target integration, asset-catalog/Icon Composer validation and the social
+image upload remain tracked by [#87](https://github.com/kafkade/kora/issues/87).
+No app website or public-site product entry is created by generating this package.
+
+The code remains MIT OR Apache-2.0. Canonical font copies retain their SIL Open
+Font License files in `fonts/`. Shared family rules live in
+[kafkade/brand](https://github.com/kafkade/brand/blob/main/docs/app-system.md).

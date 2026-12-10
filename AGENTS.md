@@ -1,0 +1,72 @@
+# Agent guidance for kora
+
+## Product truth
+
+Read [PRODUCT.md](PRODUCT.md), [the alpha contract](docs/release-alpha.md) and
+[ADRs 006-008](docs/adr/README.md) before changing architecture or scope.
+kora is now a native iPhone/macOS podcast app in alpha development, not a
+multi-source terminal player. Keep the name lowercase.
+
+Only `crates/kora-feed` is active code today. Apple targets, FFI, durable domain
+models, encrypted storage and iCloud sync are planned, not implemented.
+Do not report them as working because a document, shell or parser test exists.
+
+## Non-negotiable boundaries
+
+- Rust owns shared podcast/domain rules, durable state, crypto and reconciliation
+  as they are built. Swift owns native UI, playback, Keychain and Apple adapters.
+- `kora-feed` parses supplied bytes. No HTTP, filesystem, UI/audio adapter or
+  persisted listening-state dependency. Its provisional types are not stable IDs.
+- `legacy/cli` is dormant, explicitly excluded, independently built and frozen
+  outside alpha CI/Dependabot. Never import it into the active graph.
+- No kora account, telemetry, tracking, sponsored discovery or private-data logs.
+  Work locally/offline wherever possible. Treat private feed URLs as credentials.
+- Private working state, sync and normal backups require app-level encryption.
+  Do not invent crypto, silently fall back to plaintext or replace a missing-key
+  vault. OPML is an explicit plaintext exception; audio has OS protection only.
+- Do not port CLI DSP/CPAL into Apple playback by default. Any remaining legacy
+  audio callback still forbids allocations, blocking I/O, locks and logging.
+- CarPlay/Watch, music/radio/TUI, custom DSP, historical-state migration and CLI/
+  non-iCloud companions cannot become alpha gates without a product decision.
+
+## Changes and checks
+
+Keep changes surgical, typed and consistent with existing patterns. Prefer
+focused/table-driven tests. Surface errors with context; don't log secret-bearing
+values. Document implemented versus planned behavior. Preserve published history.
+
+```sh
+cargo fmt --all -- --check
+cargo test --workspace --no-default-features --locked
+cargo test --workspace --all-features --locked
+cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+cargo build --workspace --all-features --locked
+python3 scripts/check-boundaries.py
+python3 -m unittest discover -s scripts
+npx --no-install markdownlint-cli2@0.24.2 --config .github/.markdownlint.json "**/*.md"
+```
+
+Keep Cargo.lock tracked and package publication disabled. Add real Apple checks
+when targets exist; include every required job in **CI Pass**, never rename that
+aggregate without matching infrastructure. Do not restore archived release
+workflows or run the archived release helper.
+
+The workflow guard deliberately rejects any `tags:` key, including non-publishing
+metadata uses. Such an addition requires an explicit policy review.
+
+Use [the family brand rules](https://github.com/kafkade/brand/blob/main/AGENTS.md)
+for visual work and the approved [kora identity](brand/brand-guidelines.md).
+Regenerate assets from `brand/build.py`; do not edit outputs. Future explorations
+still need user approval. Native interfaces use system type.
+
+## Git and remote policy
+
+Agents never commit, push, tag, amend, rebase, merge, reset, cherry-pick or revert;
+never create/delete branches, use worktrees, stash, or create/manage pull requests.
+Use read-only Git commands. The maintainer reviews, commits and submits changes.
+Do not discard another contributor's edits. Never stage secrets or read secret
+values to perform documentation/configuration work.
+
+GitHub issue/milestone/label changes need explicit task authorization. An authorized
+planning update is not permission to publish code, apply infrastructure, alter
+signing/credentials or close an implementation issue without acceptance evidence.

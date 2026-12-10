@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Superseded for active development by
+[ADR-007](007-shared-core-and-dormant-cli.md). The independent legacy CLI retains
+its module boundaries. The original decision follows.
 
 ## Context
 
@@ -14,7 +16,7 @@ separate Cargo workspace crates from day one or as modules within a single crate
 
 Start as a **single crate** with clear module boundaries:
 
-```
+```text
 src/
 ├── core/       — Domain models, traits, config (no audio deps)
 ├── playback/   — Decode, DSP, state machine (symphonia, rtrb)
@@ -25,6 +27,7 @@ src/
 ```
 
 **Split into a Cargo workspace when**:
+
 - A second frontend needs the core (Phase 7+ web/mobile)
 - Compile times exceed 60 seconds incremental
 - A module's dependencies block cross-compilation (e.g., CPAL blocking WASM)

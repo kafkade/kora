@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted for dormant `legacy/cli` only; not a required Apple/shared-core API.
+See [ADR-007](007-shared-core-and-dormant-cli.md). The original decision follows.
 
 ## Context
 
@@ -34,6 +35,7 @@ pub trait Streamable: Provider {
 ```
 
 **Key decisions**:
+
 - Each provider implements only the traits it supports (local files: Browsable +
   Streamable; radio: Browsable + Searchable + Streamable)
 - The API is **internal and evolvable** — do NOT stabilize as a public plugin API until
