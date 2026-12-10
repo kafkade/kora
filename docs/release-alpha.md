@@ -1,0 +1,185 @@
+# iPhone + Mac alpha contract
+
+## Status and evidence
+
+This is the release contract, not a claim that the features exist. **No Apple
+alpha is available.** The current active code is a provisional parser crate.
+All gates below are pending until their linked [roadmap issues](../ROADMAP.md)
+contain reproducible evidence reviewed by the maintainer.
+
+Evidence means exact commands/results, app and OS versions, relevant device runs,
+and sanitized fixtures/logs. Passing parser tests, a closed issue, an unsigned
+shell or a documented design alone cannot satisfy an app or encryption gate.
+Deployment versions, bundle IDs, signing ownership, bindings technology, crypto
+implementation, Keychain policy and distribution method still need decisions.
+
+## Required capabilities
+
+### R-01
+
+**Native Apple foundation.** Build native SwiftUI apps for iPhone and macOS over
+a tested, panic-safe Swift/Rust boundary. Record supported OS/device versions and
+bundle IDs. Shared code must not pull in the dormant desktop stack.
+
+### R-02
+
+**Subscription portability.** Add a feed URL and import/export real subscription
+OPML, including a sanitized Pocket Casts fixture. Gate minified/nested XML,
+entity decoding, duplicates, malformed input, unsupported content and visible
+errors. Credential-bearing URLs require explicit handling; no silent export.
+The inherited line-oriented OPML parser does not yet satisfy this requirement.
+
+### R-03
+
+**Stable offline library.** Browse subscriptions and episodes and search the local
+library. Separate source metadata from user state; define stable show/episode IDs,
+refresh reconciliation and removal behavior. Changing enclosure URLs must not
+duplicate episodes or erase edits. The provisional parser is not this schema.
+
+### R-04
+
+**Reliable native playback.** Stream and play local downloads; play/pause,
+skip/seek, pitch-preserving speed, sleep timer and available chapters. Verify
+background/locked-phone playback, interruptions, route changes, Now Playing and
+remote commands. Measure bounded memory, startup and seek behavior on long shows
+and slow/interrupted connections; never call legacy resampling speech parity.
+
+### R-05
+
+**Dependable downloads.** Native background-capable transfers support progress,
+cancellation, retry, HTTP validation and partial-file recovery. Publish completion
+atomically. Verify offline playback, storage controls and eviction/deletion.
+Use opaque filenames and an encrypted title mapping. Document OS backup exclusion
+and file-protection behavior, including readable audio tags and FileVault limits.
+No downloaded audio is sent through state sync.
+
+### R-06
+
+**Queue and resume.** A simple explicit Up Next queue, played state and useful
+progress survive relaunch/offline operation. Distinguish forward progress from
+explicit backward seeks; concurrent playback must not cause another device to
+auto-play. Importing another app's historical queue/positions is not required.
+
+### R-07
+
+**Encrypted local working state.** Private library/activity/feed credentials are
+encrypted at rest, including working database journals, temp files and failure
+paths. Use an approved audited design and platform keystore adapters. Test
+migration, locked/missing keys, corrupt data and crash recovery. No plaintext
+fallback, silent replacement vault or keys stored beside ciphertext.
+
+### R-08
+
+**Opt-in encrypted iCloud continuity.** A real iPhone and Mac sync client-encrypted
+state without a kora account/relay. Prove authenticated device onboarding,
+conflicts, tombstones, pagination, retries/quotas and idempotent offline replay.
+Test concurrent edits/seeks, disabled/unavailable iCloud, sign-out/account switch,
+reinstall and revoked devices. Preserve a usable local library and truthful error
+status. Inspect server-visible records and diagnostics for plaintext leakage.
+
+### R-09
+
+**Encrypted backup and recovery.** Versioned authenticated backups restore to a
+fresh library/device. Wrong keys, corrupt/truncated or incompatible archives and
+interruption cannot destroy the current library. Explain lost-key outcomes and
+prove recovery/device setup. OPML is an explicit plaintext subscription-only
+exception, not an encrypted full backup.
+
+### R-10
+
+**Accessible native journeys.** Add/import, browse, Up Next, player, downloads,
+sync and recovery work with clear loading, empty and error states. Verify
+VoiceOver, Dynamic Type, Mac keyboard access, reduced motion and light/dark mode;
+status cannot depend only on colour. No app-account wall or forced discovery feed.
+
+### R-11
+
+**Approved identity.** The user selects a rendered mark/colour. Generate approved
+family-consistent outlined wordmark/icon assets using the pinned shared tooling,
+register the colour, verify sibling/small-size contrast and integrate correct
+unmasked full-bleed Apple sources. Exploration is not approval.
+
+### R-12
+
+**Release and distribution evidence.** Add actual Apple build/test jobs and
+document local commands when targets exist; include them in CI Pass. Verify
+devices, entitlements, provisioned iCloud schema/container, signing, disclosures,
+support/recovery docs and an intentional maintainer-controlled distribution path.
+No automated publishing or dormant desktop artifacts.
+
+### R-13
+
+**Deletion and device control.** Distinguish local vault wipe, cloud-data deletion,
+download removal and device removal. Test offline/revoked devices, tombstone
+retention, retries, interrupted deletion, unavailable keys/iCloud and account
+changes. Report cloud acknowledgement honestly. Explain prior backups, already-held
+copies and Apple retention; no promise of retroactive remote erasure.
+
+## Non-functional gates
+
+### N-01
+
+**Sovereignty.** Audit dependencies and actual network behavior for no telemetry,
+analytics SDKs, app accounts, hidden directory requests or sponsored discovery.
+Document host/redirect/directory visibility and CloudKit metadata separately.
+
+### N-02
+
+**Responsiveness.** Measure startup, scrolling, playback start/seek and memory on
+supported iPhone/Mac hardware and long libraries. Set budgets from the first
+vertical slice, then enforce them; no invented performance numbers.
+
+### N-03
+
+**Offline resilience.** Relaunch, queue, downloads and playback work without
+internet/iCloud. Retried feed/sync work must not erase local edits or require
+successful cloud login to unlock a locally authorized library.
+
+### N-04
+
+**Sensitive-data boundaries.** Review local/cloud encryption, credentials, temp
+files, logs, network metadata, opaque media storage, key access/recovery and
+deletion against a written threat model. Inspect failure paths, not just happy
+paths. No raw private feeds or personal libraries in fixtures/issues.
+
+### N-05
+
+**Build/release integrity.** Root Cargo commands include only active packages.
+Boundary checks, format, tests, clippy, build and Markdown checks pass. Packages
+cannot publish and no active workflow publishes the old CLI. Required aggregate
+status remains **CI Pass**; future required Apple jobs must feed that aggregate.
+
+## Daily-listening release exercise
+
+On an iPhone and Mac, import a sanitized subscription export, refresh a show,
+queue and play/seek an episode, change route, lock/background the phone, download
+and relaunch offline. Enable encrypted iCloud sync and continue on the other
+device. Exercise conflicting offline edits, a backward seek, disabled iCloud,
+fresh-device recovery, a failed restore and explicit deletion. Record expected
+versus observed results for every requirement; never use real secrets as evidence.
+
+## After alpha
+
+### A-01
+
+CarPlay: obtain entitlement approval and verify driver-safe native journeys.
+
+### A-02
+
+Apple Watch: choose remote-only versus standalone/offline before implementation.
+
+### A-03
+
+Advanced speech polish: evaluate silence trimming and voice enhancement against
+quality, latency and battery measurements.
+
+### A-04
+
+Saved episodes, playlists/smart filters, richer history and optional import of
+historical queue order/saves/filters/history/positions. Investigate actual source
+export capabilities before promising migration.
+
+### A-05
+
+A possible CLI companion and non-iCloud transport. Use the proven podcast/vault
+contracts, not an automatic revival of music/radio/TUI or a speculative server.

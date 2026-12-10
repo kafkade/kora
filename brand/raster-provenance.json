@@ -1,0 +1,43 @@
+{
+  "kind": "Raster exports from the approved app-owned vector geometry",
+  "renderer": "rsvg-convert version 2.63.4",
+  "generator": "build.py",
+  "generator_sha256": "c487ccaf178fb9ac0f632c1d0fdec759f2c1d28025741d4a65bcfbe84e83ae38",
+  "dependency_manifest": "requirements.txt",
+  "dependency_manifest_sha256": "e5dc40078aa0217e6c2363db0b9c3b64eddc0933747416901560ed2fa604afa4",
+  "concept_history": "https://github.com/kafkade/brand/tree/main/explorations/kora",
+  "exports": [
+    {
+      "svg": "assets/app-icon/kora-appicon-light-1024.svg",
+      "svg_sha256": "eb39b9f70c27a510aa54e3ac4c1faf9984d779fc82bb499fdfe05c7be1d1544c",
+      "png": "assets/app-icon/kora-appicon-light-1024.png",
+      "png_sha256": "53970ad6b3f68d9b9609dbb39a6cb765cec006e6809439862bc7e523edc2c11f",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "svg": "assets/app-icon/kora-appicon-dark-1024.svg",
+      "svg_sha256": "b964d8a9f4b47026187fb0eff56ad502617cb8c604d561bd83dea84c4d34b5c0",
+      "png": "assets/app-icon/kora-appicon-dark-1024.png",
+      "png_sha256": "074b1360bf65ef40c5069eb245cd46b4ef42d9fad9da2bb756e13a361d6370d7",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "svg": "assets/app-icon/kora-appicon-tinted-1024.svg",
+      "svg_sha256": "cb1079b1c41087c4ee5cc20e43bfe172e2ff1b23233cd71789afbe0fa9a7ee99",
+      "png": "assets/app-icon/kora-appicon-tinted-1024.png",
+      "png_sha256": "b29e2af60ffb62fc95112fb6278d026f9f73eeb8cd02aed70eb95aa42b282951",
+      "width": 1024,
+      "height": 1024
+    },
+    {
+      "svg": "social/banner-github-1280x640.svg",
+      "svg_sha256": "4dd61010df760dde46f8e3644b078a65c4ba2ed922db1508afc03bdc3f147bd0",
+      "png": "social/banner-github-1280x640.png",
+      "png_sha256": "7b14938ce5fb921091a28fe845e345e0d9379bdc8c1644a54983d6c4806a1bf8",
+      "width": 1280,
+      "height": 640
+    }
+  ]
+}

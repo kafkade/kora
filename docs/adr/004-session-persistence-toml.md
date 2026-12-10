@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Legacy CLI only. Superseded for the Apple product by
+[ADR-008](008-encrypted-vault-and-icloud.md); plaintext session/library sync is
+not permitted there. The original historical decision follows.
 
 ## Context
 
@@ -36,6 +38,7 @@ path = "~/Music/album/02-track.flac"
 ```
 
 **Behavior**:
+
 - Auto-save on quit and every 30 seconds during playback
 - On startup: restore state, resume paused (user presses play to continue)
 - Crash recovery: the periodic auto-save provides a recent snapshot

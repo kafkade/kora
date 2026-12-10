@@ -2,7 +2,9 @@
 
 ## Status
 
-Accepted
+Accepted for dormant `legacy/cli` only. Not the Apple playback architecture;
+see [ADR-006](006-apple-first-podcast-pivot.md) and
+[ADR-007](007-shared-core-and-dormant-cli.md). The original decision follows.
 
 ## Context
 
@@ -17,7 +19,7 @@ We need to decide how threads communicate and what guarantees each thread provid
 
 Three-thread architecture with a lock-free SPSC ring buffer:
 
-```
+```text
 [Decode Thread] --→ rtrb Ring Buffer --→ [Audio Callback Thread]
        ↑                                          ↓
   (can block,                              (REAL-TIME:
@@ -38,6 +40,7 @@ A separate main/TUI thread handles user input and rendering.
 6. Underrun: output silence (zeros), set atomic flag
 
 **Communication**:
+
 - Decode → Audio: `rtrb` lock-free SPSC ring buffer (~200ms of audio)
 - Audio → Main: atomic flags (underrun, playback position)
 - Main → Decode: `std::sync::mpsc` or tokio channel (seek, stop, next)

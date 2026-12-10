@@ -6,13 +6,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting a bug! Please fill out the form below to help us investigate.
+        The Apple app is in alpha development; the CLI is dormant. Identify the affected surface.
+        Never include private feed URLs, keys, personal libraries or credential-bearing logs.
   - type: input
     id: version
     attributes:
       label: kora version
-      description: Run `kora --version` to find this
-      placeholder: "0.1.0"
+      description: App build or source revision; say whether this is the active parser or dormant CLI
+      placeholder: "Revision and affected surface"
     validations:
       required: true
   - type: dropdown
@@ -20,9 +21,10 @@ body:
     attributes:
       label: Operating system
       options:
-        - Linux
+        - iOS (iPhone)
         - macOS
-        - Windows
+        - Active parser on another OS
+        - Dormant CLI
         - Other
     validations:
       required: true
@@ -30,16 +32,15 @@ body:
     id: os-version
     attributes:
       label: OS version
-      description: e.g., Ubuntu 24.04, macOS 15.2, Windows 11 23H2
-      placeholder: "Ubuntu 24.04"
+      description: Include device/model and OS version
+      placeholder: "iPhone or Mac model and OS"
     validations:
       required: true
   - type: input
-    id: audio-backend
+    id: connectivity
     attributes:
-      label: Audio backend (Linux only)
-      description: PipeWire, PulseAudio, or ALSA? Run `pactl info | head -1` or `pw-cli info` to check.
-      placeholder: "PipeWire"
+      label: Connectivity and storage context
+      description: Online/offline, downloaded/streamed, iCloud enabled/disabled; no account details
   - type: textarea
     id: what-happened
     attributes:
@@ -53,9 +54,9 @@ body:
       label: Steps to reproduce
       description: How can we reproduce this behavior?
       placeholder: |
-        1. Run `kora song.mp3`
-        2. Press space to pause
-        3. See error
+        1. Open the affected surface
+        2. Perform an action using a sanitized public fixture
+        3. Describe the result
     validations:
       required: true
   - type: textarea
@@ -73,7 +74,7 @@ body:
     id: logs
     attributes:
       label: Relevant log output
-      description: Run with `RUST_LOG=debug kora <args>` and paste the output
+      description: Sanitized output only; redact private URLs, titles, activity, keys and credentials
       render: shell
   - type: textarea
     id: context

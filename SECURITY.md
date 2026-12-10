@@ -1,47 +1,33 @@
-# Security Policy
+# Security policy
 
-## Supported Versions
+## Current scope
 
-| Version | Supported          |
-|---------|--------------------|
-| 0.x     | :white_check_mark: |
+kora is being reframed as an iPhone/Mac podcast app. The Apple apps, encrypted
+vault, recovery and iCloud sync are not implemented or independently audited.
+Do not entrust production credentials to a parser prototype or infer encryption
+from a roadmap. [ADR-008](docs/adr/008-encrypted-vault-and-icloud.md) records the
+required trust boundary.
 
-Only the latest release is supported with security updates.
+The active development workspace accepts reports. v0.2.0 is a historical
+terminal-player prerelease; `legacy/cli` is dormant, has plaintext local state,
+and is not promised ongoing security maintenance. Published history is retained,
+not reclassified as a secure Apple product.
 
-## Reporting a Vulnerability
+## Private reporting
 
-**Please do not open a public issue for security vulnerabilities.**
+Do not open a public issue with an exploitable vulnerability or private data.
+Use [GitHub private vulnerability reporting](https://github.com/kafkade/kora/security/advisories/new).
+Provide the affected revision/surface, impact, reproducible steps and sanitized
+evidence. Never send live keys, private subscription exports or feed credentials.
+Disclosure and remediation timing are coordinated with the maintainer.
 
-If you discover a security vulnerability in kora, please report it through GitHub's private vulnerability reporting feature:
+Relevant areas include untrusted feed/media parsing, resource exhaustion,
+credentials and log redaction, storage/temp files, FFI/panics, key lifecycle,
+backup/restore, cloud/account isolation, sync conflicts and deletion.
 
-1. Go to the [Security tab](https://github.com/kafkade/kora/security) of this repository
-2. Click **"Report a vulnerability"**
-3. Fill out the form with details about the vulnerability
+## Privacy claims
 
-### What to expect
-
-- **Acknowledgment**: We will acknowledge your report within **48 hours**
-- **Assessment**: We will assess the severity and impact within **7 days**
-- **Resolution**: We aim to release a fix within **90 days** of the initial report, depending on complexity
-- **Disclosure**: We will coordinate disclosure timing with you
-
-### What to include
-
-- A description of the vulnerability
-- Steps to reproduce the issue
-- The potential impact
-- Any suggested fixes (if you have them)
-
-### Scope
-
-Security issues in kora may include:
-
-- Credential storage vulnerabilities (OAuth tokens, API keys)
-- Path traversal in file browser or local provider
-- Memory safety issues in the audio pipeline
-- Malicious audio file processing (buffer overflow, denial of service)
-- Plugin sandbox escapes (when the plugin system is implemented)
-
-## Thank You
-
-We appreciate responsible disclosure and will credit reporters (with their permission) in our release notes and changelog.
+No kora telemetry does not hide requests from feed hosts, redirects, chosen
+directories or Apple's transport metadata. Downloaded audio has OS protection,
+not an additional app cipher; opaque names do not conceal embedded tags from a
+reader of the audio. See [PRODUCT.md](PRODUCT.md#protection-and-its-limits).

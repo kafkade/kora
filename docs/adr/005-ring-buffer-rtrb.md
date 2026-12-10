@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted
+Accepted for dormant `legacy/cli` only. Not an Apple audio-engine requirement;
+see [ADR-007](007-shared-core-and-dormant-cli.md). The original decision follows.
 
 ## Context
 

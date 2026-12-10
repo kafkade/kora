@@ -1,5 +1,7 @@
 /target
-Cargo.lock
+/legacy/cli/Cargo.lock
+/legacy/cli/target
+__pycache__/
 *.swp
 *.swo
 .DS_Store

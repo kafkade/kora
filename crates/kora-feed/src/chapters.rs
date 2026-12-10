@@ -1,15 +1,14 @@
 //! Podcast chapter support — parse and navigate chapter markers.
 
-use serde::{Deserialize, Serialize};
-
 /// A chapter marker in a podcast episode.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Chapter {
     pub title: String,
     pub start_ms: u64,
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub end_ms: Option<u64>,
-    #[serde(default)]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub url: Option<String>,
 }
 

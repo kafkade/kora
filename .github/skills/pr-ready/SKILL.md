@@ -27,7 +27,7 @@ Prepare a branch for pull request: generate a PR description from the diff AND u
    - Run `git diff <base>..<current> --stat` to get the file change summary.
    - For each changed source file, read the diff to understand what changed.
    - Skip binary files, lock files, and generated files.
-   - Note which modules are affected: `core/`, `playback/`, `backend/`, `providers/`, `tui/`, `ipc/`, `docs/`.
+   - Note affected areas: `crates/kora-feed/`, native Apple targets/shared components when present, `legacy/cli/`, `brand/`, `docs/`. Do not describe planned Apple/vault/sync components as implemented.
 
 4. **Read the PR template**
    - Look for `.github/pull_request_template.md` in the repository.
@@ -43,13 +43,16 @@ Prepare a branch for pull request: generate a PR description from the diff AND u
 1. **Fix formatting and lint issues first** — do not just report them.
    Run these in order, fixing any issues before proceeding:
 
-   - Run `cargo fmt` (not `--check` — actually apply formatting fixes)
-   - Run `cargo clippy -- -D warnings`. If there are errors:
+   - Run `cargo fmt --all` (not `--check` — actually apply formatting fixes)
+   - Run `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`. If there are errors:
      - Fix each clippy error in the source code
      - Re-run until clippy passes cleanly
-   - Run `cargo test` to verify nothing is broken
+   - Run `cargo test --workspace --all-features --locked` and `cargo test --workspace --no-default-features --locked`
+   - Run `cargo build --workspace --all-features --locked` and `python3 scripts/check-boundaries.py`
+   - Run `python3 -m unittest discover -s scripts` for dependency/publication policy regressions
+   - Run Markdown and any actual native target checks documented in CONTRIBUTING.md; record exact commands/results. Legacy is not an alpha gate.
 
-   **Only proceed to Phase 3 when all three pass.** Do not generate a PR
+   **Only proceed to Phase 3 when all applicable checks pass.** Do not generate a PR
    description with failing checks — fix the code first.
 
 ### Phase 3: Generate the PR description
@@ -61,10 +64,8 @@ Prepare a branch for pull request: generate a PR description from the diff AND u
      - Reference specific files/modules only when it adds clarity
    - **Related Issues**: Check commit messages for issue references (#123). If none, leave placeholder.
    - **Type of Change**: Check the appropriate box(es) based on diff content.
-   - **Module**: Note which modules were touched (`playback/`, `tui/`, `providers/`, etc.)
-   - **Checklist**: Since Phase 2 fixes all issues before reaching here, all quality
-     checklist items (`cargo test`, `cargo clippy`, `cargo fmt`) should be marked as passing.
-     Only mark an item as failing if it genuinely cannot be fixed.
+   - **Module**: Use the template's current areas, distinguishing active and dormant changes.
+   - **Checklist**: Mark only checks actually run successfully. Record exact commands and results; state native checks as not applicable/not run when targets do not exist. Do not infer Apple release readiness from parser checks.
 
 2. **Quality guidelines for the PR description**
    - Do NOT reference internal planning documents (roadmap phases, ADR numbers) — describe actual changes

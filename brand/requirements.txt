@@ -1,0 +1,2 @@
+# Shared family generator and canonical fonts, pinned to a reviewed commit.
+kafkade-brand @ git+https://github.com/kafkade/brand@b6abefffdbbda2a628f4c9b8d84f710347283b00

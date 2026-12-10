@@ -10,8 +10,11 @@ understand why things are built the way they are.
 
 | ADR | Title | Status |
 |-----|-------|--------|
-| [ADR-001](001-audio-pipeline-threading.md) | Audio Pipeline Threading Model | Accepted |
-| [ADR-002](002-single-crate-structure.md) | Single Crate with Module Boundaries | Accepted |
-| [ADR-003](003-provider-trait-design.md) | Provider Trait Design | Accepted |
-| [ADR-004](004-session-persistence-toml.md) | Session Persistence via TOML | Accepted |
-| [ADR-005](005-ring-buffer-rtrb.md) | Ring Buffer Selection (rtrb) | Accepted |
+| [ADR-001](001-audio-pipeline-threading.md) | Audio Pipeline Threading Model | Legacy CLI only |
+| [ADR-002](002-single-crate-structure.md) | Single Crate with Module Boundaries | Superseded by ADR-007 |
+| [ADR-003](003-provider-trait-design.md) | Provider Trait Design | Legacy CLI only |
+| [ADR-004](004-session-persistence-toml.md) | Session Persistence via TOML | Legacy only; ADR-008 governs Apple |
+| [ADR-005](005-ring-buffer-rtrb.md) | Ring Buffer Selection (rtrb) | Legacy CLI only |
+| [ADR-006](006-apple-first-podcast-pivot.md) | Apple-first podcast pivot | Accepted direction |
+| [ADR-007](007-shared-core-and-dormant-cli.md) | Shared core and dormant CLI | Accepted boundary |
+| [ADR-008](008-encrypted-vault-and-icloud.md) | Encrypted vault and iCloud | Accepted requirements; implementation pending |

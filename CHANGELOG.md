@@ -1,11 +1,29 @@
 # Changelog
 
+<!-- markdownlint-configure-file {"MD024": {"siblings_only": true}} -->
+
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+### Changed
+
+- Reframe kora as an iPhone/macOS-first podcast app with encrypted iCloud sync
+  as an alpha requirement, not an implemented feature.
+- Add the product/alpha contract and ADRs 006-008; isolate the terminal player
+  under `legacy/cli` and retain only provisional pure parsers in the active workspace.
+- Disable legacy publishing and align CI, planning and contributor guidance.
+- Adopt the listening-fold identity: paper on burnt umber, holding the family ember.
+  Add brand guidelines, generated assets and a self-contained preview; Apple-app
+  integration remains pending.
+
+## Archived unreleased terminal work
+
+The following work predates the Apple pivot and is dormant, not an Apple alpha
+feature list or a published CLI release.
 
 ### Added
 

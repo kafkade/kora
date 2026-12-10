@@ -88,111 +88,26 @@ pub fn fetch_feed(url: &str) -> Result<(PodcastFeed, Vec<PodcastEpisode>)> {
 
 /// Parse raw RSS/Atom bytes into a feed + episodes (separated for testability).
 fn parse_feed_bytes(url: &str, bytes: &[u8]) -> Result<(PodcastFeed, Vec<PodcastEpisode>)> {
-    let feed = feed_rs::parser::parse(bytes).context("Failed to parse RSS/Atom feed")?;
-
-    let title = feed
-        .title
-        .map(|t| t.content)
-        .unwrap_or_else(|| "Untitled Podcast".to_string());
-
-    let description = feed.description.map(|d| d.content).unwrap_or_default();
-
+    let (feed, episodes) = kora_feed::feed::parse_feed_bytes(url, bytes)?;
     let podcast_feed = PodcastFeed {
-        url: url.to_string(),
-        title,
-        description,
+        url: feed.url,
+        title: feed.title,
+        description: feed.description,
     };
-
-    // Pre-parse chapter data from raw XML for each <item>
-    let raw_xml = String::from_utf8_lossy(bytes);
-    let item_chapters = extract_all_item_chapters(&raw_xml);
-
-    let episodes: Vec<PodcastEpisode> = feed
-        .entries
-        .iter()
-        .enumerate()
-        .filter_map(|(idx, entry)| {
-            // Look for an audio enclosure (media type starts with "audio/")
-            let enclosure = entry.media.iter().find_map(|media| {
-                media.content.iter().find_map(|content| {
-                    let mime = content.content_type.as_ref()?.essence().to_string();
-                    if mime.starts_with("audio/") {
-                        content.url.as_ref().map(|u| u.to_string())
-                    } else {
-                        None
-                    }
-                })
-            });
-
-            // Also check RSS 2.0 <enclosure> links if feed-rs mapped them to MediaObject
-            let audio_url = enclosure.or_else(|| {
-                entry.links.iter().find_map(|link| {
-                    let mt = link.media_type.as_deref().unwrap_or("");
-                    if mt.starts_with("audio/") {
-                        Some(link.href.clone())
-                    } else {
-                        None
-                    }
-                })
-            })?;
-
-            let ep_title = entry
-                .title
-                .as_ref()
-                .map(|t| t.content.clone())
-                .unwrap_or_else(|| "Untitled Episode".to_string());
-
-            let duration_secs = entry.media.iter().find_map(|media| {
-                media
-                    .content
-                    .iter()
-                    .find_map(|c| c.duration.map(|d| d.as_secs()))
-            });
-
-            let published = entry.published.map(|dt| dt.to_rfc2822());
-
-            let chapters = item_chapters.get(idx).cloned().unwrap_or_default();
-
-            Some(PodcastEpisode {
-                title: ep_title,
-                audio_url,
-                duration_secs,
-                published,
-                position_ms: 0,
-                played: false,
-                downloaded_path: None,
-                chapters,
-            })
+    let episodes = episodes
+        .into_iter()
+        .map(|episode| PodcastEpisode {
+            title: episode.title,
+            audio_url: episode.audio_url,
+            duration_secs: episode.duration_secs,
+            published: episode.published,
+            position_ms: 0,
+            played: false,
+            downloaded_path: None,
+            chapters: episode.chapters,
         })
         .collect();
-
     Ok((podcast_feed, episodes))
-}
-
-/// Extract PSC chapters from each `<item>` in raw RSS XML.
-fn extract_all_item_chapters(xml: &str) -> Vec<Vec<Chapter>> {
-    use crate::playback::chapters::parse_psc_chapters;
-
-    let mut result = Vec::new();
-    let mut search_from = 0;
-
-    while let Some(start) = xml[search_from..].find("<item") {
-        let abs_start = search_from + start;
-        let item_rest = &xml[abs_start..];
-
-        let end = match item_rest.find("</item>") {
-            Some(pos) => pos + "</item>".len(),
-            None => break,
-        };
-
-        let item_xml = &item_rest[..end];
-        let chapters = parse_psc_chapters(item_xml);
-        result.push(chapters);
-
-        search_from = abs_start + end;
-    }
-
-    result
 }
 
 /// Load podcast state from the config directory. Returns default if missing.
@@ -295,6 +210,24 @@ mod tests {
         assert_eq!(episodes[0].audio_url, "https://example.com/ep1.mp3");
         assert!(!episodes[0].played);
         assert_eq!(episodes[0].position_ms, 0);
+        assert!(episodes[0].downloaded_path.is_none());
+    }
+
+    #[test]
+    fn legacy_episode_chapter_schema_still_deserializes() {
+        let fixture = r#"title = "Legacy episode"
+audio_url = "https://example.com/episode.mp3"
+[[chapters]]
+title = "Intro"
+start_ms = 0
+"#;
+        let episode: PodcastEpisode = toml::from_str(fixture).unwrap();
+        assert_eq!(episode.chapters.len(), 1);
+        assert!(episode.chapters[0].end_ms.is_none());
+        assert!(episode.chapters[0].url.is_none());
+        let serialized = toml::to_string(&episode).unwrap();
+        let restored: PodcastEpisode = toml::from_str(&serialized).unwrap();
+        assert_eq!(restored.chapters[0].title, "Intro");
     }
 
     #[test]
