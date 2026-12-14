@@ -260,7 +260,6 @@ fn no_address_in_errors() {
 }
 
 #[test]
-#[ignore = "awaiting maintainer-sanitized fixture"]
 fn pocket_casts_export() {
     let expected = String::from_utf8(fixture("pocket_casts.expected")).unwrap();
     let mut counts = expected

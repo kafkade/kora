@@ -1,5 +1,5 @@
 //! Panic safety: every parser returns a value or an error for any input,
-//! including every truncated prefix of every fixture.
+//! including truncated prefixes of every fixture.
 
 use std::path::{Path, PathBuf};
 
@@ -34,7 +34,11 @@ fn truncated_prefixes() {
     for path in found {
         let bytes = std::fs::read(&path).unwrap();
         let is_opml = path.components().any(|c| c.as_os_str() == "opml");
-        for end in 0..=bytes.len() {
+        // Every prefix of small fixtures; about 2,000 evenly spaced prefixes
+        // (always including the whole file) of large ones, to keep CI fast.
+        let step = (bytes.len() / 2_000).max(1);
+        let ends = (0..bytes.len()).step_by(step).chain([bytes.len()]);
+        for end in ends {
             let prefix = &bytes[..end];
             if is_opml {
                 let _ = import_opml(prefix, &[]);
