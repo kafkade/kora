@@ -1,0 +1,5 @@
+// Generated Spec Kit skills follow upstream formatting; refresh them with the
+// Specify CLI instead of editing. Authored specs/ and .specify/ files are linted.
+{
+  "ignores": [".claude/skills/**"]
+}
