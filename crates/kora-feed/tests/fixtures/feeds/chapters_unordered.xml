@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:psc="http://podlove.org/simple-chapters">
+  <channel>
+    <title>Unordered</title>
+    <item>
+      <title>Shuffled</title>
+      <enclosure url="https://cdn.example.com/shuffled.mp3" type="audio/mpeg" length="1"/>
+      <psc:chapters version="1.2">
+        <psc:chapter start="00:10:00" title="C"/>
+        <psc:chapter start="00:00:00" title="A"/>
+        <psc:chapter start="00:05:00" title="B"/>
+      </psc:chapters>
+    </item>
+  </channel>
+</rss>

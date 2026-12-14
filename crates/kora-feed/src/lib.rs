@@ -1,6 +1,12 @@
-//! Provisional podcast parsers, not a durable library schema or a shipping app.
-//! See the crate README for inherited XML and identity limitations.
+//! Pure podcast parsing for kora: callers supply bytes and get typed values,
+//! with no network, filesystem, logging or persistence.
+//!
+//! Parsed types are source metadata. Stable show and episode IDs are allocated
+//! by callers (ADR-009); see the crate README for remaining limitations.
 
+pub mod address;
 pub mod chapters;
 pub mod feed;
+pub mod identity;
 pub mod opml;
+mod xml;

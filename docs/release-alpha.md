@@ -27,7 +27,9 @@ bundle IDs. Shared code must not pull in the dormant desktop stack.
 OPML, including a sanitized Pocket Casts fixture. Gate minified/nested XML,
 entity decoding, duplicates, malformed input, unsupported content and visible
 errors. Credential-bearing URLs require explicit handling; no silent export.
-The inherited line-oriented OPML parser does not yet satisfy this requirement.
+The shared parser now reads and writes real OPML layouts
+([spec 001](../specs/001-feed-portability/spec.md)); the gate stays pending until a
+sanitized Pocket Casts fixture passes and the app journeys exist.
 
 ### R-03
 

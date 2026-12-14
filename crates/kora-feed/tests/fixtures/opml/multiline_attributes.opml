@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Exported</title></head>
+  <body>
+    <outline
+      text="Alpha Hour"
+      type="rss"
+      xmlUrl="https://alpha.example.com/feed.xml"
+    />
+    <outline type='rss'
+             xmlUrl='https://beta.example.org/rss'
+             text='Beta Talks'/>
+    <outline text="Gamma Notes" type="rss"
+      xmlUrl="https://gamma.example.net/podcast"></outline>
+  </body>
+</opml>

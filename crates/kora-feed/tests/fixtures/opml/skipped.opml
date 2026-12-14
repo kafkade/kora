@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <body>
+    <outline text="Good Show" type="rss" xmlUrl="https://good.example.com/feed" />
+    <outline text="No Address" type="rss" />
+    <outline text="Local File" type="rss" xmlUrl="file:///Users/someone/feed.xml" />
+    <outline text="Blank Address" type="rss" xmlUrl="   " />
+    <outline type="rss" xmlUrl="https://untitled.example.org/feed" />
+    <outline text="A link, not a feed" type="link" url="https://example.net/page" />
+  </body>
+</opml>

@@ -1,0 +1,2 @@
+matched Only -> Only (PublisherId)
+announced https://new-home.example.org/feed.xml

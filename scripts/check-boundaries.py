@@ -10,7 +10,11 @@ import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = ROOT / "legacy"
-ALLOWED = {"kora-feed": {"anyhow": False, "feed-rs": False, "serde": True}}
+ALLOWED = {
+    "kora-feed": {
+        "feed-rs": False, "quick-xml": False, "serde": True, "url": False,
+    },
+}
 PUBLICATION = re.compile(
     r"\bcargo\s+publish\b|\bgh\s+release\b|\btags(?:-ignore)?\s*:"
     r"|\bsoftprops/action-gh-release\b|\bncipollo/release-action\b"

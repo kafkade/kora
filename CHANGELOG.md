@@ -19,6 +19,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Adopt the listening-fold identity: paper on burnt umber, holding the family ember.
   Add brand guidelines, generated assets and a self-contained preview; Apple-app
   integration remains pending.
+- Shared parser (no app yet): OPML subscription import reads any layout and
+  nesting, decodes entities once, honours declared encodings, reports duplicate
+  and skipped shows, and rejects unreadable or non-OPML files instead of
+  importing nothing. Export writes OPML 2.0 that re-imports exactly and leaves
+  private feeds out unless that is explicitly chosen. Feed addresses are
+  validated, canonicalized and never printed in full.
+- Shared parser (no app yet): feeds must be RSS 2.0 or Atom; episodes carry the
+  publisher's ID, UTC publication time and their own chapters, sorted and
+  checked against the duration, for both RSS and Atom. A feed's announced move
+  and podcast GUID are read.
+- Shared parser (no app yet): stable, caller-allocated show and episode IDs and
+  conservative refresh matching that never duplicates or deletes episodes
+  (ADR-009).
 
 ## Archived unreleased terminal work
 
