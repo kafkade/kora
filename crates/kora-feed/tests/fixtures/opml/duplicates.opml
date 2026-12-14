@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <body>
+    <outline text="Same Show" type="rss" xmlUrl="https://dup.example.com/show/feed" />
+    <outline text="Same Show (uppercase host)" type="rss" xmlUrl="https://DUP.Example.com/show/feed" />
+    <outline text="Same Show (trailing slash)" type="rss" xmlUrl="https://dup.example.com/show/feed/" />
+    <outline text="Same Show (http)" type="rss" xmlUrl="http://dup.example.com/show/feed" />
+    <outline text="Same Show (itpc)" type="rss" xmlUrl="itpc://dup.example.com/show/feed" />
+    <outline text="Already Subscribed" type="rss" xmlUrl="https://existing.example.org/rss" />
+    <outline text="Moved Show" type="rss" xmlUrl="https://old-home.example.net/feed" />
+    <outline text="Different Show" type="rss" xmlUrl="https://other.example.com/feed" />
+  </body>
+</opml>

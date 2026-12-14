@@ -16,7 +16,8 @@ Do not report them as working because a document, shell or parser test exists.
 - Rust owns shared podcast/domain rules, durable state, crypto and reconciliation
   as they are built. Swift owns native UI, playback, Keychain and Apple adapters.
 - `kora-feed` parses supplied bytes. No HTTP, filesystem, UI/audio adapter or
-  persisted listening-state dependency. Its provisional types are not stable IDs.
+  persisted listening-state dependency. Parsed types are source metadata; stable
+  show/episode IDs are caller-allocated (ADR-009), never derived from source data.
 - `legacy/cli` is dormant, explicitly excluded, independently built and frozen
   outside alpha CI/Dependabot. Never import it into the active graph.
 - No kora account, telemetry, tracking, sponsored discovery or private-data logs.

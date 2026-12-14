@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Refresh Example</title>
+    <item>
+      <title>First</title>
+      <guid isPermaLink="false">g1</guid>
+      <pubDate>Mon, 01 Jan 2024 10:00:00 +0000</pubDate>
+      <enclosure url="https://cdn.example.com/f.mp3" type="audio/mpeg" length="1"/>
+    </item>
+    <item>
+      <title>Second</title>
+      <guid isPermaLink="false">g2</guid>
+      <pubDate>Tue, 02 Jan 2024 10:00:00 +0000</pubDate>
+      <enclosure url="https://cdn.example.com/s.mp3" type="audio/mpeg" length="1"/>
+    </item>
+    <item>
+      <title>Third</title>
+      <guid isPermaLink="false">g3</guid>
+      <pubDate>Wed, 03 Jan 2024 10:00:00 +0000</pubDate>
+      <enclosure url="https://cdn.example.com/t.mp3" type="audio/mpeg" length="1"/>
+    </item>
+  </channel>
+</rss>

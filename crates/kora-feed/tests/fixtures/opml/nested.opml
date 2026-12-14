@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0">
+  <head><title>Folders</title></head>
+  <body>
+    <outline text="News">
+      <outline text="Daily Brief" type="rss" xmlUrl="https://news.example.com/daily.xml" />
+      <outline text="World">
+        <outline text="Europe">
+          <outline text="Continental Weekly" type="rss" xmlUrl="https://news.example.com/europe.xml" />
+        </outline>
+      </outline>
+    </outline>
+    <outline text="Empty folder" />
+    <outline text="Top Level Show" type="rss" xmlUrl="https://shows.example.org/top" />
+  </body>
+</opml>

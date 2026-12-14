@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<opml version="1.0">
+  <head><title>Overcast Podcast Subscriptions</title></head>
+  <body>
+    <outline text="feeds">
+      <outline type="rss" text="Example Garden Show" title="Example Garden Show" xmlUrl="https://garden.example.com/feed" htmlUrl="https://garden.example.com/" overcastId="1001">
+        <outline type="podcast-episode" overcastId="2001" pubDate="2026-11-01T10:00:00-05:00" title="Pruning in Winter" url="https://overcast.example.net/+AAAA" overcastUrl="https://overcast.example.net/+AAAA" enclosureUrl="https://cdn.example.com/garden/ep1.mp3" progress="120" />
+        <outline type="podcast-episode" overcastId="2002" pubDate="2026-11-08T10:00:00-05:00" title="Seed Saving" url="https://overcast.example.net/+AAAB" enclosureUrl="https://cdn.example.com/garden/ep2.mp3" />
+      </outline>
+      <outline type="rss" text="Example History Hour" title="Example History Hour" xmlUrl="https://history.example.org/rss" htmlUrl="https://history.example.org/" overcastId="1002" />
+    </outline>
+  </body>
+</opml>

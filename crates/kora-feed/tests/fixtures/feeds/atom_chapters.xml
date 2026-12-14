@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:sc="http://podlove.org/simple-chapters">
+  <title>Atom Example</title>
+  <id>urn:example:atom-show</id>
+  <updated>2024-02-01T00:00:00Z</updated>
+  <entry>
+    <title>First Entry</title>
+    <id>urn:example:entry-1</id>
+    <updated>2024-01-10T00:00:00Z</updated>
+    <link rel="enclosure" type="audio/mpeg" href="https://cdn.example.org/a1.mp3"/>
+    <sc:chapters version="1.2">
+      <sc:chapter start="00:00:00" title="Opening"/>
+      <sc:chapter start="00:10:00" title="Closing"/>
+    </sc:chapters>
+  </entry>
+  <entry>
+    <title>Second Entry</title>
+    <id>urn:example:entry-2</id>
+    <published>2024-01-20T12:00:00Z</published>
+    <updated>2024-01-21T00:00:00Z</updated>
+    <link rel="enclosure" type="audio/mpeg" href="https://cdn.example.org/a2.mp3"/>
+    <sc:chapters version="1.2"><sc:chapter start="00:00:00.000" title="Only"/></sc:chapters>
+  </entry>
+</feed>

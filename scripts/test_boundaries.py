@@ -31,9 +31,10 @@ class BoundaryTests(unittest.TestCase):
                 "id": "parser", "name": "kora-feed", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-feed/Cargo.toml"),
                 "dependencies": [
-                    {"name": "anyhow", "optional": False},
                     {"name": "feed-rs", "optional": False},
+                    {"name": "quick-xml", "optional": False},
                     {"name": "serde", "optional": True},
+                    {"name": "url", "optional": False},
                 ],
                 "targets": [{"kind": ["lib"]}],
             }],

@@ -1,311 +1,316 @@
-//! OPML import/export for podcast subscriptions.
+//! OPML subscription import and export.
 //!
-//! Parses and generates OPML 2.0 XML using simple string matching —
-//! no external XML crate needed.
+//! Import reads any OPML 1.0 or 2.0 layout and reports what was imported,
+//! duplicated or skipped. Reports and errors identify entries by position and
+//! title, never by address, because feed addresses can carry credentials.
 
-use anyhow::Result;
+use std::collections::HashSet;
+use std::fmt;
 
-/// A single entry parsed from an OPML file.
-#[derive(Debug, Clone, PartialEq)]
-pub struct OpmlEntry {
+use quick_xml::events::{BytesStart, Event};
+use quick_xml::reader::Reader;
+
+use crate::address::{AddressError, FeedAddress};
+use crate::xml::{self, XmlFailure};
+
+const UNTITLED: &str = "Untitled show";
+
+/// A show listed in an OPML file. Not a library record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionEntry {
+    /// 1-based index among the file's entry outlines.
+    pub position: usize,
     pub title: String,
-    pub url: String,
+    pub address: FeedAddress,
 }
 
-/// Parse an OPML file and extract feed URLs.
-///
-/// Lenient: skips malformed outlines rather than failing the whole import.
-/// Handles both single and double quotes, nested outline groups, and
-/// outlines missing `xmlUrl` (which are treated as category folders).
-pub fn import_opml(content: &str) -> Result<Vec<OpmlEntry>> {
-    let mut entries = Vec::new();
+/// An entry identified without its address.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EntryRef {
+    pub position: usize,
+    pub title: String,
+}
 
-    for line in content.lines() {
-        let trimmed = line.trim();
-        if !trimmed.starts_with("<outline") && !trimmed.starts_with("<Outline") {
-            // Also handle case-insensitive match
-            let lower = trimmed.to_lowercase();
-            if !lower.starts_with("<outline") {
-                continue;
+/// An entry that was not imported, and why.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Skipped {
+    pub entry: EntryRef,
+    pub reason: SkipReason,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SkipReason {
+    MissingAddress,
+    InvalidAddress(AddressError),
+}
+
+/// The outcome of one import.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ImportReport {
+    /// First occurrence of each feed, in file order.
+    pub imported: Vec<SubscriptionEntry>,
+    /// Entries whose feed already appeared in the file or among existing shows.
+    pub duplicates: Vec<EntryRef>,
+    pub skipped: Vec<Skipped>,
+}
+
+/// Why nothing was imported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpmlError {
+    NotXml,
+    Truncated,
+    NotOpml,
+    Encoding,
+}
+
+/// Import subscriptions from OPML bytes.
+///
+/// `existing` must contain every current and previous address of the
+/// listener's shows, so a show that has moved is still reported as a
+/// duplicate. An unreadable, truncated or non-OPML file is an error and
+/// imports nothing; a valid file without shows is an empty success.
+pub fn import_opml(bytes: &[u8], existing: &[FeedAddress]) -> Result<ImportReport, OpmlError> {
+    let text = xml::decode_document(bytes)?;
+    let mut reader = Reader::from_str(&text);
+    let mut seen: HashSet<String> = existing
+        .iter()
+        .map(|address| address.equivalence_key().to_string())
+        .collect();
+    let mut report = ImportReport::default();
+    let mut position = 0;
+    let mut depth = 0usize;
+    let mut root_closed = false;
+    let mut body_seen = false;
+    let mut body_depth: Option<usize> = None;
+
+    loop {
+        let event = reader.read_event().map_err(|error| xml::failure(&error))?;
+        match event {
+            Event::Start(ref element) | Event::Empty(ref element) => {
+                let is_start = matches!(event, Event::Start(_));
+                if depth == 0 {
+                    if root_closed {
+                        return Err(OpmlError::NotXml);
+                    }
+                    if !xml::is_named(element, "opml") {
+                        return Err(OpmlError::NotOpml);
+                    }
+                } else if depth == 1 && xml::is_named(element, "body") {
+                    body_seen = true;
+                    if is_start {
+                        body_depth = Some(depth);
+                    }
+                } else if body_depth.is_some() && xml::is_named(element, "outline") {
+                    read_outline(element, &mut position, &mut seen, &mut report)?;
+                }
+                if is_start {
+                    depth += 1;
+                } else if depth == 0 {
+                    root_closed = true;
+                }
+            }
+            Event::End(_) => {
+                depth = depth.saturating_sub(1);
+                if body_depth == Some(depth) {
+                    body_depth = None;
+                }
+                if depth == 0 {
+                    root_closed = true;
+                }
+            }
+            Event::Text(ref text) if depth == 0 => {
+                if !AsRef::<str>::as_ref(text).trim().is_empty() {
+                    return Err(OpmlError::NotXml);
+                }
+            }
+            Event::CData(_) | Event::GeneralRef(_) if depth == 0 => {
+                return Err(OpmlError::NotXml);
+            }
+            Event::Eof => {
+                if depth > 0 {
+                    return Err(OpmlError::Truncated);
+                }
+                if !root_closed {
+                    return Err(OpmlError::NotXml);
+                }
+                if !body_seen {
+                    return Err(OpmlError::NotOpml);
+                }
+                return Ok(report);
+            }
+            _ => {}
+        }
+    }
+}
+
+fn read_outline(
+    element: &BytesStart<'_>,
+    position: &mut usize,
+    seen: &mut HashSet<String>,
+    report: &mut ImportReport,
+) -> Result<(), OpmlError> {
+    let address = xml::attribute(element, "xmlUrl")?;
+    let is_feed = address.is_some()
+        || xml::attribute(element, "type")?
+            .is_some_and(|kind| kind.trim().eq_ignore_ascii_case("rss"));
+    if !is_feed {
+        return Ok(());
+    }
+    *position += 1;
+    let title = [
+        xml::attribute(element, "text")?,
+        xml::attribute(element, "title")?,
+    ]
+    .into_iter()
+    .flatten()
+    .map(|title| title.trim().to_string())
+    .find(|title| !title.is_empty())
+    .unwrap_or_else(|| UNTITLED.to_string());
+    let entry = EntryRef {
+        position: *position,
+        title,
+    };
+
+    let address = match address.filter(|address| !address.trim().is_empty()) {
+        None => {
+            report.skipped.push(Skipped {
+                entry,
+                reason: SkipReason::MissingAddress,
+            });
+            return Ok(());
+        }
+        Some(address) => address,
+    };
+    match FeedAddress::parse(&address) {
+        Err(error) => report.skipped.push(Skipped {
+            entry,
+            reason: SkipReason::InvalidAddress(error),
+        }),
+        Ok(address) => {
+            if seen.insert(address.equivalence_key().to_string()) {
+                report.imported.push(SubscriptionEntry {
+                    position: entry.position,
+                    title: entry.title,
+                    address,
+                });
+            } else {
+                report.duplicates.push(entry);
             }
         }
-
-        let url = match extract_attr(trimmed, "xmlUrl")
-            .or_else(|| extract_attr(trimmed, "xmlurl"))
-            .or_else(|| extract_attr(trimmed, "XMLURL"))
-        {
-            Some(u) => u,
-            None => continue, // category folder or missing URL — skip
-        };
-
-        let title = extract_attr(trimmed, "text")
-            .or_else(|| extract_attr(trimmed, "title"))
-            .or_else(|| extract_attr(trimmed, "Text"))
-            .or_else(|| extract_attr(trimmed, "Title"))
-            .unwrap_or_default();
-
-        entries.push(OpmlEntry {
-            title: unescape_xml(&title),
-            url: unescape_xml(&url),
-        });
     }
-
-    Ok(entries)
+    Ok(())
 }
 
-/// Extract the value of an XML attribute from a tag string.
-///
-/// Handles both `attr="value"` and `attr='value'` forms.
-fn extract_attr(tag: &str, attr_name: &str) -> Option<String> {
-    // Build search pattern: `attrName="`  or  `attrName='`
-    for quote in ['"', '\''] {
-        let pattern = format!("{attr_name}={quote}");
-        if let Some(start) = tag.find(&pattern) {
-            let value_start = start + pattern.len();
-            if let Some(end) = tag[value_start..].find(quote) {
-                return Some(tag[value_start..value_start + end].to_string());
-            }
+/// The private entries an export would include, named without addresses so
+/// the app can ask the listener before anything is written.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExportPreview {
+    pub private: Vec<EntryRef>,
+}
+
+/// The listener's choice about private feeds in an export. Leaving them out is
+/// the default; including them must be chosen explicitly.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PrivateFeeds {
+    #[default]
+    LeaveOut,
+    Include,
+}
+
+/// List the entries whose addresses carry a credential.
+pub fn preview_export(entries: &[SubscriptionEntry]) -> ExportPreview {
+    ExportPreview {
+        private: entries
+            .iter()
+            .filter(|entry| entry.address.is_private())
+            .map(|entry| EntryRef {
+                position: entry.position,
+                title: entry.title.clone(),
+            })
+            .collect(),
+    }
+}
+
+/// Write OPML 2.0 with one outline per entry, in order. Private entries are
+/// written only with [`PrivateFeeds::Include`].
+pub fn export_opml(entries: &[SubscriptionEntry], private: PrivateFeeds) -> String {
+    let mut xml = String::from(concat!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+        "<opml version=\"2.0\">\n",
+        "  <head><title>kora subscriptions</title></head>\n",
+        "  <body>\n",
+    ));
+    for entry in entries {
+        if entry.address.is_private() && private == PrivateFeeds::LeaveOut {
+            continue;
         }
+        xml.push_str("    <outline type=\"rss\" text=\"");
+        push_attribute_value(&mut xml, &entry.title);
+        xml.push_str("\" xmlUrl=\"");
+        push_attribute_value(&mut xml, entry.address.expose_canonical());
+        xml.push_str("\"/>\n");
     }
-    None
-}
-
-/// Unescape basic XML entities.
-fn unescape_xml(s: &str) -> String {
-    s.replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&apos;", "'")
-}
-
-/// Escape text for use in XML attribute values.
-fn escape_xml(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
-/// Generate OPML 2.0 XML from a list of podcast feeds.
-pub fn export_opml(feeds: &[OpmlEntry]) -> String {
-    let mut xml = String::new();
-    xml.push_str("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-    xml.push_str("<opml version=\"2.0\">\n");
-    xml.push_str("  <head><title>kora Podcast Subscriptions</title></head>\n");
-    xml.push_str("  <body>\n");
-
-    for feed in feeds {
-        let text = escape_xml(&feed.title);
-        let url = escape_xml(&feed.url);
-        xml.push_str(&format!(
-            "    <outline text=\"{text}\" type=\"rss\" xmlUrl=\"{url}\" />\n"
-        ));
-    }
-
-    xml.push_str("  </body>\n");
-    xml.push_str("</opml>\n");
+    xml.push_str("  </body>\n</opml>\n");
     xml
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn parse_valid_opml_multiple_outlines() {
-        let opml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<opml version="2.0">
-  <head><title>My Podcasts</title></head>
-  <body>
-    <outline text="Podcast One" type="rss" xmlUrl="https://one.example.com/feed" />
-    <outline text="Podcast Two" type="rss" xmlUrl="https://two.example.com/rss.xml" />
-    <outline text="Podcast Three" type="rss" xmlUrl="https://three.example.com/feed.xml" />
-  </body>
-</opml>"#;
-
-        let entries = import_opml(opml).unwrap();
-        assert_eq!(entries.len(), 3);
-        assert_eq!(entries[0].title, "Podcast One");
-        assert_eq!(entries[0].url, "https://one.example.com/feed");
-        assert_eq!(entries[1].title, "Podcast Two");
-        assert_eq!(entries[2].url, "https://three.example.com/feed.xml");
+/// Escape an attribute value; control characters become numeric references so
+/// newlines and tabs survive attribute-value normalization on import.
+fn push_attribute_value(xml: &mut String, value: &str) {
+    for character in value.chars() {
+        match character {
+            '&' => xml.push_str("&amp;"),
+            '<' => xml.push_str("&lt;"),
+            '>' => xml.push_str("&gt;"),
+            '"' => xml.push_str("&quot;"),
+            control if u32::from(control) < 0x20 => {
+                xml.push_str(&format!("&#{};", u32::from(control)));
+            }
+            other => xml.push(other),
+        }
     }
+}
 
-    #[test]
-    fn parse_nested_outline_groups() {
-        let opml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<opml version="2.0">
-  <head><title>Nested</title></head>
-  <body>
-    <outline text="Tech">
-      <outline text="Tech Pod" type="rss" xmlUrl="https://tech.example.com/rss" />
-    </outline>
-    <outline text="Comedy">
-      <outline text="Funny Show" type="rss" xmlUrl="https://funny.example.com/rss" />
-      <outline text="Laughs" type="rss" xmlUrl="https://laughs.example.com/rss" />
-    </outline>
-  </body>
-</opml>"#;
-
-        let entries = import_opml(opml).unwrap();
-        // Category folders (no xmlUrl) are skipped, only feeds are returned
-        assert_eq!(entries.len(), 3);
-        assert_eq!(entries[0].title, "Tech Pod");
-        assert_eq!(entries[1].title, "Funny Show");
-        assert_eq!(entries[2].title, "Laughs");
+impl From<XmlFailure> for OpmlError {
+    fn from(failure: XmlFailure) -> Self {
+        match failure {
+            XmlFailure::NotXml => OpmlError::NotXml,
+            XmlFailure::Truncated => OpmlError::Truncated,
+            XmlFailure::Encoding => OpmlError::Encoding,
+        }
     }
+}
 
-    #[test]
-    fn parse_single_quotes() {
-        let opml = r#"<?xml version='1.0'?>
-<opml version='2.0'>
-  <body>
-    <outline text='Single Quoted' type='rss' xmlUrl='https://single.example.com/feed' />
-  </body>
-</opml>"#;
-
-        let entries = import_opml(opml).unwrap();
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].title, "Single Quoted");
-        assert_eq!(entries[0].url, "https://single.example.com/feed");
+impl fmt::Display for OpmlError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            OpmlError::NotXml => "the file is not readable XML",
+            OpmlError::Truncated => "the file ends before the subscription list is complete",
+            OpmlError::NotOpml => "the file is XML but not an OPML subscription list",
+            OpmlError::Encoding => "the file's text encoding could not be read",
+        })
     }
+}
 
-    #[test]
-    fn parse_empty_opml_returns_empty() {
-        let opml = r#"<?xml version="1.0" encoding="UTF-8"?>
-<opml version="2.0">
-  <head><title>Empty</title></head>
-  <body>
-  </body>
-</opml>"#;
+impl std::error::Error for OpmlError {}
 
-        let entries = import_opml(opml).unwrap();
-        assert!(entries.is_empty());
+impl fmt::Display for SkipReason {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            SkipReason::MissingAddress => f.write_str("it has no feed address"),
+            SkipReason::InvalidAddress(error) => write!(f, "{error}"),
+        }
     }
+}
 
-    #[test]
-    fn parse_non_xml_returns_empty() {
-        let garbage = "this is not xml at all\njust random text\n{\"json\": true}";
-        let entries = import_opml(garbage).unwrap();
-        assert!(entries.is_empty());
+impl fmt::Display for EntryRef {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "entry {} \"{}\"", self.position, self.title)
     }
+}
 
-    #[test]
-    fn parse_empty_string_returns_empty() {
-        let entries = import_opml("").unwrap();
-        assert!(entries.is_empty());
-    }
-
-    #[test]
-    fn export_produces_valid_xml() {
-        let feeds = vec![
-            OpmlEntry {
-                url: "https://example.com/feed1".to_string(),
-                title: "Feed One".to_string(),
-            },
-            OpmlEntry {
-                url: "https://example.com/feed2".to_string(),
-                title: "Feed Two".to_string(),
-            },
-        ];
-
-        let xml = export_opml(&feeds);
-        assert!(xml.contains("<?xml version=\"1.0\""));
-        assert!(xml.contains("<opml version=\"2.0\">"));
-        assert!(xml.contains("xmlUrl=\"https://example.com/feed1\""));
-        assert!(xml.contains("text=\"Feed One\""));
-        assert!(xml.contains("xmlUrl=\"https://example.com/feed2\""));
-        assert!(xml.contains("text=\"Feed Two\""));
-        assert!(xml.contains("type=\"rss\""));
-    }
-
-    #[test]
-    fn export_escapes_xml_entities() {
-        let feeds = vec![OpmlEntry {
-            url: "https://example.com/feed?a=1&b=2".to_string(),
-            title: "Tom & Jerry's <Show>".to_string(),
-        }];
-
-        let xml = export_opml(&feeds);
-        assert!(xml.contains("Tom &amp; Jerry's &lt;Show&gt;"));
-        assert!(xml.contains("a=1&amp;b=2"));
-    }
-
-    #[test]
-    fn round_trip_export_import_preserves_feeds() {
-        let feeds = vec![
-            OpmlEntry {
-                url: "https://alpha.example.com/rss".to_string(),
-                title: "Alpha Pod".to_string(),
-            },
-            OpmlEntry {
-                url: "https://beta.example.com/feed.xml".to_string(),
-                title: "Beta Show".to_string(),
-            },
-        ];
-
-        let xml = export_opml(&feeds);
-        let entries = import_opml(&xml).unwrap();
-
-        assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].title, "Alpha Pod");
-        assert_eq!(entries[0].url, "https://alpha.example.com/rss");
-        assert_eq!(entries[1].title, "Beta Show");
-        assert_eq!(entries[1].url, "https://beta.example.com/feed.xml");
-    }
-
-    #[test]
-    fn round_trip_with_special_chars() {
-        let feeds = vec![OpmlEntry {
-            url: "https://example.com/rss?format=xml&lang=en".to_string(),
-            title: "A & B \"Podcast\" <Special>".to_string(),
-        }];
-
-        let xml = export_opml(&feeds);
-        let entries = import_opml(&xml).unwrap();
-
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].title, "A & B \"Podcast\" <Special>");
-        assert_eq!(entries[0].url, "https://example.com/rss?format=xml&lang=en");
-    }
-
-    #[test]
-    fn import_skips_outlines_without_xml_url() {
-        let opml = r#"<opml version="2.0">
-  <body>
-    <outline text="Category Folder" />
-    <outline text="Real Feed" type="rss" xmlUrl="https://real.example.com/rss" />
-    <outline text="Another Category">
-    </outline>
-  </body>
-</opml>"#;
-
-        let entries = import_opml(opml).unwrap();
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].title, "Real Feed");
-    }
-
-    #[test]
-    fn import_handles_mixed_case_attributes() {
-        let opml = r#"<opml version="2.0">
-  <body>
-    <outline text="Mixed Case" type="rss" xmlUrl="https://mixed.example.com/feed" />
-  </body>
-</opml>"#;
-
-        let entries = import_opml(opml).unwrap();
-        assert_eq!(entries.len(), 1);
-        assert_eq!(entries[0].url, "https://mixed.example.com/feed");
-    }
-
-    #[test]
-    fn export_empty_feeds() {
-        let xml = export_opml(&[]);
-        assert!(xml.contains("<body>"));
-        assert!(xml.contains("</body>"));
-        // Should still be valid OPML, just with no outlines
-        let entries = import_opml(&xml).unwrap();
-        assert!(entries.is_empty());
+impl fmt::Display for Skipped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} was skipped: {}", self.entry, self.reason)
     }
 }

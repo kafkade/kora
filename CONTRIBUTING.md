@@ -47,7 +47,8 @@ Most changes need only an issue. Changes to persisted data or formats, encryptio
 keys, backup, recovery, deletion, iCloud sync or the Swift/Rust boundary, new user
 journeys, multi-PR work and open trade-offs go through a
 [Spec Kit](https://github.com/github/spec-kit) feature in `specs/`, approved phase
-by phase. See "Spec-Driven Workflow" in [AGENTS.md](AGENTS.md).
+by phase. Issue forms ask "Needs a spec?" to make this visible. See
+"Spec-Driven Workflow" in [AGENTS.md](AGENTS.md).
 
 Never include personal libraries, listening history, keys, private feed URLs or
 credential-bearing logs in reports/fixtures. Use sanitized synthetic examples.

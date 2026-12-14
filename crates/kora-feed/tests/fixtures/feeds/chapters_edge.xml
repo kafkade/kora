@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:psc="http://podlove.org/simple-chapters" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
+  <channel>
+    <title>Edge Chapters</title>
+    <item>
+      <title>Ten Minutes</title>
+      <itunes:duration>600</itunes:duration>
+      <enclosure url="https://cdn.example.com/ten.mp3" type="audio/mpeg" length="1"/>
+      <psc:chapters version="1.2">
+        <psc:chapter start="00:00:00" title="First"/>
+        <psc:chapter start="00:00:00" title="Duplicate start"/>
+        <psc:chapter start="00:05:00" title="Middle"/>
+        <psc:chapter start="00:12:00" title="Past the end"/>
+        <psc:chapter start="00:10:00" title="At the end"/>
+      </psc:chapters>
+    </item>
+  </channel>
+</rss>
