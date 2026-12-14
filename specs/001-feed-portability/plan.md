@@ -198,14 +198,14 @@ filled in during implementation.
 | FR-013 | `cargo test -p kora-feed --locked --test reconcile buckets` (matched, new, missing; announced address; nothing deleted) | Pass | `--test reconcile buckets`: 2 passed |
 | FR-014 | `python3 scripts/check-boundaries.py` (allowlist) and review that `src/` has no `std::net`, `std::fs` or logging imports | Pass | `python3 scripts/check-boundaries.py` passed; no `std::net`, `std::fs`, print, log or tracing use in `crates/kora-feed/src` |
 | FR-015 | `cargo test -p kora-feed --locked no_address_in_errors` (OPML errors and reports) and `cargo test -p kora-feed --locked --test address redaction` (`FeedAddress` and `AddressError`) | Pass | `no_address_in_errors`: 1 passed; `--test address redaction`: 2 passed |
-| SC-001 | `cargo test -p kora-feed --locked --test opml_import` all format fixtures; Pocket Casts fixture test | Format fixtures pass; Pocket Casts part Blocked until the maintainer adds the sanitized export | `cargo test -p kora-feed --locked --test opml_import`: 13 passed, 1 ignored (`pocket_casts_export`) |
+| SC-001 | `cargo test -p kora-feed --locked --test opml_import` all format fixtures; Pocket Casts fixture test | Pass | `--test opml_import`: 14 passed, including `pocket_casts_export` (172 imported, 0 duplicates, 0 skipped) |
 | SC-002 | Same as FR-003 | Pass | `invalid_input`: 3 passed |
 | SC-003 | Same as FR-006 | Pass | `round_trip`: 2 passed |
 | SC-004 | FR-008 and FR-015 tests | Pass | `private_choice`: 3 passed; `no_address_in_errors`: 1 passed; `redaction`: 2 passed |
 | SC-005 | `cargo test -p kora-feed --locked --test reconcile` (all refresh pairs, zero duplicates) | Pass | `--test reconcile`: 5 passed across 10 refresh cases |
 | SC-006 | Same as FR-011 | Pass | `--test feed_read chapters`: 3 passed |
-| Panic safety | `cargo test -p kora-feed --locked truncated_prefixes` | Pass | `--test robustness truncated_prefixes`: 1 passed; `parse_timestamp` invalid-input table passed |
-| Repository checks | All commands in AGENTS.md "Changes and checks" | Pass | fmt, both test runs (56 passed, 1 ignored), clippy, build, boundaries, Python tests, markdownlint 0 issues |
+| Panic safety | `cargo test -p kora-feed --locked truncated_prefixes` | Pass | `--test robustness truncated_prefixes`: 1 passed (every prefix of small fixtures, ~2,000 sampled prefixes of large ones); `parse_timestamp` invalid-input table passed |
+| Repository checks | All commands in AGENTS.md "Changes and checks" | Pass | fmt, both test runs (57 passed, 0 ignored), clippy, build, boundaries, Python tests, markdownlint 0 issues |
 | Legacy (informational) | `cargo check --manifest-path legacy/cli/Cargo.toml` (expected to fail; recorded, not a gate) | Fails as expected (informational) | 8 errors after all stories: removed `OpmlEntry`, `ParsedFeed.url` and `ParsedEpisode.audio_url`; changed `import_opml`, `export_opml` and `parse_feed_bytes` signatures |
 
 ## Revisions
@@ -257,6 +257,18 @@ Found during implementation; none changes a requirement or ADR-009.
 - Extra fixtures: `opml/conventional.opml` (layout baseline) and
   `refresh/changed_guid` (identity survives a changed publisher ID).
 - `anyhow` is no longer a dependency of `kora-feed`.
+
+### 2026-12-14: Pocket Casts fixture
+
+- The maintainer supplied a real Pocket Casts export with no private feeds. It
+  was sanitized locally without printing any value: every show title and feed
+  address was replaced with a synthetic one (`Example Show N`,
+  `https://showN.example.com/feed`), keeping the file's layout byte for byte. A
+  check confirmed no original title, address or host remains. The expected
+  counts (172 imported, 0 duplicates, 0 skipped) were computed from the
+  original with an independent XML parser, not with `kora-feed`.
+- The panic-safety test samples about 2,000 evenly spaced prefixes of large
+  fixtures, because every prefix of the 54 KB export took 74 seconds.
 
 ## Approval
 
