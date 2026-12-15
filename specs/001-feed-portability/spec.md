@@ -5,7 +5,7 @@ chooses any branch.
 
 **Created**: 2026-12-14
 
-**Status**: Accepted
+**Status**: Implemented
 
 **Input**: User description: "Start with #77 — feat(feeds): harden RSS and OPML for
 real subscription migration"
@@ -385,3 +385,4 @@ from outside the repository; it was not committed.
 | Date | Gate | Decision |
 | --- | --- | --- |
 | 2026-12-14 | Spec | Accepted by the maintainer, with D1-D4 decided as option A. Planning not yet authorized. |
+| 2026-12-14 | Implemented | Marked implemented by the maintainer: delivered in #96 and #98; every task and verification row passes. R-02 still needs the app journey for adding a show by address (#76). |

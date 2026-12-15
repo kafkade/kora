@@ -1,14 +1,3 @@
-<!--
-Sync Impact Report (remove before committing)
-- Version change: template → 1.0.0 (initial ratification, kafkade preset 1.1.0)
-- Modified principles: none (preset principles I-VI adopted as written)
-- Added sections: Principle II product truth; Principle sections list
-- Removed sections: none
-- Principle sections list: Non-negotiable boundaries; Changes and checks;
-  Git and remote policy ("Product truth" is covered by Principle II)
-- Follow-up TODOs: none
--->
-
 # kora Constitution
 
 This constitution adopts the repository's agent instructions instead of
