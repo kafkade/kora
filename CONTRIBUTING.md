@@ -6,10 +6,12 @@ Read [PRODUCT.md](PRODUCT.md), the [alpha contract](docs/release-alpha.md),
 
 ## Current development surface
 
-Use current stable Rust (edition 2024), Python 3.11+ and Node.js/npm for Markdown
-checks. The active `crates/kora-feed` library needs no audio device or ALSA.
-Apple apps, bindings, vault and iCloud are planned: there is no Xcode build or
-installation command yet. Add real commands/tests with those targets.
+Use the Rust in `rust-toolchain.toml` (edition 2024), Python 3.11+ and
+Node.js/npm for Markdown checks. The active crates, `kora-feed` (parsing) and
+`kora-ffi` (the Swift boundary), need no audio device or ALSA, and build on
+Linux. The native iPhone and Mac apps in `apple/` need an Apple Silicon Mac
+with Xcode 26.0 or later (see "Apple apps" below). The library, vault and
+iCloud sync are planned, not built.
 
 `legacy/cli` is dormant and independently built, not an alpha dependency or a
 default contribution target. Its plaintext state/downloads and desktop engine
@@ -27,13 +29,48 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo build --workspace --all-features --locked
 python3 scripts/check-boundaries.py
 python3 -m unittest discover -s scripts
-npx --no-install markdownlint-cli2@0.24.2 --config .github/.markdownlint.json "**/*.md"
+python3 scripts/apple.py test
+cargo deny check
+actionlint
+zizmor .github/
+npx --no-install markdownlint-cli2@0.24.2
 ```
 
-If Markdown lint is not installed/cached, use the same pinned runner as CI:
-`npx markdownlint-cli2@0.24.2 --config .github/.markdownlint.json "**/*.md"`.
+If Markdown lint is not installed/cached, use the version CI pins:
+`npx --yes markdownlint-cli2@0.24.2`. Files and rules come from
+`.markdownlint-cli2.jsonc`, which editor integrations also read.
+rustup installs the Rust version pinned in `rust-toolchain.toml` on first use.
+Use the tool versions CI pins in `.github/workflows/ci.yml`: cargo-deny 0.22.3,
+actionlint 1.7.12 and zizmor 1.33.1 (for example `uvx zizmor@1.33.1 .github/`).
 Commit the active Cargo.lock; an intentional dependency change may update it.
 Do not install audio dependencies for an active-workspace failure.
+
+## Apple apps
+
+`scripts/apple.py` builds and checks the apps, locally and in CI's **Apple apps**
+job ([contract](specs/002-apple-foundation/contracts/apple-build.md)). CI uses
+Xcode 26.6; locally any Xcode 26.0 or later on an Apple Silicon Mac works.
+
+```sh
+python3 scripts/apple.py tools   # checksum-pinned XcodeGen into target/tools
+python3 scripts/apple.py build   # Rust libraries, Swift bindings, Xcode project
+python3 scripts/apple.py test    # build, then every Apple check
+```
+
+After `build`, open `apple/Kora.xcodeproj` and run the `Kora` (iPhone) or
+`KoraMac` scheme. Run `build` again after changing Rust code: Xcode stops with
+"Rust bindings are stale" until you do. The generated project, Swift bindings,
+C header, module map and copied test fixtures are ignored by Git; never edit or
+commit them. The app icons in `apple/Shared/Assets.xcassets` are copies of the
+brand outputs; refresh them with `python3 scripts/apple.py icons`.
+
+The simulator and unsigned builds need no Apple account. To run on a device,
+create `apple/Config/Local.xcconfig` (ignored) with your
+`DEVELOPMENT_TEAM = <team ID>`. Outside the maintainer's team, also set your own
+identifier, such as `KORA_BUNDLE_ID = dev.<name>.kora`: only the maintainer's
+team signs `com.kafkade.kora` (ADR-010), and the scripts refuse other
+`com.kafkade.` identifiers. Tests use a dedicated `kora tests` simulator, so
+they don't disturb other projects' simulators.
 
 ## Contribution practices
 

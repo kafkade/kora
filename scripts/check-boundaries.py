@@ -14,7 +14,11 @@ ALLOWED = {
     "kora-feed": {
         "feed-rs": False, "quick-xml": False, "serde": True, "url": False,
     },
+    "kora-ffi": {"kora-feed": False, "uniffi": False},
 }
+# The only approved executable: UniFFI's binding generator, built only with
+# the feature that enables it (ADR-010).
+BINDGEN = ("kora-ffi", "uniffi-bindgen", ["bindgen"])
 PUBLICATION = re.compile(
     r"\bcargo\s+publish\b|\bgh\s+release\b|\btags(?:-ignore)?\s*:"
     r"|\bsoftprops/action-gh-release\b|\bncipollo/release-action\b"
@@ -47,8 +51,16 @@ def main():
         declared = {d["name"]: d["optional"] for d in package["dependencies"]}
         if declared != ALLOWED.get(package["name"]):
             errors.append(f'{package["name"]} changed its approved direct dependencies.')
-        if any("bin" in target["kind"] for target in package["targets"]):
-            errors.append("No executable is approved in the provisional parser workspace.")
+        for target in package["targets"]:
+            if "bin" not in target["kind"]:
+                continue
+            binary = (package["name"], target.get("name"), target.get("required-features"))
+            if binary != BINDGEN:
+                errors.append(
+                    f'{package["name"]}: the only approved executable is uniffi-bindgen '
+                    'in kora-ffi, built only with the "bindgen" feature.'
+                )
+    errors.extend(abort_profiles(tomllib.loads((ROOT / "Cargo.toml").read_text())))
     legacy = tomllib.loads((LEGACY / "cli/Cargo.toml").read_text())
     if legacy["package"].get("publish") is not False or "workspace" not in legacy:
         errors.append("Legacy must be independently scoped and non-publishable.")
@@ -60,8 +72,24 @@ def main():
     if errors:
         sys.stderr.write("\n".join(errors) + "\n")
         return 1
-    print("Active boundary passed: kora-feed only; no legacy paths or publishing.")
+    print("Active boundary passed: kora-feed and kora-ffi only; no legacy paths or publishing.")
     return 0
+
+
+def abort_profiles(manifest):
+    """Panics must unwind so UniFFI can turn them into Swift errors (ADR-010)."""
+    errors = []
+
+    def visit(table, path):
+        if table.get("panic") == "abort":
+            errors.append(f"{path} sets panic = \"abort\"; panics must unwind (ADR-010).")
+        for name, value in table.items():
+            if isinstance(value, dict):
+                visit(value, f"{path}.{name}")
+
+    for name, profile in manifest.get("profile", {}).items():
+        visit(profile, f"profile.{name}")
+    return errors
 
 
 if __name__ == "__main__":

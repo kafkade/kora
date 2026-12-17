@@ -13,7 +13,7 @@ import build
 
 class ListeningFoldTests(unittest.TestCase):
     def test_inlined_glyphs_have_unique_resolvable_masks(self):
-        body = build.glyph("#FFFCF0", "#AF3029") + build.glyph("#DBAA91", "#D14D41")
+        body = build.glyph("#FFFCF0", "#AF3029") + build.glyph("#3AA99F", "#D14D41")
         root = ET.fromstring("<svg>" + body + "</svg>")
         ids = [node.get("id") for node in root.iter() if node.get("id")]
         self.assertEqual(len(ids), len(set(ids)))

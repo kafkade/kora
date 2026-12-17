@@ -1,0 +1,6 @@
+# Pinned so a new Rust release can't change formatting or add clippy lints
+# without a reviewed change here. CI and local builds both read this file.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]

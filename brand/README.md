@@ -1,6 +1,6 @@
 # kora identity
 
-The approved mark is **the listening fold: paper on burnt umber**, holding an
+The approved mark is **the listening fold: paper on deep teal**, holding an
 ember. It is the paper/control choice from the fifth exploration round.
 
 ```sh

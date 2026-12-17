@@ -1,0 +1,6 @@
+# The generated Swift is compiled into the KoraKit package; the C module is
+# exposed to it as the KoraFFI system library (research R1, R2).
+[bindings.swift]
+module_name = "KoraKit"
+ffi_module_name = "KoraFFI"
+generate_module_map = true

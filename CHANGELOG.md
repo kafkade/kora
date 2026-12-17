@@ -9,6 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Native iPhone and Mac apps, as development builds with no distribution yet.
+  They open to an honest empty library, with no account, permission prompt or
+  network use at launch. Preview a show from its `https` feed address: its
+  title and episodes with dates and durations, a specific message for each
+  failure, and nothing saved. iPhone on iOS 17 or later; Mac on macOS 14 or
+  later with Apple Silicon (spec 002, ADR-010).
+- A tested, panic-safe boundary between the shared Rust core and the apps, and
+  Apple build and test checks that gate every change in CI.
+
 ### Changed
 
 - Reframe kora as an iPhone/macOS-first podcast app with encrypted iCloud sync
@@ -16,7 +27,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add the product/alpha contract and ADRs 006-008; isolate the terminal player
   under `legacy/cli` and retain only provisional pure parsers in the active workspace.
 - Disable legacy publishing and align CI, planning and contributor guidance.
-- Adopt the listening-fold identity: paper on burnt umber, holding the family ember.
+- Adopt the listening-fold identity: paper on deep teal, holding the family ember.
   Add brand guidelines, generated assets and a self-contained preview; Apple-app
   integration remains pending.
 - Shared parser (no app yet): OPML subscription import reads any layout and

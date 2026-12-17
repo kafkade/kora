@@ -3,15 +3,16 @@
 ## Status and evidence
 
 This is the release contract, not a claim that the features exist. **No Apple
-alpha is available.** The current active code is a provisional parser crate.
-All gates below are pending until their linked [roadmap issues](../ROADMAP.md)
+alpha is available.** The active code is the shared parsers, a Swift/Rust
+boundary and app shells that preview a show and save nothing. All gates below are pending until their linked [roadmap issues](../ROADMAP.md)
 contain reproducible evidence reviewed by the maintainer.
 
 Evidence means exact commands/results, app and OS versions, relevant device runs,
 and sanitized fixtures/logs. Passing parser tests, a closed issue, an unsigned
 shell or a documented design alone cannot satisfy an app or encryption gate.
-Deployment versions, bundle IDs, signing ownership, bindings technology, crypto
-implementation, Keychain policy and distribution method still need decisions.
+[ADR-010](adr/010-apple-app-foundation.md) settles deployment versions, bundle
+IDs, signing ownership and bindings technology. Crypto implementation, Keychain
+policy and distribution method still need decisions.
 
 ## Required capabilities
 
@@ -20,6 +21,11 @@ implementation, Keychain policy and distribution method still need decisions.
 **Native Apple foundation.** Build native SwiftUI apps for iPhone and macOS over
 a tested, panic-safe Swift/Rust boundary. Record supported OS/device versions and
 bundle IDs. Shared code must not pull in the dormant desktop stack.
+[Spec 002](../specs/002-apple-foundation/spec.md) and
+[ADR-010](adr/010-apple-app-foundation.md) record the decisions: bundle ID
+`com.kafkade.kora`, iOS 17 and macOS 14, Apple Silicon. The apps, the UniFFI
+boundary and their tests run locally and in the **Apple apps** CI job; the gate
+stays pending until device runs and the maintainer's review are recorded.
 
 ### R-02
 
@@ -28,8 +34,9 @@ OPML, including a sanitized Pocket Casts fixture. Gate minified/nested XML,
 entity decoding, duplicates, malformed input, unsupported content and visible
 errors. Credential-bearing URLs require explicit handling; no silent export.
 The shared parser now reads and writes real OPML layouts and passes a sanitized
-Pocket Casts fixture ([spec 001](../specs/001-feed-portability/spec.md)); the gate
-stays pending until the app journeys exist.
+Pocket Casts fixture ([spec 001](../specs/001-feed-portability/spec.md)). The apps
+can preview a show by its address (spec 002) but cannot add or import
+subscriptions yet, so the gate stays pending until those journeys exist.
 
 ### R-03
 
@@ -108,6 +115,9 @@ document local commands when targets exist; include them in CI Pass. Verify
 devices, entitlements, provisioned iCloud schema/container, signing, disclosures,
 support/recovery docs and an intentional maintainer-controlled distribution path.
 No automated publishing or dormant desktop artifacts.
+The **Apple apps** CI job and `python3 scripts/apple.py test` now build and
+test both apps unsigned and feed **CI Pass** (spec 002). Device, entitlement,
+signing and distribution evidence remains.
 
 ### R-13
 

@@ -7,7 +7,7 @@ people who want a dependable daily alternative to Pocket Casts, Overcast and
 Apple Podcasts without surrendering their library or discovery choices.
 
 Keep the name **kora**. Naming exploration is closed. The approved identity is
-the listening fold (C), paper `#FFFCF0` on burnt umber `#63281A`, with ember `#AF3029`.
+the listening fold (C), paper `#FFFCF0` on deep teal `#1C6C66`, with ember `#AF3029`.
 Source remains public under MIT OR Apache-2.0.
 
 ## Alpha promise
@@ -24,9 +24,10 @@ not blockers. A new library's own queue, progress and cross-device continuity
 are alpha requirements.
 
 The [alpha contract](docs/release-alpha.md) defines acceptance, not this aspirational
-summary. Today application code is limited to provisional parsers and the dormant CLI.
-The brand assets are generated, but Apple apps, bindings, encrypted persistence
-and sync are not implemented.
+summary. Today the active code is the shared parsers, a tested Swift/Rust
+boundary and native iPhone and Mac app shells that preview a show but save
+nothing; the terminal CLI is dormant. The library, playback, downloads,
+encrypted persistence and sync are not implemented.
 
 ## Listener sovereignty
 
