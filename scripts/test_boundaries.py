@@ -25,8 +25,12 @@ class BoundaryTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.workflows = self.root / ".github/workflows"
         self.workflows.mkdir(parents=True)
+        (self.root / "Cargo.toml").write_text(
+            '[workspace]\nmembers = ["crates/kora-feed", "crates/kora-ffi"]\n'
+            '[profile.release]\nopt-level = "s"\n'
+        )
         self.metadata = {
-            "workspace_members": ["parser"],
+            "workspace_members": ["parser", "ffi"],
             "packages": [{
                 "id": "parser", "name": "kora-feed", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-feed/Cargo.toml"),
@@ -37,6 +41,18 @@ class BoundaryTests(unittest.TestCase):
                     {"name": "url", "optional": False},
                 ],
                 "targets": [{"kind": ["lib"]}],
+            }, {
+                "id": "ffi", "name": "kora-ffi", "publish": [],
+                "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-ffi/Cargo.toml"),
+                "dependencies": [
+                    {"name": "kora-feed", "optional": False},
+                    {"name": "uniffi", "optional": False},
+                ],
+                "targets": [
+                    {"kind": ["staticlib", "cdylib", "lib"], "name": "kora_ffi"},
+                    {"kind": ["bin"], "name": "uniffi-bindgen",
+                     "required-features": ["bindgen"]},
+                ],
             }],
         }
 
@@ -69,6 +85,45 @@ class BoundaryTests(unittest.TestCase):
                 code, output = self.check(metadata)
                 self.assertEqual(code, 1, output)
                 self.assertTrue(output)
+
+    def test_invalid_ffi_packages_are_rejected(self):
+        bindgen = {"kind": ["bin"], "name": "uniffi-bindgen", "required-features": ["bindgen"]}
+        mutations = {
+            "second binary": lambda p: p["targets"].append(
+                {"kind": ["bin"], "name": "other", "required-features": ["bindgen"]}),
+            "binary without feature": lambda p: p["targets"].__setitem__(
+                1, {key: value for key, value in bindgen.items() if key != "required-features"}),
+            "binary with other feature": lambda p: p["targets"].__setitem__(
+                1, dict(bindgen, **{"required-features": ["fault-injection"]})),
+            "extra dependency": lambda p: p["dependencies"].append(
+                {"name": "kora-cli", "optional": False}),
+            "legacy package": lambda p: p.update(
+                manifest_path=str(BOUNDARIES.LEGACY / "cli/Cargo.toml")),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata["packages"][1])
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertTrue(output)
+
+    def test_panic_abort_is_rejected(self):
+        for profile in ('[profile.release]\npanic = "abort"\n',
+                        '[profile.dev.package.kora-ffi]\npanic = "abort"\n'):
+            with self.subTest(profile=profile):
+                (self.root / "Cargo.toml").write_text(profile)
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn('panic = "abort"', output)
+
+    def test_real_ci_workflow_with_apple_job_is_allowed(self):
+        workflow = (BOUNDARIES.ROOT / ".github/workflows/ci.yml").read_text()
+        self.assertIn("\n  apple:\n", workflow)
+        self.assertIn("python3 scripts/apple.py test", workflow)
+        (self.workflows / "ci.yml").write_text(workflow)
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
 
     def test_publishing_under_other_workflow_names_is_rejected(self):
         cases = [

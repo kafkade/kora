@@ -10,7 +10,7 @@ import subprocess
 from kafkade_brand import App, C, TILE, _page, build
 
 ROOT = Path(__file__).resolve().parent
-UMBER, LIGHT_UMBER = "#63281A", "#DBAA91"
+TEAL, LIGHT_TEAL = "#1C6C66", "#3AA99F"
 DOT_X, DOT_Y = 440, 510
 DOT_RADIUS, CUTOUT_RADIUS, SEAT_RADIUS = 102, 122, 154
 TRANSFORM = (2.28, 0, 0, 2.28, -2327, -107)
@@ -61,7 +61,7 @@ def export_pngs():
     exports = []
     sources = [
         (f"assets/app-icon/kora-appicon-{mode}-1024.svg", 1024, 1024, background)
-        for mode, background in (("light", UMBER), ("dark", C["night2"]), ("tinted", "#000000"))
+        for mode, background in (("light", TEAL), ("dark", C["night2"]), ("tinted", "#000000"))
     ]
     sources.append(("social/banner-github-1280x640.svg", 1280, 640, C["paper"]))
     for name, width, height, background in sources:
@@ -119,18 +119,18 @@ def main():
     construction = (
         '<svg viewBox="0 0 1024 1024" role="img" aria-label="Construction of the listening fold">'
         f'<path d="{TILE}" fill="{C["paper2"]}"/>'
-        + glyph(UMBER, C["ember"])
+        + glyph(TEAL, C["ember"])
         + '</svg>'
     )
     app = App(
-        name="kora", root=ROOT, glyph=glyph, tile=UMBER, tile_light=LIGHT_UMBER,
-        tile_name="umber", dimensional=("#81432E", UMBER, "#2B100A"),
+        name="kora", root=ROOT, glyph=glyph, tile=TEAL, tile_light=LIGHT_TEAL,
+        tile_name="teal", dimensional=("#247E77", TEAL, "#06211F"),
         lockups=[
             ("horizontal-paper", "light", C["ink"], C["muted"], False),
             ("horizontal-night", "light", C["paper"], "#878580", False),
             ("stacked-paper", "light", C["ink"], C["muted"], True),
             ("stacked-night", "light", C["paper"], "#878580", True),
-            ("horizontal-umber", "dark", C["paper"], "#D5BBAA", False),
+            ("horizontal-teal", "dark", C["paper"], "#BFDCD8", False),
         ],
         layers={"shape.svg": shape(C["paper"]), "dot.svg": point(C["ember"])},
         tinted_body=(
@@ -138,15 +138,15 @@ def main():
             + point("var(--tfg,#D6D4CC)", brighten=True)
         ),
         swatches=[
-            ("Burnt umber", UMBER, "kora's tile colour", "paper"),
-            ("Light umber", LIGHT_UMBER, "Shape on the dark tile", "ink"),
+            ("Deep teal", TEAL, "kora's tile colour", "paper"),
+            ("Light teal", LIGHT_TEAL, "Shape on the dark tile", "ink"),
             ("Paper", C["paper"], "Light shape and light ground", "ink"),
             ("Ember", C["ember"], "The voice within the fold", "paper"),
             ("Bright ember", C["emberDark"], "Dot in dark appearance", "paper"),
             ("Night", C["night2"], "Dark tile", "paper"),
         ],
         tints=[
-            ("Graphite", "#D6D4CC", "#2B2A29"), ("Umber", "#DDB69F", "#2B160E"),
+            ("Graphite", "#D6D4CC", "#2B2A29"), ("Teal", "#6FC5BC", "#0F2826"),
             ("Blue", "#9BC1E8", "#111C2C"), ("Sage", "#C5D6AF", "#1D2616"),
         ],
         tagline="A listener-owned podcast app for iPhone and Mac.",
@@ -157,17 +157,17 @@ def main():
             "and storytellers. A listening curve opens into a fold around an ember: "
             "a voice held within an unfolding story."
         ),
-        hero_alt="kora: a paper listening fold holding an ember dot, on burnt umber",
-        hero_shadow="rgba(43,16,10,.18)",
-        clear_gradient=("#DBAA91", "#63281A", "#282726"),
+        hero_alt="kora: a paper listening fold holding an ember dot, on deep teal",
+        hero_shadow="rgba(6,33,31,.18)",
+        clear_gradient=("#3AA99F", "#1C6C66", "#282726"),
         appear_lead=(
             "Brand assets for the planned Apple apps, not an integrated or released app. "
-            "Light uses paper on burnt umber. Dark uses light umber on night with bright ember. "
+            "Light uses paper on deep teal. Dark uses light teal on night with bright ember. "
             "Tinted keeps the dot brightest; clear is an illustrative wallpaper treatment. "
             "The same contour and transparent clearance serve every appearance."
         ),
-        light_caption="burnt umber tile · paper fold",
-        dark_caption="night tile · light-umber fold",
+        light_caption="deep teal tile · paper fold",
+        dark_caption="night tile · light-teal fold",
         sizes_lead=(
             "The selected C geometry, with a radius-102 ember and a 20-unit transparent "
             "clearance. Inspect at native size, especially the 29 and 16 px samples."
@@ -182,8 +182,8 @@ def main():
             "This is transparency, never a disc painted to match the background.</span></li>"
         ),
         palette_lead=(
-            "Burnt umber is kora's approved custom tile, alongside the family's Flexoki paper "
-            "and ember. Paper on umber measures 11.1 : 1; light umber on night 8.3 : 1. "
+            "Deep teal (Flexoki cyan-700) is kora's tile, alongside the family's Flexoki paper "
+            "and ember. Paper on teal measures 6.0 : 1; light teal on night 6.0 : 1. "
             "Ember against paper is 6.2 : 1. Those are contrast checks, not a substitute "
             "for judging the colours together."
         ),

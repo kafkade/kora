@@ -1,0 +1,547 @@
+#!/usr/bin/env python3
+"""Build and check kora's Apple apps.
+
+The contract is specs/002-apple-foundation/contracts/apple-build.md. Standard
+library only, and compatible with the macOS system Python (3.9), because the
+Xcode "Check Rust bindings" phase runs `stamp --check` with it.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import plistlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APPLE = ROOT / "apple"
+KORAKIT = APPLE / "KoraKit"
+GENERATED_SWIFT = KORAKIT / "Sources/KoraKit/Generated"
+GENERATED_FFI = KORAKIT / "Sources/KoraFFI"
+TEST_FIXTURES = KORAKIT / "Tests/KoraKitTests/Fixtures"
+FEED_FIXTURES = ROOT / "crates/kora-feed/tests/fixtures/feeds"
+APP_ICONS = APPLE / "Shared/Assets.xcassets/AppIcon.appiconset"
+BRAND_ICONS = ROOT / "brand/assets/app-icon"
+PROJECT_SPEC = APPLE / "project.yml"
+PROJECT = APPLE / "Kora.xcodeproj"
+LOCAL_XCCONFIG = APPLE / "Config/Local.xcconfig"
+TARGET = ROOT / "target"
+FFI_OUT = TARGET / "apple-ffi"
+STAMP = FFI_OUT / "bindings.stamp"
+DERIVED = TARGET / "apple-derived"
+RESULTS = TARGET / "apple-results"
+TOOLS = TARGET / "tools"
+
+XCODEGEN_VERSION = "2.49.1"
+XCODEGEN_URL = (
+    f"https://github.com/yonaskolb/XcodeGen/releases/download/{XCODEGEN_VERSION}/xcodegen.zip"
+)
+XCODEGEN_SHA256 = "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b"
+XCODEGEN = TOOLS / "xcodegen/bin/xcodegen"
+
+PERMANENT_BUNDLE_ID = "com.kafkade.kora"
+MIN_XCODE = (26, 0)
+MIN_OS = {"ios": "17.0", "macos": "14.0"}
+SENTINEL = b"kora:fault-injection:panic"
+STALE = "Rust bindings are stale: run python3 scripts/apple.py build"
+SIMULATOR_NAME = "kora tests"
+SIMULATOR_TYPES = ("iPhone 17 Pro", "iPhone 17", "iPhone 16 Pro")
+
+# Platform directory → Rust target triple (arm64 only; ADR-010).
+RUST_TARGETS = {
+    "macos": "aarch64-apple-darwin",
+    "ios-simulator": "aarch64-apple-ios-sim",
+    "ios-device": "aarch64-apple-ios",
+}
+# Variant → cargo flags and profile directory. Debug carries the fault
+# injection sentinel; Release never does (research R3).
+VARIANTS = {
+    "debug": (["--features", "fault-injection"], "debug"),
+    "release": (["--release"], "release"),
+}
+FORBIDDEN_SWIFT = [
+    ("print(", re.compile(r"(?<![\w.])print\(")),
+    ("debugPrint(", re.compile(r"(?<![\w.])debugPrint\(")),
+    ("NSLog", re.compile(r"\bNSLog\b")),
+    ("os_log", re.compile(r"\bos_log\b")),
+    ("Logger(", re.compile(r"(?<![\w.])Logger\(")),
+    ("NSAllowsArbitraryLoads", re.compile(r"NSAllowsArbitraryLoads")),
+]
+BUNDLE_ID = re.compile(r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
+
+
+class Failure(Exception):
+    """A check or step failed; the message says what to do."""
+
+
+# Pure policy functions (tested in scripts/test_apple.py).
+
+
+def bundle_id_allowed(value: str) -> bool:
+    """com.kafkade.kora, or any well-formed identifier outside com.kafkade. (ADR-010)."""
+    if not BUNDLE_ID.match(value or ""):
+        return False
+    return value == PERMANENT_BUNDLE_ID or not value.startswith("com.kafkade.")
+
+
+def read_bundle_id(env: dict, local_xcconfig: str | None) -> str:
+    if env.get("KORA_BUNDLE_ID"):
+        return env["KORA_BUNDLE_ID"]
+    if local_xcconfig:
+        match = re.search(r"^\s*KORA_BUNDLE_ID\s*=\s*([^\s/]+)", local_xcconfig, re.M)
+        if match:
+            return match.group(1)
+    return PERMANENT_BUNDLE_ID
+
+
+def stamp_inputs(root: Path) -> list:
+    files = [root / "Cargo.toml", root / "Cargo.lock"]
+    files += root.glob("crates/*/Cargo.toml")
+    files += root.glob("crates/*/uniffi.toml")
+    files += root.glob("crates/*/src/**/*.rs")
+    return sorted({path for path in files if path.is_file()},
+                  key=lambda path: path.relative_to(root).as_posix())
+
+
+def stamp_hash(root: Path) -> str:
+    """Hash of every Rust input to the library and its bindings."""
+    digest = hashlib.sha256()
+    for path in stamp_inputs(root):
+        digest.update(path.relative_to(root).as_posix().encode() + b"\0")
+        digest.update(path.read_bytes() + b"\0")
+    return digest.hexdigest()
+
+
+def nonthrowing_exports(swift: str) -> list:
+    """Top-level generated functions that can't throw: a Rust panic in them would
+    crash the app, because UniFFI calls them with `try!` (research R1)."""
+    names = []
+    pattern = re.compile(
+        r"^(?:@\w+\s+)*public func (\w+)\((.*?)\)\s*(async\s+)?(throws)?", re.M | re.S
+    )
+    for match in pattern.finditer(swift):
+        name = match.group(1)
+        # UniFFI's own converters and initialization helpers, not exports.
+        if name.startswith(("FfiConverter", "uniffi")):
+            continue
+        if not match.group(4):
+            names.append(name)
+    return names
+
+
+def forbidden_swift(source: str) -> list:
+    return [name for name, pattern in FORBIDDEN_SWIFT if pattern.search(source)]
+
+
+def xcode_version(output: str | None):
+    match = re.search(r"Xcode (\d+)\.(\d+)(?:\.(\d+))?", output or "")
+    if not match:
+        return None
+    return tuple(int(part) for part in match.groups() if part is not None)
+
+
+def prerequisite_problems(system, machine, xcode, ci_xcode, xcodegen) -> list:
+    problems = []
+    if system != "Darwin" or machine != "arm64":
+        problems.append(
+            f"Apple builds need an Apple Silicon Mac; this is {system} {machine}."
+        )
+    version = xcode_version(xcode)
+    if version is None:
+        problems.append(
+            "Xcode was not found: install Xcode 26.0 or later and select it with "
+            "`sudo xcode-select --switch /Applications/Xcode.app` (or set DEVELOPER_DIR)."
+        )
+    else:
+        shown = ".".join(str(part) for part in version)
+        if version[:2] < MIN_XCODE:
+            problems.append(
+                f"Xcode {shown} is too old: kora needs Xcode 26.0 or later; select a newer "
+                "one with xcode-select or DEVELOPER_DIR."
+            )
+        elif ci_xcode and shown != ci_xcode:
+            problems.append(
+                f"CI requires Xcode {ci_xcode} but found Xcode {shown}: set DEVELOPER_DIR "
+                "to the pinned installation."
+            )
+    expected = f"Version: {XCODEGEN_VERSION}"
+    if xcodegen is None:
+        problems.append(
+            f"XcodeGen {XCODEGEN_VERSION} is missing: run python3 scripts/apple.py tools."
+        )
+    elif xcodegen.strip() != expected:
+        problems.append(
+            f"XcodeGen {XCODEGEN_VERSION} is required (found {xcodegen.strip()!r}): "
+            "run python3 scripts/apple.py tools."
+        )
+    return problems
+
+
+def sha256_matches(path: Path, expected: str) -> bool:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest() == expected
+
+
+def contains_sentinel(path: Path) -> bool:
+    return SENTINEL in path.read_bytes()
+
+
+def minimum_os(load_commands: str) -> set:
+    """`minos` values from `otool -l` output."""
+    return set(re.findall(r"^\s*minos\s+([\d.]+)", load_commands, re.M))
+
+
+def newer_than(version: str, minimum: str) -> bool:
+    def parts(value):
+        return tuple(int(part) for part in value.split("."))
+    return parts(version) > parts(minimum)
+
+
+def display_name(info_plist: bytes):
+    return plistlib.loads(info_plist).get("CFBundleDisplayName")
+
+
+# Effects.
+
+
+def step(message: str) -> None:
+    print(f"==> {message}", flush=True)
+
+
+def run(command, cwd: Path = ROOT, env=None, capture: bool = False) -> str:
+    command = [str(part) for part in command]
+    result = subprocess.run(command, cwd=cwd, env=env, text=True,
+                            capture_output=capture)
+    if result.returncode:
+        detail = (result.stderr or "").strip()[-2000:] if capture else ""
+        raise Failure(f"`{' '.join(command[:3])} …` failed with status "
+                      f"{result.returncode}{': ' + detail if detail else ''}")
+    return result.stdout if capture else ""
+
+
+def probe(command) -> str | None:
+    try:
+        result = subprocess.run(command, text=True, capture_output=True)
+    except OSError:
+        return None
+    return result.stdout if result.returncode == 0 else None
+
+
+def bundle_id() -> str:
+    local = LOCAL_XCCONFIG.read_text() if LOCAL_XCCONFIG.is_file() else None
+    value = read_bundle_id(os.environ, local)
+    if not bundle_id_allowed(value):
+        raise Failure(
+            f"KORA_BUNDLE_ID {value!r} is not allowed: use com.kafkade.kora (maintainer) "
+            "or your own reverse-DNS identifier outside com.kafkade., such as "
+            "dev.<name>.kora (ADR-010)."
+        )
+    return value
+
+
+def check_prerequisites() -> None:
+    xcodegen = probe([str(XCODEGEN), "--version"]) if XCODEGEN.is_file() else None
+    problems = prerequisite_problems(
+        platform.system(), platform.machine(), probe(["xcodebuild", "-version"]),
+        os.environ.get("KORA_CI_XCODE"), xcodegen,
+    )
+    if problems:
+        raise Failure("missing prerequisites:\n  - " + "\n  - ".join(problems))
+
+
+def command_tools(_args) -> None:
+    if XCODEGEN.is_file() and (probe([str(XCODEGEN), "--version"]) or "").strip() == \
+            f"Version: {XCODEGEN_VERSION}":
+        print(f"XcodeGen {XCODEGEN_VERSION}: {XCODEGEN}")
+        return
+    step(f"Downloading XcodeGen {XCODEGEN_VERSION}")
+    TOOLS.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory() as directory:
+        archive = Path(directory) / "xcodegen.zip"
+        with urllib.request.urlopen(XCODEGEN_URL, timeout=120) as response:
+            archive.write_bytes(response.read())
+        if not sha256_matches(archive, XCODEGEN_SHA256):
+            raise Failure("XcodeGen download does not match its pinned SHA-256; not installed.")
+        shutil.rmtree(TOOLS / "xcodegen", ignore_errors=True)
+        with zipfile.ZipFile(archive) as bundle:
+            bundle.extractall(TOOLS)
+    XCODEGEN.chmod(0o755)
+    print(f"XcodeGen {XCODEGEN_VERSION}: {XCODEGEN}")
+
+
+def icon_pairs():
+    for appearance in ("light", "dark", "tinted"):
+        yield (BRAND_ICONS / f"kora-appicon-{appearance}-1024.png",
+               APP_ICONS / f"AppIcon-{appearance}.png")
+
+
+def command_icons(args) -> None:
+    if not APP_ICONS.is_dir():
+        print("No app icon set yet; skipping icons.")
+        return
+    stale = []
+    for source, destination in icon_pairs():
+        if args.check:
+            if not destination.is_file() or source.read_bytes() != destination.read_bytes():
+                stale.append(destination.relative_to(ROOT).as_posix())
+        else:
+            shutil.copyfile(source, destination)
+    if stale:
+        raise Failure("app icons differ from brand/assets/app-icon: "
+                      + ", ".join(stale) + ". Run python3 scripts/apple.py icons.")
+    print("App icons match the brand outputs." if args.check else "App icons synced.")
+
+
+def build_rust() -> None:
+    step("Adding Rust's iOS targets")
+    run(["rustup", "target", "add", RUST_TARGETS["ios-simulator"], RUST_TARGETS["ios-device"]])
+    env = dict(os.environ, MACOSX_DEPLOYMENT_TARGET=MIN_OS["macos"],
+               IPHONEOS_DEPLOYMENT_TARGET=MIN_OS["ios"])
+    for variant, (flags, profile) in VARIANTS.items():
+        for platform_dir, triple in RUST_TARGETS.items():
+            step(f"Building kora-ffi ({variant}, {platform_dir})")
+            run(["cargo", "build", "--locked", "--quiet", "-p", "kora-ffi", "--target", triple,
+                 *flags], env=env)
+            destination = FFI_OUT / variant / platform_dir
+            destination.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(TARGET / triple / profile / "libkora_ffi.a",
+                            destination / "libkora_ffi.a")
+
+
+def generate_bindings() -> None:
+    step("Generating Swift bindings")
+    library = TARGET / RUST_TARGETS["macos"] / "debug/libkora_ffi.dylib"
+    with tempfile.TemporaryDirectory() as directory:
+        run(["cargo", "run", "--locked", "--quiet", "-p", "kora-ffi", "--features", "bindgen",
+             "--bin", "uniffi-bindgen", "--", "generate", "--library", library,
+             "--language", "swift", "--out-dir", directory])
+        out = Path(directory)
+        swift = (out / "KoraKit.swift").read_text()
+        missing = nonthrowing_exports(swift)
+        if missing:
+            raise Failure("exported Rust functions must return Result so Swift can catch "
+                          "panics; not throwing: " + ", ".join(missing))
+        for path in (GENERATED_SWIFT, GENERATED_FFI):
+            shutil.rmtree(path, ignore_errors=True)
+            path.mkdir(parents=True)
+        (GENERATED_SWIFT / "KoraKit.swift").write_text(swift)
+        shutil.copyfile(out / "KoraFFI.h", GENERATED_FFI / "KoraFFI.h")
+        shutil.copyfile(out / "KoraFFI.modulemap", GENERATED_FFI / "module.modulemap")
+
+
+def copy_fixtures() -> None:
+    shutil.rmtree(TEST_FIXTURES, ignore_errors=True)
+    shutil.copytree(FEED_FIXTURES, TEST_FIXTURES)
+
+
+def check_stamp() -> None:
+    if not STAMP.is_file() or STAMP.read_text().strip() != stamp_hash(ROOT):
+        raise Failure(STALE)
+
+
+def command_stamp(args) -> None:
+    if args.check:
+        check_stamp()
+        print("Rust bindings are current.")
+
+
+def command_build(_args) -> None:
+    bundle_id()
+    check_prerequisites()
+    build_rust()
+    generate_bindings()
+    copy_fixtures()
+    STAMP.write_text(stamp_hash(ROOT) + "\n")
+    command_icons(argparse.Namespace(check=False))
+    if PROJECT_SPEC.is_file():
+        step("Generating the Xcode project")
+        run([XCODEGEN, "generate", "--quiet", "--spec", PROJECT_SPEC], cwd=APPLE)
+    print("Built. Open apple/Kora.xcodeproj in Xcode." if PROJECT_SPEC.is_file()
+          else "Built the Rust libraries and KoraKit bindings.")
+
+
+def swift_sources():
+    roots = [APPLE / "Kora", APPLE / "KoraMac", APPLE / "Shared", KORAKIT / "Sources"]
+    for root in roots:
+        for path in sorted(root.rglob("*.swift")) if root.is_dir() else []:
+            if GENERATED_SWIFT not in path.parents:
+                yield path
+    for path in sorted(APPLE.rglob("*.plist")):
+        if PROJECT not in path.parents and DERIVED not in path.parents:
+            yield path
+
+
+def check_sources() -> None:
+    problems = []
+    for path in swift_sources():
+        for name in forbidden_swift(path.read_text(errors="replace")):
+            problems.append(f"{path.relative_to(ROOT)}: {name}")
+    if problems:
+        raise Failure("logging or App Transport Security exceptions are not allowed "
+                      "(FR-023):\n  " + "\n  ".join(problems))
+
+
+def simulator() -> str:
+    """A dedicated simulator, so other projects' runs on shared devices can't interfere."""
+    listing = json.loads(run(["xcrun", "simctl", "list", "-j", "devices", "available"],
+                             capture=True))
+    runtimes = []
+    for runtime, devices in listing["devices"].items():
+        match = re.search(r"\.iOS-(\d+)-(\d+)", runtime)
+        if match:
+            runtimes.append(((int(match.group(1)), int(match.group(2))), runtime, devices))
+    if not runtimes:
+        raise Failure("no iOS simulator runtime is installed: install one in Xcode settings.")
+    _, runtime, devices = max(runtimes)
+    for device in devices:
+        if device["name"] == SIMULATOR_NAME:
+            return device["udid"]
+    for device_type in SIMULATOR_TYPES:
+        created = probe(["xcrun", "simctl", "create", SIMULATOR_NAME, device_type, runtime])
+        if created:
+            return created.strip()
+    raise Failure(f"could not create the {SIMULATOR_NAME!r} simulator for {runtime}.")
+
+
+def result_bundle(name: str) -> Path:
+    RESULTS.mkdir(parents=True, exist_ok=True)
+    return RESULTS / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.xcresult"
+
+
+def package_scheme() -> str:
+    listing = json.loads(run(["xcodebuild", "-list", "-json"], cwd=KORAKIT, capture=True))
+    schemes = listing.get("workspace", listing.get("project", {})).get("schemes", [])
+    for candidate in ("KoraKit-Package", "KoraKit"):
+        if candidate in schemes:
+            return candidate
+    raise Failure(f"no KoraKit scheme found (schemes: {schemes}).")
+
+
+def test_package(device: str) -> None:
+    step("KoraKit tests on the Mac")
+    run(["swift", "test", "--package-path", KORAKIT, "--scratch-path", TARGET / "apple-swift",
+         "-Xlinker", "-L", "-Xlinker", FFI_OUT / "debug/macos"])
+    step("KoraKit tests on the iPhone simulator")
+    run(["xcodebuild", "test", "-quiet", "-scheme", package_scheme(),
+         "-destination", f"platform=iOS Simulator,id={device}",
+         "-derivedDataPath", DERIVED / "korakit", "-resultBundlePath", result_bundle("korakit"),
+         f"LIBRARY_SEARCH_PATHS={FFI_OUT / 'debug/ios-simulator'}"], cwd=KORAKIT)
+
+
+def app_paths():
+    ios = DERIVED / "ios-release/Build/Products/Release-iphoneos/kora.app"
+    mac = DERIVED / "mac-release/Build/Products/Release/kora.app"
+    return {
+        "ios": (ios / "kora", ios / "Info.plist"),
+        "macos": (mac / "Contents/MacOS/kora", mac / "Contents/Info.plist"),
+    }
+
+
+def test_apps(device: str, identifier: str) -> None:
+    setting = f"KORA_BUNDLE_ID={identifier}"
+    step("iPhone app UI tests on the simulator")
+    run(["xcodebuild", "test", "-quiet", "-project", PROJECT, "-scheme", "Kora",
+         "-destination", f"platform=iOS Simulator,id={device}",
+         "-derivedDataPath", DERIVED / "ios-test", "-resultBundlePath", result_bundle("kora-ui"),
+         setting])
+    for scheme, destination, derived in (("Kora", "generic/platform=iOS", "ios-release"),
+                                         ("KoraMac", "generic/platform=macOS", "mac-release")):
+        step(f"Unsigned Release build of {scheme}")
+        run(["xcodebuild", "build", "-quiet", "-project", PROJECT, "-scheme", scheme,
+             "-configuration", "Release", "-destination", destination,
+             "-derivedDataPath", DERIVED / derived, "CODE_SIGNING_ALLOWED=NO", setting])
+    release_checks(identifier)
+
+
+def release_checks(identifier: str) -> None:
+    step("Release checks")
+    problems = []
+    debug_library = FFI_OUT / "debug/macos/libkora_ffi.a"
+    if not contains_sentinel(debug_library):
+        problems.append("the Debug library lacks the fault sentinel, so the absence check "
+                        "would prove nothing")
+    for os_name, (binary, info) in app_paths().items():
+        if not binary.is_file():
+            problems.append(f"missing Release binary {binary.relative_to(ROOT)}")
+            continue
+        if contains_sentinel(binary):
+            problems.append(f"the Release {os_name} app contains the fault-injection sentinel")
+        found = minimum_os(run(["xcrun", "otool", "-l", binary], capture=True))
+        if found != {MIN_OS[os_name]}:
+            problems.append(f"the {os_name} app's minimum OS is {sorted(found)}, "
+                            f"not {MIN_OS[os_name]}")
+        plist = plistlib.loads(info.read_bytes())
+        if display_name(info.read_bytes()) != "kora":
+            problems.append(f"the {os_name} app's display name is "
+                            f"{plist.get('CFBundleDisplayName')!r}, not 'kora'")
+        if plist.get("CFBundleIdentifier") != identifier:
+            problems.append(f"the {os_name} app's bundle identifier is "
+                            f"{plist.get('CFBundleIdentifier')!r}, not {identifier!r}")
+    for platform_dir in ("macos", "ios-device"):
+        library = FFI_OUT / "release" / platform_dir / "libkora_ffi.a"
+        expected = MIN_OS["macos" if platform_dir == "macos" else "ios"]
+        found = minimum_os(run(["xcrun", "otool", "-l", library], capture=True))
+        # Rust's prebuilt standard library objects declare older minimums, which
+        # link fine; an object newer than the apps' minimum would not.
+        newer = sorted(version for version in found if newer_than(version, expected))
+        if expected not in found or newer:
+            problems.append(f"release {platform_dir} library minimum OS {sorted(found)}: "
+                            f"expected {expected} and nothing newer")
+    if problems:
+        raise Failure("Release checks failed:\n  - " + "\n  - ".join(problems))
+    print("Release checks passed.")
+
+
+def command_test(args) -> None:
+    identifier = bundle_id()
+    command_build(args)
+    command_icons(argparse.Namespace(check=True))
+    check_stamp()
+    check_sources()
+    device = simulator()
+    test_package(device)
+    if PROJECT_SPEC.is_file():
+        test_apps(device, identifier)
+    print("All Apple checks passed.")
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("tools", help="install the pinned XcodeGen").set_defaults(
+        handler=command_tools)
+    icons = commands.add_parser("icons", help="sync the brand app icons")
+    icons.add_argument("--check", action="store_true", help="compare only")
+    icons.set_defaults(handler=command_icons)
+    commands.add_parser("build", help="build libraries, bindings and project").set_defaults(
+        handler=command_build)
+    commands.add_parser("test", help="build, then run every Apple check").set_defaults(
+        handler=command_test)
+    stamp = commands.add_parser("stamp", help="check that the bindings are current")
+    stamp.add_argument("--check", action="store_true", required=True)
+    stamp.set_defaults(handler=command_stamp)
+    args = parser.parse_args(argv)
+    try:
+        args.handler(args)
+    except Failure as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

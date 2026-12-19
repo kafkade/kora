@@ -7,9 +7,11 @@ Read [PRODUCT.md](PRODUCT.md), [the alpha contract](docs/release-alpha.md) and
 kora is now a native iPhone/macOS podcast app in alpha development, not a
 multi-source terminal player. Keep the name lowercase.
 
-Only `crates/kora-feed` is active code today. Apple targets, FFI, durable domain
-models, encrypted storage and iCloud sync are planned, not implemented.
-Do not report them as working because a document, shell or parser test exists.
+Active code today: `crates/kora-feed` (parsing), `crates/kora-ffi` (the UniFFI
+boundary) and the iPhone and Mac app shells in `apple/`, which preview a show
+but save nothing. Durable domain models, the library, playback, encrypted
+storage and iCloud sync are planned, not implemented. Do not report them as
+working because a document, shell or parser test exists.
 
 ## Non-negotiable boundaries
 
@@ -44,13 +46,19 @@ cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 cargo build --workspace --all-features --locked
 python3 scripts/check-boundaries.py
 python3 -m unittest discover -s scripts
-npx --no-install markdownlint-cli2@0.24.2 --config .github/.markdownlint.json "**/*.md"
+python3 scripts/apple.py test   # Apple Silicon Mac with Xcode 26+
+cargo deny check
+actionlint
+zizmor .github/
+npx --no-install markdownlint-cli2@0.24.2
 ```
 
-Keep Cargo.lock tracked and package publication disabled. Add real Apple checks
-when targets exist; include every required job in **CI Pass**, never rename that
-aggregate without matching infrastructure. Do not restore archived release
-workflows or run the archived release helper.
+Keep Cargo.lock tracked and package publication disabled. Rust is pinned in
+`rust-toolchain.toml`, and dependency policy (advisories, licences, sources) in
+`deny.toml`; bump the toolchain and CI's tool versions only in reviewed changes.
+Add real Apple checks when targets exist; include every required job in **CI
+Pass**, never rename that aggregate without matching infrastructure. Do not
+restore archived release workflows or run the archived release helper.
 
 The workflow guard deliberately rejects any `tags:` key, including non-publishing
 metadata uses. Such an addition requires an explicit policy review.

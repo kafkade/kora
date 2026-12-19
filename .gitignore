@@ -5,3 +5,14 @@ __pycache__/
 *.swp
 *.swo
 .DS_Store
+
+# Apple build outputs (scripts/apple.py); never edited or committed
+/apple/Kora.xcodeproj/
+/apple/KoraKit/.build/
+/apple/KoraKit/.swiftpm/
+/apple/KoraKit/Sources/KoraFFI/
+/apple/KoraKit/Sources/KoraKit/Generated/
+/apple/KoraKit/Tests/KoraKitTests/Fixtures/
+/apple/Config/Local.xcconfig
+xcuserdata/
+DerivedData/

@@ -1,0 +1,26 @@
+[package]
+name = "kora-ffi"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "UniFFI boundary between kora's shared Rust core and the Apple apps"
+license = "MIT OR Apache-2.0"
+
+[lib]
+crate-type = ["staticlib", "cdylib", "lib"]
+
+[features]
+# Enables the uniffi-bindgen binary used by scripts/apple.py.
+bindgen = ["uniffi/cli"]
+# Debug and test builds only: a sentinel input makes read_feed_preview panic,
+# so tests can prove panics reach Swift as errors (research R3).
+fault-injection = []
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[dependencies]
+kora-feed = { path = "../kora-feed" }
+uniffi = "0.33.0"

@@ -1,5 +1,46 @@
-// Generated Spec Kit skills follow upstream formatting; refresh them with the
-// Specify CLI instead of editing. Authored specs/ and .specify/ files are linted.
+// markdownlint-cli2 configuration: the only Markdown lint config in this
+// repository. CI runs DavidAnson/markdownlint-cli2-action (pinned in
+// .github/workflows/ci.yml); locally run `npx markdownlint-cli2@0.24.2` with no
+// arguments, and editor integrations read this same file. The $schema lets
+// editors flag invalid options and values for known rules, which the linter
+// silently ignores. It allows unknown rule names (custom rules are legal), so
+// a misspelled rule name still silently does nothing: use the names below.
 {
-  "ignores": [".claude/skills/**"]
+  "$schema": "https://raw.githubusercontent.com/DavidAnson/markdownlint-cli2/v0.24.2/schema/markdownlint-cli2-config-schema.json",
+  "globs": ["**/*.md"],
+  // Skip everything .gitignore excludes (build output, local state).
+  "gitignore": true,
+  "ignores": [
+    // Generated Spec Kit skills follow upstream formatting; refresh them with
+    // the Specify CLI instead of editing.
+    ".claude/skills/**",
+    // Verbatim copy of the kafkade preset (`specify preset update`). Its
+    // template addenda are fragments that start with `{CORE_TEMPLATE}`, so
+    // they can't pass on their own; the documents generated from them are
+    // linted. Authored specs/ and .specify/ files are linted.
+    ".specify/presets/**"
+  ],
+  "config": {
+    "default": true,
+    // Prose is wrapped by hand, but tables, links and commands run long.
+    "line-length": false,
+    // Keep a Changelog repeats "### Added" and similar under each release.
+    "no-duplicate-heading": { "siblings_only": true },
+    // Only the README's theme-aware logo needs HTML.
+    "no-inline-html": { "allowed_elements": ["picture", "source", "img"] },
+    // The pull request template is a PR body and starts at "## Description";
+    // an inline suppression would be copied into every PR.
+    "first-line-heading": false,
+    // Cosmetic alignment of table pipes; too noisy to enforce.
+    "table-column-style": false,
+    // Pin the styles the documents already use, so new files can't drift.
+    // List markers stay "consistent": CODE_OF_CONDUCT.md is the verbatim
+    // Contributor Covenant, which uses `*`.
+    "heading-style": { "style": "atx" },
+    "code-block-style": { "style": "fenced" },
+    "code-fence-style": { "style": "backtick" },
+    "emphasis-style": { "style": "asterisk" },
+    "strong-style": { "style": "asterisk" },
+    "table-pipe-style": { "style": "leading_and_trailing" }
+  }
 }

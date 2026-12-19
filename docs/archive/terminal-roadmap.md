@@ -482,7 +482,7 @@ trait MetadataProvider: ProviderInfo {
 - **Linux**: `libsecret` (GNOME Keyring) or `kwallet` (KDE) via `keyring` crate [Validated]
 - **macOS**: macOS Keychain via `keyring` crate [Validated]
 - **Windows**: Windows Credential Manager via `keyring` crate [Validated]
-- **Fallback**: If no keychain is available (headless server, minimal Linux), offer plaintext file storage with explicit warning: "Credentials will be stored in plaintext at <path>. Continue? [y/N]"
+- **Fallback**: If no keychain is available (headless server, minimal Linux), offer plaintext file storage with explicit warning: "Credentials will be stored in plaintext at `<path>`. Continue? [y/N]"
 - **Web**: Browser `localStorage`/`sessionStorage` (future, Phase 9)
 - **iOS**: iOS Keychain via the Swift layer (future, Phase 10)
 

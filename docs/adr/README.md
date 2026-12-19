@@ -19,3 +19,4 @@ understand why things are built the way they are.
 | [ADR-007](007-shared-core-and-dormant-cli.md) | Shared core and dormant CLI | Accepted boundary |
 | [ADR-008](008-encrypted-vault-and-icloud.md) | Encrypted vault and iCloud | Accepted requirements; implementation pending |
 | [ADR-009](009-podcast-identity-and-reconciliation.md) | Podcast identity and refresh reconciliation | Accepted; implementation pending |
+| [ADR-010](010-apple-app-foundation.md) | Apple app foundation | Accepted; implementation pending |

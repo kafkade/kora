@@ -1,7 +1,7 @@
 # kora brand guidelines
 
 kora is a listener-owned podcast app for iPhone and Mac, **by kafkade**.
-The approved identity is the **listening fold**: paper on burnt umber, holding
+The approved identity is the **listening fold**: paper on deep teal, holding
 the family ember. Open [preview.html](preview.html) to see the generated assets.
 
 ## Name and meaning
@@ -41,20 +41,21 @@ retains the image-generated direction studies and exact-vector refinements.
 
 | Colour | Hex | Role |
 | --- | --- | --- |
-| Burnt umber | `#63281A` | Approved custom tile; kora's own colour |
-| Paper | `#FFFCF0` | Main shape on umber; light ground |
+| Deep teal | `#1C6C66` | Tile; kora's own colour (Flexoki cyan-700) |
+| Paper | `#FFFCF0` | Main shape on teal; light ground |
 | Ember | `#AF3029` | The dot in light appearance |
-| Light umber | `#DBAA91` | Main shape in dark appearance |
+| Light teal | `#3AA99F` | Main shape in dark appearance |
 | Bright ember | `#D14D41` | Dot in dark appearance |
 | Night | `#1C1B1A` | Dark tile |
 
-Paper on umber is **11.1 : 1**; light umber on night is **8.3 : 1**.
-Ember against paper is **6.2 : 1**, but against umber only **1.8 : 1**, so
+Paper on teal is **6.0 : 1**; light teal on night is **6.0 : 1**.
+Ember against paper is **6.2 : 1**, but against teal only **1.0 : 1**, so
 the light appearance keeps its supporting shape and clearance.
 Measurements use the shared
 [colour registry tool](https://github.com/kafkade/brand/blob/main/tools/contrast.py);
 the [registry](https://github.com/kafkade/brand/blob/main/docs/colour-registry.md)
-owns the assignment. Burnt umber is a custom colour, not a named Flexoki swatch.
+owns the assignment. kora took deep teal from toku on 2026-12-16, when toku moved
+to havana leather; its burnt umber `#63281A` would have sat next to toku's havana.
 
 The owner's choice supersedes purple, orange, petrol and coloured-shape trials.
 Do not treat passing contrast figures as proof of perceived colour separation.
