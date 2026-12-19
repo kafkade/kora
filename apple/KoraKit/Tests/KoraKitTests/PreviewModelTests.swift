@@ -53,13 +53,22 @@ import Testing
     @Test func nothingPersists() async throws {
         let body = try fixture("rss_mixed.xml")
         StubURLProtocol.serve("https://example.com/persist", .init(body: body))
-        let defaultsBefore = Set(UserDefaults.standard.dictionaryRepresentation().keys)
         let start = Date()
         let model = PreviewModel(transport: FeedPreviewService(
             configuration: StubURLProtocol.configuration()))
         model.submit(address: "https://example.com/persist")
         await model.settle()
-        #expect(Set(UserDefaults.standard.dictionaryRepresentation().keys) == defaultsBefore)
+        guard case .loaded = model.state else {
+            Issue.record("the preview did not load: \(model.state)")
+            return
+        }
+        // FR-022 is about kora's data, so look for the previewed show and its
+        // address in every defaults domain, rather than comparing keys: system
+        // frameworks add their own keys at any time (CI run 50528741641:
+        // AuthKit wrote AKLastLocale to the global domain mid-test).
+        for (key, value) in UserDefaults.standard.dictionaryRepresentation() {
+            #expect(!mentionsPreview(value), "defaults key \(key) holds preview data")
+        }
         #if os(iOS)
         // The simulator's app container is private to this test run.
         let title = Data("Mixed Example Show".utf8)
@@ -105,5 +114,23 @@ struct RoutedTransport: FeedTransport {
             return .success(slow)
         }
         return .success(fast)
+    }
+}
+
+/// Whether a stored value contains the previewed show's title or address.
+private func mentionsPreview(_ value: Any) -> Bool {
+    let needles = ["Mixed Example Show", "example.com/persist"]
+    switch value {
+    case let text as String:
+        return needles.contains { text.contains($0) }
+    case let data as Data:
+        return needles.contains { data.range(of: Data($0.utf8)) != nil }
+    case let array as [Any]:
+        return array.contains(where: mentionsPreview)
+    case let dictionary as [String: Any]:
+        return dictionary.keys.contains(where: mentionsPreview)
+            || dictionary.values.contains(where: mentionsPreview)
+    default:
+        return false
     }
 }
