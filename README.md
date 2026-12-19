@@ -20,11 +20,16 @@ or a kora account. No telemetry, activity sales, or app-inserted sponsored disco
 
 - `crates/kora-feed/`: provisional RSS/Atom, OPML and chapter parsers with tests.
   These are not a production-ready library, vault, playback engine or sync system.
+- `crates/kora-ffi/` and `apple/`: native iPhone and Mac apps over a tested,
+  panic-safe Swift/Rust boundary ([spec 002](specs/002-apple-foundation/spec.md)).
+  They open to an empty library and can preview a show from its feed address;
+  they don't save, play, download or sync anything yet.
 - `legacy/cli/`: dormant desktop player, outside the active workspace and releases.
-- Product contract, alpha gates and architecture decisions; the Apple targets,
-  bindings, encrypted storage and iCloud implementation remain to be built.
-- `brand/`: the approved identity and generated assets, not yet integrated into
-  an Apple app.
+- Product contract, alpha gates and architecture decisions; the library,
+  playback, downloads, encrypted storage and iCloud implementation remain to be
+  built.
+- `brand/`: the approved identity and generated assets. The apps use the
+  generated icon; the Icon Composer bundle is still to come (#87).
 
 ## Start here
 
@@ -53,15 +58,23 @@ cargo test --workspace --all-features --locked
 python3 scripts/check-boundaries.py
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for all checks. There is deliberately no
-root executable, Apple installation command or automated publishing workflow.
+The Apple apps need an Apple Silicon Mac with Xcode 26.0 or later:
+
+```sh
+python3 scripts/apple.py tools
+python3 scripts/apple.py test
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for all checks and for running the apps.
+There is deliberately no root executable, Apple distribution path or automated
+publishing workflow.
 
 ## The name and mark
 
 kora takes its name from the [West African instrument](https://www.metmuseum.org/art/collection/search/501115),
 associated with musicians and storytellers. The mark is a listening curve opening
 into a fold, with an ember for the voice at its centre: **a voice held within an
-unfolding story**. Paper on burnt umber gives kora its place in the kafkade family.
+unfolding story**. Paper on deep teal gives kora its place in the kafkade family.
 
 ## History and licence
 

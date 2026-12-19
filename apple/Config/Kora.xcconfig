@@ -1,0 +1,11 @@
+// Shared build settings for the kora apps (ADR-010).
+//
+// Put your own settings in the ignored Local.xcconfig next to this file:
+//   DEVELOPMENT_TEAM = <your team ID>
+//   KORA_BUNDLE_ID = dev.<name>.kora   (outside the maintainer's team)
+// scripts/apple.py refuses any com.kafkade. identifier except com.kafkade.kora.
+
+KORA_BUNDLE_ID = com.kafkade.kora
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
