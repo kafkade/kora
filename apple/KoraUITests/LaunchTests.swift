@@ -6,6 +6,7 @@ final class LaunchTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        prepareTouchInput()
         app = XCUIApplication()
         app.launch()
     }

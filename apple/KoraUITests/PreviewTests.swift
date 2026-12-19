@@ -6,6 +6,7 @@ final class PreviewTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = false
+        prepareTouchInput()
         app = XCUIApplication()
         app.launch()
         let open = app.buttons["Preview a show"]
