@@ -76,6 +76,11 @@ encrypted at rest, including working database journals, temp files and failure
 paths. Use an approved audited design and platform keystore adapters. Test
 migration, locked/missing keys, corrupt data and crash recovery. No plaintext
 fallback, silent replacement vault or keys stored beside ciphertext.
+The trust-design spike proves the vault design on host and in the iOS
+simulator: it fails closed, keeps temporary storage in memory and leaves only
+ciphertext after a crash
+([spec 003](../specs/003-trust-design/spec.md), ADR-011). The apps don't store a
+library yet, and device evidence is pending, so the gate stays pending.
 
 ### R-08
 
@@ -85,6 +90,10 @@ conflicts, tombstones, pagination, retries/quotas and idempotent offline replay.
 Test concurrent edits/seeks, disabled/unavailable iCloud, sign-out/account switch,
 reinstall and revoked devices. Preserve a usable local library and truthful error
 status. Inspect server-visible records and diagnostics for plaintext leakage.
+Spec 003 settles the merge rules (10,000 simulated histories converge), the
+record envelope and the key hierarchy on host (ADRs 011 to 013); the iCloud and
+device evidence awaits the developer team and container. The gate stays
+pending.
 
 ### R-09
 
@@ -93,11 +102,14 @@ fresh library/device. Wrong keys, corrupt/truncated or incompatible archives and
 interruption cannot destroy the current library. Explain lost-key outcomes and
 prove recovery/device setup. OPML is an explicit plaintext subscription-only
 exception, not an encrypted full backup.
+Spec 003 proves the recovery envelope on host (age, ADR-012). Backups themselves
+come with #84; the gate stays pending.
 
 ### R-10
 
 **Accessible native journeys.** Add/import, browse, Up Next, player, downloads,
-sync and recovery work with clear loading, empty and error states. Verify
+sync, recovery and sharing one show or episode work with clear loading, empty
+and error states. Verify
 VoiceOver, Dynamic Type, Mac keyboard access, reduced motion and light/dark mode;
 status cannot depend only on colour. No app-account wall or forced discovery feed.
 
@@ -126,6 +138,9 @@ download removal and device removal. Test offline/revoked devices, tombstone
 retention, retries, interrupted deletion, unavailable keys/iCloud and account
 changes. Report cloud acknowledgement honestly. Explain prior backups, already-held
 copies and Apple retention; no promise of retroactive remote erasure.
+Spec 003's deletion matrix and its host rules (local wipe, audio deletion,
+no resurrection, the cloud-deletion marker) are in ADR-013; the iCloud rows are
+pending, and so is the gate.
 
 ## Non-functional gates
 
@@ -153,6 +168,14 @@ successful cloud login to unlock a locally authorized library.
 files, logs, network metadata, opaque media storage, key access/recovery and
 deletion against a written threat model. Inspect failure paths, not just happy
 paths. No raw private feeds or personal libraries in fixtures/issues.
+Listening history, habits and patterns stay encrypted on the listener's devices
+and are never sent to kafkade or any third party for any purpose. A share
+contains only the chosen item's titles and public link (and a position only
+when the listener adds it), never a private feed address, kora identifier,
+tracking parameter or anything about other listening
+([spec 003](../specs/003-trust-design/spec.md), D6).
+The written threat model is [docs/trust/threat-model.md](trust/threat-model.md)
+(draft); the gate stays pending until its final review.
 
 ### N-05
 

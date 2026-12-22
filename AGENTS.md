@@ -9,7 +9,8 @@ multi-source terminal player. Keep the name lowercase.
 
 Active code today: `crates/kora-feed` (parsing), `crates/kora-ffi` (the UniFFI
 boundary) and the iPhone and Mac app shells in `apple/`, which preview a show
-but save nothing. Durable domain models, the library, playback, encrypted
+but save nothing. `crates/kora-trust-lab` and `apple/TrustLab` are the spec 003
+trust-design prototype: development-only, never linked by the apps. Durable domain models, the library, playback, encrypted
 storage and iCloud sync are planned, not implemented. Do not report them as
 working because a document, shell or parser test exists.
 

@@ -1,0 +1,9 @@
+# Synthetic sentinel values for spec 003. None is a real show, episode, feed
+# or key. The trust lab writes them into its vault, and scripts/trust_scan.py
+# (and the lab's scan module) searches every file the app wrote for them: any
+# match in readable form fails SC-002. Lines starting with # are comments.
+KORA-SENTINEL-SHOW-7f3a9c
+KORA-SENTINEL-EPISODE-2b81d4
+KORA-SENTINEL-QUEUE-e05c17
+https://sentinel.invalid/private/feed.xml?token=KORA-SENTINEL-TOKEN-91ac
+KORA-SENTINEL-POSITION-4815162342

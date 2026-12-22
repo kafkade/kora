@@ -30,7 +30,7 @@ class BoundaryTests(unittest.TestCase):
             '[profile.release]\nopt-level = "s"\n'
         )
         self.metadata = {
-            "workspace_members": ["parser", "ffi"],
+            "workspace_members": ["parser", "ffi", "lab"],
             "packages": [{
                 "id": "parser", "name": "kora-feed", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-feed/Cargo.toml"),
@@ -50,6 +50,19 @@ class BoundaryTests(unittest.TestCase):
                 ],
                 "targets": [
                     {"kind": ["staticlib", "cdylib", "lib"], "name": "kora_ffi"},
+                    {"kind": ["bin"], "name": "uniffi-bindgen",
+                     "required-features": ["bindgen"]},
+                ],
+            }, {
+                "id": "lab", "name": "kora-trust-lab", "publish": [],
+                "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-trust-lab/Cargo.toml"),
+                "dependencies": [
+                    {"name": name, "optional": False}
+                    for name in ("age", "chacha20poly1305", "getrandom", "hkdf", "kora-feed",
+                                 "rusqlite", "sha2", "uniffi", "zeroize")
+                ],
+                "targets": [
+                    {"kind": ["staticlib", "cdylib", "lib"], "name": "kora_trust_lab"},
                     {"kind": ["bin"], "name": "uniffi-bindgen",
                      "required-features": ["bindgen"]},
                 ],
@@ -104,6 +117,25 @@ class BoundaryTests(unittest.TestCase):
             with self.subTest(name=name):
                 metadata = copy.deepcopy(self.metadata)
                 mutate(metadata["packages"][1])
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertTrue(output)
+
+    def test_lab_stays_out_of_shipped_packages(self):
+        lab_dependency = {"name": "kora-trust-lab", "optional": False}
+        mutations = {
+            "ffi depends on lab": (1, lambda p: p["dependencies"].append(lab_dependency)),
+            "parser depends on lab": (0, lambda p: p["dependencies"].append(lab_dependency)),
+            "extra lab dependency": (2, lambda p: p["dependencies"].append(
+                {"name": "openssl", "optional": False})),
+            "lab binary without feature": (2, lambda p: p["targets"][1].pop("required-features")),
+            "lab second binary": (2, lambda p: p["targets"].append(
+                {"kind": ["bin"], "name": "lab-tool", "required-features": ["bindgen"]})),
+        }
+        for name, (index, mutate) in mutations.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata["packages"][index])
                 code, output = self.check(metadata)
                 self.assertEqual(code, 1, output)
                 self.assertTrue(output)

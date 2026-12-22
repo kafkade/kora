@@ -1,0 +1,105 @@
+# XcodeGen specification for the spec 003 trust lab: a development-only harness
+# that runs the vault, Keychain, data protection, sharing and iCloud
+# experiments on a real iPhone and Mac with synthetic data. It is never part of
+# the Kora or KoraMac schemes or a Release archive, and links only the lab's
+# own library (contracts/trust-lab.md). `python3 scripts/apple.py lab`
+# generates apple/TrustLab/KoraTrustLab.xcodeproj from it; never edit or commit
+# the generated project.
+name: KoraTrustLab
+options:
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+configFiles:
+  Debug: Config/TrustLab.xcconfig
+packages:
+  KoraTrustLabKit:
+    path: LabKit
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ARCHS: arm64
+    EXCLUDED_ARCHS: x86_64
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  KoraTrustLab:
+    type: application
+    platform: iOS
+    sources:
+      - iOS
+      - Shared
+      - Resources
+      - path: ../../specs/003-trust-design/sentinels.txt
+        buildPhase: resources
+    dependencies:
+      - package: KoraTrustLabKit
+    settings:
+      base:
+        PRODUCT_NAME: KoraTrustLab
+        PRODUCT_BUNDLE_IDENTIFIER: $(KORA_LAB_BUNDLE_ID)
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_CFBundleDisplayName: kora trust lab
+        INFOPLIST_KEY_UILaunchScreen_Generation: true
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        INFOPLIST_KEY_UIBackgroundModes: audio
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_ENTITLEMENTS: iOS/KoraTrustLab-$(KORA_LAB_CLOUD).entitlements
+        "LIBRARY_SEARCH_PATHS[sdk=iphonesimulator*]": $(PROJECT_DIR)/../../target/apple-lab/debug/ios-simulator
+        "LIBRARY_SEARCH_PATHS[sdk=iphoneos*]": $(PROJECT_DIR)/../../target/apple-lab/debug/ios-device
+  KoraTrustLabMac:
+    type: application
+    platform: macOS
+    sources:
+      - Mac
+      - Shared
+      - Resources
+      - path: ../../specs/003-trust-design/sentinels.txt
+        buildPhase: resources
+    dependencies:
+      - package: KoraTrustLabKit
+    settings:
+      base:
+        PRODUCT_NAME: KoraTrustLab
+        PRODUCT_BUNDLE_IDENTIFIER: $(KORA_LAB_BUNDLE_ID)
+        GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_KEY_CFBundleDisplayName: kora trust lab
+        CODE_SIGN_ENTITLEMENTS: Mac/KoraTrustLabMac-$(KORA_LAB_CLOUD).entitlements
+        ENABLE_HARDENED_RUNTIME: true
+        LIBRARY_SEARCH_PATHS: $(PROJECT_DIR)/../../target/apple-lab/debug/macos
+schemes:
+  KoraTrustLab:
+    build:
+      targets:
+        KoraTrustLab: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    profile:
+      config: Debug
+    analyze:
+      config: Debug
+    archive:
+      config: Debug
+  KoraTrustLabMac:
+    build:
+      targets:
+        KoraTrustLabMac: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    profile:
+      config: Debug
+    analyze:
+      config: Debug
+    archive:
+      config: Debug

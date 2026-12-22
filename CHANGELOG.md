@@ -19,6 +19,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   later with Apple Silicon (spec 002, ADR-010).
 - A tested, panic-safe boundary between the shared Rust core and the apps, and
   Apple build and test checks that gate every change in CI.
+- A written threat model for kora's privacy promise: what is protected, from
+  whom, and where protection stops, including what sharing reveals (spec 003).
+  The design behind it is proven in a development-only prototype; the apps
+  don't store, encrypt or sync a library yet.
 
 ### Changed
 

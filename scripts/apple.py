@@ -42,6 +42,16 @@ STAMP = FFI_OUT / "bindings.stamp"
 DERIVED = TARGET / "apple-derived"
 RESULTS = TARGET / "apple-results"
 TOOLS = TARGET / "tools"
+# The spec 003 trust-design harness: development-only, never in a Release app.
+LAB = APPLE / "TrustLab"
+LAB_KIT = LAB / "LabKit"
+LAB_GENERATED_SWIFT = LAB_KIT / "Sources/KoraTrustLabKit/Generated"
+LAB_GENERATED_FFI = LAB_KIT / "Sources/KoraTrustLabFFI"
+LAB_SPEC = LAB / "project.yml"
+LAB_PROJECT = LAB / "KoraTrustLab.xcodeproj"
+LAB_OUT = TARGET / "apple-lab"
+# Names that appear in any binary linking the lab (FR-023).
+LAB_SYMBOLS = (b"kora_trust_lab", b"KoraTrustLabKit")
 
 XCODEGEN_VERSION = "2.49.1"
 XCODEGEN_URL = (
@@ -200,6 +210,11 @@ def contains_sentinel(path: Path) -> bool:
     return SENTINEL in path.read_bytes()
 
 
+def lab_symbols(data: bytes) -> list:
+    """Trust-lab names found in a binary; a Release app must have none."""
+    return [symbol.decode() for symbol in LAB_SYMBOLS if symbol in data]
+
+
 def minimum_os(load_commands: str) -> set:
     """`minos` values from `otool -l` output."""
     return set(re.findall(r"^\s*minos\s+([\d.]+)", load_commands, re.M))
@@ -324,23 +339,68 @@ def build_rust() -> None:
 
 def generate_bindings() -> None:
     step("Generating Swift bindings")
-    library = TARGET / RUST_TARGETS["macos"] / "debug/libkora_ffi.dylib"
+    write_bindings("kora-ffi", "libkora_ffi.dylib", "KoraKit", "KoraFFI",
+                   GENERATED_SWIFT, GENERATED_FFI)
+
+
+def write_bindings(package: str, dylib: str, swift_module: str, ffi_module: str,
+                   swift_dir: Path, ffi_dir: Path) -> None:
+    library = TARGET / RUST_TARGETS["macos"] / "debug" / dylib
     with tempfile.TemporaryDirectory() as directory:
-        run(["cargo", "run", "--locked", "--quiet", "-p", "kora-ffi", "--features", "bindgen",
+        run(["cargo", "run", "--locked", "--quiet", "-p", package, "--features", "bindgen",
              "--bin", "uniffi-bindgen", "--", "generate", "--library", library,
              "--language", "swift", "--out-dir", directory])
         out = Path(directory)
-        swift = (out / "KoraKit.swift").read_text()
+        swift = (out / f"{swift_module}.swift").read_text()
         missing = nonthrowing_exports(swift)
         if missing:
             raise Failure("exported Rust functions must return Result so Swift can catch "
                           "panics; not throwing: " + ", ".join(missing))
-        for path in (GENERATED_SWIFT, GENERATED_FFI):
+        for path in (swift_dir, ffi_dir):
             shutil.rmtree(path, ignore_errors=True)
             path.mkdir(parents=True)
-        (GENERATED_SWIFT / "KoraKit.swift").write_text(swift)
-        shutil.copyfile(out / "KoraFFI.h", GENERATED_FFI / "KoraFFI.h")
-        shutil.copyfile(out / "KoraFFI.modulemap", GENERATED_FFI / "module.modulemap")
+        (swift_dir / f"{swift_module}.swift").write_text(swift)
+        shutil.copyfile(out / f"{ffi_module}.h", ffi_dir / f"{ffi_module}.h")
+        shutil.copyfile(out / f"{ffi_module}.modulemap", ffi_dir / "module.modulemap")
+
+
+def build_lab() -> None:
+    step("Adding Rust's iOS targets")
+    run(["rustup", "target", "add", RUST_TARGETS["ios-simulator"], RUST_TARGETS["ios-device"]])
+    env = dict(os.environ, MACOSX_DEPLOYMENT_TARGET=MIN_OS["macos"],
+               IPHONEOS_DEPLOYMENT_TARGET=MIN_OS["ios"])
+    # Debug only: the harness has no Release configuration (contracts/trust-lab.md).
+    for platform_dir, triple in RUST_TARGETS.items():
+        step(f"Building kora-trust-lab (debug, {platform_dir})")
+        run(["cargo", "build", "--locked", "--quiet", "-p", "kora-trust-lab", "--target", triple],
+            env=env)
+        destination = LAB_OUT / "debug" / platform_dir
+        destination.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(TARGET / triple / "debug/libkora_trust_lab.a",
+                        destination / "libkora_trust_lab.a")
+
+
+def command_lab(_args) -> None:
+    bundle_id()
+    check_prerequisites()
+    build_lab()
+    step("Generating the trust lab's Swift bindings")
+    write_bindings("kora-trust-lab", "libkora_trust_lab.dylib", "KoraTrustLabKit",
+                   "KoraTrustLabFFI", LAB_GENERATED_SWIFT, LAB_GENERATED_FFI)
+    step("Generating the trust lab's Xcode project")
+    run([XCODEGEN, "generate", "--quiet", "--spec", LAB_SPEC], cwd=LAB)
+    print("Built. Open apple/TrustLab/KoraTrustLab.xcodeproj; run the KoraTrustLab scheme "
+          "(development only, synthetic data only).")
+
+
+def test_lab(identifier: str) -> None:
+    for scheme, destination in (("KoraTrustLab", "generic/platform=iOS Simulator"),
+                                ("KoraTrustLabMac", "generic/platform=macOS")):
+        step(f"Unsigned Debug build of {scheme}")
+        run(["xcodebuild", "build", "-quiet", "-project", LAB_PROJECT, "-scheme", scheme,
+             "-configuration", "Debug", "-destination", destination,
+             "-derivedDataPath", DERIVED / "lab", "CODE_SIGNING_ALLOWED=NO",
+             f"KORA_BUNDLE_ID={identifier}"])
 
 
 def copy_fixtures() -> None:
@@ -375,13 +435,14 @@ def command_build(_args) -> None:
 
 
 def swift_sources():
-    roots = [APPLE / "Kora", APPLE / "KoraMac", APPLE / "Shared", KORAKIT / "Sources"]
+    roots = [APPLE / "Kora", APPLE / "KoraMac", APPLE / "Shared", KORAKIT / "Sources",
+             LAB / "iOS", LAB / "Mac", LAB / "Shared", LAB_KIT / "Sources"]
     for root in roots:
         for path in sorted(root.rglob("*.swift")) if root.is_dir() else []:
-            if GENERATED_SWIFT not in path.parents:
+            if GENERATED_SWIFT not in path.parents and LAB_GENERATED_SWIFT not in path.parents:
                 yield path
     for path in sorted(APPLE.rglob("*.plist")):
-        if PROJECT not in path.parents and DERIVED not in path.parents:
+        if not {PROJECT, LAB_PROJECT, DERIVED} & set(path.parents):
             yield path
 
 
@@ -474,12 +535,20 @@ def release_checks(identifier: str) -> None:
     if not contains_sentinel(debug_library):
         problems.append("the Debug library lacks the fault sentinel, so the absence check "
                         "would prove nothing")
+    lab_library = LAB_OUT / "debug/macos/libkora_trust_lab.a"
+    if not lab_library.is_file() or not lab_symbols(lab_library.read_bytes()):
+        problems.append("the trust lab library is missing or lacks its symbols, so the "
+                        "absence check would prove nothing")
     for os_name, (binary, info) in app_paths().items():
         if not binary.is_file():
             problems.append(f"missing Release binary {binary.relative_to(ROOT)}")
             continue
         if contains_sentinel(binary):
             problems.append(f"the Release {os_name} app contains the fault-injection sentinel")
+        found_lab = lab_symbols(binary.read_bytes())
+        if found_lab:
+            problems.append(f"the Release {os_name} app contains trust lab code "
+                            f"({', '.join(found_lab)}); the lab must never ship (FR-023)")
         found = minimum_os(run(["xcrun", "otool", "-l", binary], capture=True))
         if found != {MIN_OS[os_name]}:
             problems.append(f"the {os_name} app's minimum OS is {sorted(found)}, "
@@ -514,8 +583,12 @@ def command_test(args) -> None:
     check_sources()
     device = simulator()
     test_package(device)
+    if LAB_SPEC.is_file():
+        command_lab(args)
     if PROJECT_SPEC.is_file():
         test_apps(device, identifier)
+    if LAB_SPEC.is_file():
+        test_lab(identifier)
     print("All Apple checks passed.")
 
 
@@ -531,6 +604,8 @@ def main(argv=None) -> int:
         handler=command_build)
     commands.add_parser("test", help="build, then run every Apple check").set_defaults(
         handler=command_test)
+    commands.add_parser("lab", help="build the trust lab library, bindings and project "
+                        "(development only)").set_defaults(handler=command_lab)
     stamp = commands.add_parser("stamp", help="check that the bindings are current")
     stamp.add_argument("--check", action="store_true", required=True)
     stamp.set_defaults(handler=command_stamp)

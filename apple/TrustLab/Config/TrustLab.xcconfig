@@ -1,0 +1,19 @@
+// Build settings for the spec 003 trust lab (development only, never shipped).
+//
+// Inherits DEVELOPMENT_TEAM and KORA_BUNDLE_ID from Kora.xcconfig and your
+// ignored Local.xcconfig. The lab's bundle ID is $(KORA_BUNDLE_ID).trustlab.
+//
+// iCloud experiments need the maintainer's paid team and the container
+// iCloud.com.kafkade.kora. Once both exist, add to apple/Config/Local.xcconfig:
+//   KORA_LAB_CLOUD = icloud
+// Until then the lab builds without the iCloud entitlement, and its iCloud
+// experiments say they are blocked.
+
+KORA_LAB_CLOUD = local
+
+#include "../../Config/Kora.xcconfig"
+
+KORA_LAB_BUNDLE_ID = $(KORA_BUNDLE_ID).trustlab
+KORA_LAB_CONDITION_local =
+KORA_LAB_CONDITION_icloud = KORA_LAB_ICLOUD
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) $(KORA_LAB_CONDITION_$(KORA_LAB_CLOUD))

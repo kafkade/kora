@@ -7,9 +7,10 @@ Read [PRODUCT.md](PRODUCT.md), the [alpha contract](docs/release-alpha.md),
 ## Current development surface
 
 Use the Rust in `rust-toolchain.toml` (edition 2024), Python 3.11+ and
-Node.js/npm for Markdown checks. The active crates, `kora-feed` (parsing) and
-`kora-ffi` (the Swift boundary), need no audio device or ALSA, and build on
-Linux. The native iPhone and Mac apps in `apple/` need an Apple Silicon Mac
+Node.js/npm for Markdown checks. The active crates, `kora-feed` (parsing),
+`kora-ffi` (the Swift boundary) and `kora-trust-lab` (the spec 003 prototype,
+which never ships), need no audio device or ALSA, and build on Linux; the
+prototype's SQLCipher uses the system OpenSSL there (`libssl-dev`). The native iPhone and Mac apps in `apple/` need an Apple Silicon Mac
 with Xcode 26.0 or later (see "Apple apps" below). The library, vault and
 iCloud sync are planned, not built.
 
