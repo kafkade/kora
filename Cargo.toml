@@ -1,4 +1,4 @@
 [workspace]
-members = ["crates/kora-feed", "crates/kora-ffi"]
+members = ["crates/kora-feed", "crates/kora-ffi", "crates/kora-trust-lab"]
 exclude = ["legacy/cli"]
 resolver = "3"

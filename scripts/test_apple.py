@@ -149,6 +149,18 @@ class ReleaseCheckTests(unittest.TestCase):
             path.write_bytes(b"\x00kora:fault-injection\x00")
             self.assertFalse(APPLE.contains_sentinel(path))
 
+    def test_lab_symbols(self):
+        cases = {
+            b"\x00\x01plain release binary": [],
+            b"..._uniffi_kora_trust_lab_fn_func_vault_state...": ["kora_trust_lab"],
+            b"...$s15KoraTrustLabKit8LabVaultC...": ["KoraTrustLabKit"],
+            b"kora_trust_lab KoraTrustLabKit": ["kora_trust_lab", "KoraTrustLabKit"],
+            b"kora_ffi KoraKit": [],
+        }
+        for data, expected in cases.items():
+            with self.subTest(data=data):
+                self.assertEqual(APPLE.lab_symbols(data), expected)
+
     def test_minimum_os(self):
         otool = """
 Load command 9

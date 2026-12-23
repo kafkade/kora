@@ -15,10 +15,20 @@ ALLOWED = {
         "feed-rs": False, "quick-xml": False, "serde": True, "url": False,
     },
     "kora-ffi": {"kora-feed": False, "uniffi": False},
+    # The trust-design prototype (spec 003); never linked by the shipped apps.
+    "kora-trust-lab": {
+        "age": False, "chacha20poly1305": False, "getrandom": False, "hkdf": False,
+        "kora-feed": False, "rusqlite": False, "sha2": False, "uniffi": False,
+        "zeroize": False,
+    },
 }
-# The only approved executable: UniFFI's binding generator, built only with
-# the feature that enables it (ADR-010).
-BINDGEN = ("kora-ffi", "uniffi-bindgen", ["bindgen"])
+# The only approved executables: UniFFI's binding generator in each UniFFI
+# package, built only with the feature that enables it (ADR-010, spec 003).
+BINDGEN = {
+    ("kora-ffi", "uniffi-bindgen", ("bindgen",)),
+    ("kora-trust-lab", "uniffi-bindgen", ("bindgen",)),
+}
+LAB = "kora-trust-lab"
 PUBLICATION = re.compile(
     r"\bcargo\s+publish\b|\bgh\s+release\b|\btags(?:-ignore)?\s*:"
     r"|\bsoftprops/action-gh-release\b|\bncipollo/release-action\b"
@@ -54,12 +64,19 @@ def main():
         for target in package["targets"]:
             if "bin" not in target["kind"]:
                 continue
-            binary = (package["name"], target.get("name"), target.get("required-features"))
-            if binary != BINDGEN:
+            features = target.get("required-features")
+            binary = (package["name"], target.get("name"),
+                      tuple(features) if isinstance(features, list) else features)
+            if binary not in BINDGEN:
                 errors.append(
                     f'{package["name"]}: the only approved executable is uniffi-bindgen '
-                    'in kora-ffi, built only with the "bindgen" feature.'
+                    'in kora-ffi or kora-trust-lab, built only with the "bindgen" feature.'
                 )
+        if package["name"] != LAB and LAB in declared:
+            errors.append(
+                f'{package["name"]} depends on {LAB}: the prototype must never reach '
+                'the shipped apps (spec 003, FR-023).'
+            )
     errors.extend(abort_profiles(tomllib.loads((ROOT / "Cargo.toml").read_text())))
     legacy = tomllib.loads((LEGACY / "cli/Cargo.toml").read_text())
     if legacy["package"].get("publish") is not False or "workspace" not in legacy:
@@ -72,7 +89,8 @@ def main():
     if errors:
         sys.stderr.write("\n".join(errors) + "\n")
         return 1
-    print("Active boundary passed: kora-feed and kora-ffi only; no legacy paths or publishing.")
+    print("Active boundary passed: kora-feed, kora-ffi and kora-trust-lab only; "
+          "no lab dependents, legacy paths or publishing.")
     return 0
 
 

@@ -59,6 +59,24 @@ Never put private URLs, titles, activity, keys or secret-bearing error text into
 records, paths or logs. Record unavoidable transport metadata and the limits of
 the selected design rather than claiming invisible cloud storage.
 
+## Design decisions from the trust spike
+
+The trust-design spike (spec 003, #81) proposes the design this ADR requires.
+Each is Proposed until the maintainer accepts it:
+
+- [ADR-011](011-vault-storage-and-cryptography.md): vault storage and
+  cryptography.
+- [ADR-012](012-keys-devices-and-recovery.md): keys, devices and recovery.
+- [ADR-013](013-merge-rules-tombstones-and-deletion.md): merge rules,
+  tombstones and deletion.
+- [ADR-014](014-vault-data-protection-level.md): the vault's data protection
+  level.
+- [ADR-015](015-listening-privacy-and-sharing.md): listening privacy and the
+  share contract.
+
+The [threat model](../trust/threat-model.md) states what these protect and
+where protection stops.
+
 ## Consequences
 
 R-07/R-08/R-09/R-13 and N-04 are release gates, not stretch goals.

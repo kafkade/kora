@@ -24,6 +24,9 @@ or a kora account. No telemetry, activity sales, or app-inserted sponsored disco
   panic-safe Swift/Rust boundary ([spec 002](specs/002-apple-foundation/spec.md)).
   They open to an empty library and can preview a show from its feed address;
   they don't save, play, download or sync anything yet.
+- `crates/kora-trust-lab/`: the trust-design prototype for the encrypted vault,
+  keys, merging and sharing ([spec 003](specs/003-trust-design/spec.md)). It is
+  development-only and never part of the apps.
 - `legacy/cli/`: dormant desktop player, outside the active workspace and releases.
 - Product contract, alpha gates and architecture decisions; the library,
   playback, downloads, encrypted storage and iCloud implementation remain to be

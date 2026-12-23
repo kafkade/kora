@@ -1,0 +1,6 @@
+# The lab's own namespace: only the development harness links it, never the
+# shipped apps (spec 003, D5 A).
+[bindings.swift]
+module_name = "KoraTrustLabKit"
+ffi_module_name = "KoraTrustLabFFI"
+generate_module_map = true

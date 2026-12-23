@@ -16,3 +16,9 @@ __pycache__/
 /apple/Config/Local.xcconfig
 xcuserdata/
 DerivedData/
+# Trust lab outputs (spec 003; scripts/apple.py lab); never edited or committed
+/apple/TrustLab/KoraTrustLab.xcodeproj/
+/apple/TrustLab/LabKit/.build/
+/apple/TrustLab/LabKit/.swiftpm/
+/apple/TrustLab/LabKit/Sources/KoraTrustLabFFI/
+/apple/TrustLab/LabKit/Sources/KoraTrustLabKit/Generated/

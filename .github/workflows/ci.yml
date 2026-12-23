@@ -24,9 +24,44 @@ env:
 # tools are pinned by version and SHA-256 in the job that uses them and are
 # bumped by hand.
 jobs:
+  # Temporary fallback when GitHub's macOS runners are short of capacity (see
+  # docs/ci-self-hosted-mac.md): with the repository variable MACOS_RUNNER set
+  # to a JSON list of runner labels, the macOS jobs run there instead. Only
+  # pushes to main and pull requests from this repository's own branches go to
+  # it; a fork's pull request runs its code on GitHub's machines, never on the
+  # maintainer's Mac.
+  runner:
+    name: Choose the macOS runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      # Labels of the self-hosted Mac for this run, or empty for GitHub's images.
+      local-mac: ${{ steps.runner.outputs.labels }}
+    steps:
+      - id: runner
+        env:
+          MACOS_RUNNER: ${{ vars.MACOS_RUNNER }}
+          TRUSTED: ${{ github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          if [ -z "$MACOS_RUNNER" ]; then
+            exit 0
+          fi
+          if ! labels=$(jq -ce 'select(type == "array" and length > 0 and all(.[]; type == "string"))' <<<"$MACOS_RUNNER"); then
+            echo "::error::MACOS_RUNNER must be a JSON list of runner labels, for example [\"self-hosted\", \"kora-mac\"]"
+            exit 1
+          fi
+          if [ "$TRUSTED" != true ]; then
+            echo "::notice::A fork's pull request: the macOS jobs run on GitHub's runners."
+            exit 0
+          fi
+          echo "::notice::The macOS jobs run on the self-hosted runner $labels."
+          echo "labels=$labels" >> "$GITHUB_OUTPUT"
+
   validate:
     name: Validate (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
+    needs: runner
+    # The macOS leg runs on the self-hosted Mac when `runner` chose it; its name stays.
+    runs-on: ${{ matrix.os == 'macos-26' && needs.runner.outputs.local-mac && fromJSON(needs.runner.outputs.local-mac) || matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
@@ -38,7 +73,10 @@ jobs:
           persist-credentials: false
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
+      # Not on the self-hosted Mac: the cache would prune that machine's cargo
+      # registry and upload its builds for GitHub's runners to restore.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.environment != 'self-hosted'
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Test default parser boundary
@@ -121,19 +159,27 @@ jobs:
 
   apple:
     name: Apple apps
-    runs-on: macos-26
+    needs: runner
+    runs-on: ${{ fromJSON(needs.runner.outputs.local-mac || '"macos-26"') }}
     timeout-minutes: 45
     env:
-      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      # GitHub's image uses the pinned Xcode. The self-hosted Mac uses its own
+      # (MACOS_RUNNER_DEVELOPER_DIR, or the default Xcode.app), and
+      # scripts/apple.py then only requires Xcode 26.0 or later.
+      DEVELOPER_DIR: ${{ needs.runner.outputs.local-mac == '' && '/Applications/Xcode_26.6.app/Contents/Developer' || vars.MACOS_RUNNER_DEVELOPER_DIR || '/Applications/Xcode.app/Contents/Developer' }}
       # scripts/apple.py fails unless the selected Xcode is exactly this one.
-      KORA_CI_XCODE: "26.6"
+      KORA_CI_XCODE: ${{ needs.runner.outputs.local-mac == '' && '26.6' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Wait for other UI test runs (self-hosted Mac)
+        if: runner.environment == 'self-hosted'
+        run: bash scripts/wait-for-xcodebuild.sh
       - name: Install the pinned Rust toolchain
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: runner.environment != 'self-hosted'
       - name: Install checksum-pinned XcodeGen
         run: python3 scripts/apple.py tools
       # Builds the Rust libraries and bindings, runs KoraKit tests on the Mac
@@ -165,7 +211,7 @@ jobs:
 
   ci-pass:
     name: CI Pass
-    needs: [validate, boundaries, dependencies, workflows, apple, docs]
+    needs: [runner, validate, boundaries, dependencies, workflows, apple, docs]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
