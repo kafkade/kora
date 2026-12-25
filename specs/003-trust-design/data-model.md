@@ -38,7 +38,7 @@ explicit, confirmed recovery.
 | `DeviceLocalKey` | 32 random bytes | Keychain, `…ThisDeviceOnly` (accessibility per D4); SQLCipher key; never synchronized |
 | `RootKey` | `version: u32`, 32 random bytes | Keychain; device-only while sync is off, synchronizable once on (D1 C) |
 | `SyncKey`, `BackupKey` | derived, never stored | `HKDF-SHA256(RootKey, info = "kora/sync/v1" or "kora/backup/v1")` |
-| `RecoveryRecipient` | age X25519 public key | Stored only inside encrypted records |
+| `RecoveryRecipient` | age post-quantum hybrid (ML-KEM-768 + X25519) public key, `age1pq1…` | Stored only inside encrypted records |
 | `RecoveryEnvelope` | `rk_version`, age ciphertext of `RootKey` | One current envelope per `rk_version` |
 
 ## Device

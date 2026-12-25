@@ -16,7 +16,7 @@ Verification table ("Construction review").
 | Key derivation | `keys::derive`, `vault::keycheck_cipher`, `keys::recovery_record_key` | HKDF-SHA256 with no salt and distinct `info` labels (`kora/sync/v1`, `kora/backup/v1`, `kora/vault-check/v1`, `kora/recovery-record/v1`). Is the lack of salt acceptable for uniformly random input keys? Is deriving the recovery record's outer key from the public recipient sound, given the recipient is stored only inside encrypted records? |
 | Key check | `vault.rs` (`<vault>.keycheck`) | Does the tag reveal anything useful about the vault key? Is it a usable key oracle? |
 | Rollback | `keys::KeyRing::open`, `keys::unwrap_root`, `envelope::open` | Pins apply to registry and recovery-envelope records and received root keys, not data records (plan Revisions 2). Is that enough against a CloudKit operator replaying old records? |
-| Recovery | `keys::wrap_root`, `keys::unwrap_root` | age X25519 (age 0.13 recommends its post-quantum hybrid; plan Revisions 4). Is the inner version check sufficient? |
+| Recovery | `keys::wrap_root`, `keys::unwrap_root` | age post-quantum hybrid recipients (ML-KEM-768 with X25519; plan Revisions 4). Is the inner version check sufficient? Is deriving the outer key from a public recipient still sound with a hybrid recipient? |
 | SQLCipher keying | `vault::keyed` | Raw-key `PRAGMA key`, provider and version checks, read-only probe before read-write open. Does the key string linger in memory beyond what SQLCipher itself holds? |
 
 ## Evidence to start from

@@ -2,8 +2,10 @@
 
 ## Status
 
+Accepted 2026-12-25 by the maintainer, with the spec 003 plan's Revisions.
 Proposed 2026-12-19 with the [spec 003 plan](../../specs/003-trust-design/plan.md)
-(spec decision D1 C). Proven or revised by the trust spike (#81).
+(spec decision D1 C). The device and iCloud walk-through of the trust spike
+(#81) is still to come; a contradicting result reopens this ADR.
 
 ## Context
 
@@ -19,7 +21,8 @@ while the local library keeps working without iCloud.
 - A versioned **root key** (Keychain) is the root of everything that leaves the
   device: device-only while sync is off, synchronized through iCloud Keychain
   once the listener turns sync on. Sync and backup keys are derived from it.
-- An optional **recovery key** (age identity) is shown to the listener once;
+- An optional **recovery key** (an age post-quantum hybrid identity,
+  ML-KEM-768 with X25519) is shown to the listener once;
   only its public recipient is kept, so any device can re-wrap a rotated root
   key into the recovery envelope.
 - **Removing a device** rotates the root key and the envelope. Because iCloud

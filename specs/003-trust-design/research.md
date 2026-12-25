@@ -105,8 +105,11 @@ R12 summarises what was taken from where.
 
 ## R3: Recovery key and backup encryption (D1 C, FR-014)
 
-- **Decision**: The optional recovery key is an age X25519 identity, via the
-  `age` crate 0.13, as rook already uses for backups.
+- **Decision**: The optional recovery key is an age identity, via the `age`
+  crate 0.13, as rook already uses for backups. **Revised 2026-12-25** (plan
+  Revisions 4): it uses age's post-quantum hybrid (`age::pq`, ML-KEM-768 with
+  X25519) instead of plain X25519, which age 0.13 deprecates; the recipient is
+  longer, and the rest of this section is unchanged.
   - Any device can wrap a new root key to the **recipient** (the public half)
     without knowing the secret. Rotation therefore never needs the listener to
     re-enter their recovery key.

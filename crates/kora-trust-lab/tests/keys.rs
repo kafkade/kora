@@ -72,7 +72,14 @@ fn keys_recovery_envelope() {
     let mut ring = KeyRing::new_root().unwrap();
     let recovery = RecoveryKey::generate();
     let shown = recovery.identity_for_display();
-    assert!(shown.starts_with("AGE-SECRET-KEY-1"));
+    assert!(
+        shown.starts_with("AGE-SECRET-KEY-PQ-1"),
+        "post-quantum identity"
+    );
+    assert!(
+        recovery.recipient().starts_with("age1pq1"),
+        "post-quantum recipient"
+    );
     let recipient = recovery.recipient();
     let envelope = keys::wrap_root(&recipient, ENVELOPE_RECORD, 1, ring.root(1).unwrap()).unwrap();
     // Rotation rewraps with only the recipient: no identity needed.
@@ -94,6 +101,14 @@ fn keys_recovery_envelope() {
             .0,
         1
     );
+    // The hybrid stanza (a 1,120-byte encapsulation) fits the 2 KiB bucket.
+    let padded =
+        envelope.len() - kora_trust_lab::envelope::HEADER_LEN - kora_trust_lab::envelope::TAG_LEN;
+    println!(
+        "recovery envelope: {} bytes, {padded}-byte bucket",
+        envelope.len()
+    );
+    assert_eq!(padded, 2048);
 }
 
 #[test]
@@ -106,7 +121,16 @@ fn keys_wrong_recovery_key() {
         keys::unwrap_root(&other, ENVELOPE_RECORD, 0, &envelope).err(),
         Some(LabError::RecoveryKeyWrong)
     );
-    assert!(RecoveryKey::parse("AGE-SECRET-KEY-1NOTAKEY").is_err());
+    assert!(RecoveryKey::parse("AGE-SECRET-KEY-PQ-1NOTAKEY").is_err());
+    // A classic X25519 identity is not a kora recovery key (plan Revisions 4).
+    #[allow(deprecated)]
+    let classic = age::x25519::Identity::generate();
+    let classic = age::secrecy::ExposeSecret::expose_secret(&classic.to_string()).to_owned();
+    assert!(classic.starts_with("AGE-SECRET-KEY-1"));
+    assert_eq!(
+        RecoveryKey::parse(&classic).err(),
+        Some(LabError::KeyInvalid)
+    );
     assert!(RecoveryKey::parse("").is_err());
 }
 
