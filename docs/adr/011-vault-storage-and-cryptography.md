@@ -2,8 +2,10 @@
 
 ## Status
 
-Proposed 2026-12-19 with the [spec 003 plan](../../specs/003-trust-design/plan.md).
-Proven or revised by the trust spike (#81) before #82 builds on it.
+Accepted 2026-12-25 by the maintainer, with the spec 003 plan's Revisions
+(including the post-quantum recovery key). Proposed 2026-12-19 with the
+[spec 003 plan](../../specs/003-trust-design/plan.md). Device evidence from the
+trust spike (#81) is still to come; a contradicting result reopens this ADR.
 
 ## Context
 
@@ -29,8 +31,10 @@ temporary and failure files. AGENTS.md assigns cryptography to Rust.
   XChaCha20-Poly1305 draft and Wycheproof vectors; golden format vectors
   (valid and invalid) freeze kora's envelope and derivations; and kora's
   construction gets a focused review before sync ships (#83).
-- **Recovery envelope and backups**: age (X25519 recipients) via the `age`
-  crate.
+- **Recovery envelope and backups**: age via the `age` crate, with its
+  post-quantum hybrid recipients (ML-KEM-768 with X25519, `age::pq`), because a
+  recovery envelope may sit in iCloud for years (harvest now, decrypt later).
+  Classic X25519 identities aren't accepted as kora recovery keys.
 
 ## Consequences
 
@@ -73,8 +77,11 @@ simulator; device results are added when they exist.
 - **Implementation clarifications** awaiting the maintainer's decision, in the
   spec 003 plan's Revisions: a key-check file that separates a wrong key from
   damage; which records the rollback pin applies to; the recovery envelope's
-  outer key; and a proposed move from X25519 to age's post-quantum hybrid
-  recipient, which age 0.13 recommends.
+  outer key; and the move from X25519 to age's post-quantum hybrid recipient,
+  which age 0.13 recommends. The maintainer accepted all four on 2026-12-25.
+- **Post-quantum recovery envelope**: a root key wrapped to an `age::pq`
+  recipient makes a 2,093-byte record payload, padded to the 2 KiB bucket
+  (`keys_recovery_envelope`).
 
 ## Alternatives considered
 

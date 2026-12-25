@@ -2,8 +2,10 @@
 
 ## Status
 
-Proposed 2026-12-19 with the [spec 003 plan](../../specs/003-trust-design/plan.md)
-(spec decisions D2 A and D3 A). Proven or revised by the trust spike (#81).
+Accepted 2026-12-25 by the maintainer. Proposed 2026-12-19 with the
+[spec 003 plan](../../specs/003-trust-design/plan.md) (spec decisions D2 A and
+D3 A). The iCloud rows of the deletion matrix (#81) are still to come; a
+contradicting result reopens this ADR.
 
 ## Context
 

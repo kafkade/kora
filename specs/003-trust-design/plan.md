@@ -318,7 +318,7 @@ follow the [quickstart](quickstart.md) and stay Blocked until run.
 | SC-005 | Quickstart step 4 | Blocked | Needs iCloud |
 | SC-006 | Quickstart step 5 | Blocked | Needs iCloud |
 | SC-007 | Quickstart step 3 | Blocked | Needs a physical iPhone |
-| SC-008 | Maintainer accepts or rejects ADRs 011-015 | Pending | Maintainer accepts or rejects ADRs 011-015 |
+| SC-008 | Maintainer accepts or rejects ADRs 011-015 | Pass | All five accepted by the maintainer on 2026-12-25 (ADR-014 ahead of its device measurements) |
 | SC-009 | `share_*` tests plus quickstart step 6 | Pass (host, simulator); device Blocked | `share_*` and the harness share cases |
 | SC-010 | Quickstart step 7 | Blocked | Full-session mode ready; needs iCloud and a network monitor |
 | Construction review | A focused review of kora's envelope, nonces, associated data and key derivation (maintainer, a second model or an external reviewer) before #83 | Pending | Brief in construction-review.md; the maintainer names the reviewer |
@@ -329,9 +329,9 @@ follow the [quickstart](quickstart.md) and stay Blocked until run.
 
 <!-- Append approved changes to the plan here instead of rewriting it. -->
 
-Found during implementation (2026-12-19). Items 1-3 clarify details the plan
-left open and are implemented as described; item 4 changes an approved choice
-and is **not** implemented. All four await the maintainer's decision.
+Found during implementation (2026-12-19); all four accepted by the maintainer
+on 2026-12-25 and implemented. Items 1-3 clarify details the plan left open;
+item 4 changes an approved choice.
 
 1. **Vault key check** (clarification). SQLCipher reports a wrong key and a
    damaged first page with the same error, but the data model separates
@@ -353,13 +353,13 @@ and is **not** implemented. All four await the maintainer's decision.
    (`kora/recovery-record/v1`) from the recovery recipient, which the
    listener's recovery key can recompute. The recipient is stored only inside
    encrypted records, so Apple can't open this layer.
-4. **Post-quantum recovery key** (proposed change, not implemented). age 0.13
+4. **Post-quantum recovery key** (accepted and implemented 2026-12-25). age 0.13
    deprecates X25519 recipients in favour of `age::pq` (ML-KEM-768 hybridized
    with X25519). The recovery envelope may sit in iCloud for years, so a
    harvest-now, decrypt-later attack is relevant to it. The switch is a
-   one-type change (same API; identities start `AGE-SECRET-KEY-PQ-1`). The
-   lab keeps X25519 as approved, with the deprecation allowed only on
-   `RecoveryKey` and `wrap_root`.
+   one-type change (same API; identities start `AGE-SECRET-KEY-PQ-1`).
+   `RecoveryKey` and `wrap_root` now use `age::pq`; classic X25519 identities
+   are refused, and the envelope pads to the 2 KiB bucket (2,093 bytes).
 
 ## Approval
 
@@ -372,3 +372,4 @@ and is **not** implemented. All four await the maintainer's decision.
 | --- | --- | --- |
 | 2026-12-19 | Plan | Accepted by the maintainer, including the policy changes listed under Constitution Check (the `kora-trust-lab` guard rules and dependencies, `deny.toml` exceptions judged for kora, the FR-012 revision) and the sibling-review additions, with D1 C kept. ADRs 011-015 stay Proposed until the maintainer accepts them explicitly. Tasks and implementation not yet authorized. |
 | 2026-12-19 | Implementation | Tasks accepted and implementation authorized by the maintainer (`/speckit-implement`). Device and iCloud tasks stay Blocked until the maintainer runs them. |
+| 2026-12-25 | ADRs and Revisions | ADRs 011-015 accepted by the maintainer, ADR-014 ahead of its device measurements; plan Revisions 1-4 accepted, with Revision 4 (post-quantum recovery key) implemented. Device runs that need the developer team are deferred until the maintainer's enrollment is ready. |

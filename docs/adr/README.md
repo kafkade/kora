@@ -20,8 +20,8 @@ understand why things are built the way they are.
 | [ADR-008](008-encrypted-vault-and-icloud.md) | Encrypted vault and iCloud | Accepted requirements; implementation pending |
 | [ADR-009](009-podcast-identity-and-reconciliation.md) | Podcast identity and refresh reconciliation | Accepted; implementation pending |
 | [ADR-010](010-apple-app-foundation.md) | Apple app foundation | Accepted; implementation pending |
-| [ADR-011](011-vault-storage-and-cryptography.md) | Vault storage and cryptography | Proposed |
-| [ADR-012](012-keys-devices-and-recovery.md) | Keys, devices and recovery | Proposed |
-| [ADR-013](013-merge-rules-tombstones-and-deletion.md) | Merge rules, tombstones and deletion | Proposed |
-| [ADR-014](014-vault-data-protection-level.md) | Data protection level for the vault | Proposed; pending measurement |
-| [ADR-015](015-listening-privacy-and-sharing.md) | Listening privacy and the share contract | Proposed |
+| [ADR-011](011-vault-storage-and-cryptography.md) | Vault storage and cryptography | Accepted; device evidence pending |
+| [ADR-012](012-keys-devices-and-recovery.md) | Keys, devices and recovery | Accepted; device evidence pending |
+| [ADR-013](013-merge-rules-tombstones-and-deletion.md) | Merge rules, tombstones and deletion | Accepted; device evidence pending |
+| [ADR-014](014-vault-data-protection-level.md) | Data protection level for the vault | Accepted; measurement pending |
+| [ADR-015](015-listening-privacy-and-sharing.md) | Listening privacy and the share contract | Accepted; device evidence pending |

@@ -2,17 +2,19 @@
 
 ## Status
 
-Proposed 2026-12-19 with the [spec 003 plan](../../specs/003-trust-design/plan.md)
-(spec decision D4 C). **Decision pending measurement**: the trust spike (#81)
-records locked-playback results for every candidate level, then this ADR is
-completed and the maintainer accepts or rejects it.
+Accepted 2026-12-25 by the maintainer, ahead of measurement: the expected
+level below is adopted. Proposed 2026-12-19 with the
+[spec 003 plan](../../specs/003-trust-design/plan.md) (spec decision D4 C). The
+trust spike (#81) still records locked-playback results for every candidate
+level on a physical iPhone; they are added here, and a result that contradicts
+this choice reopens the ADR.
 
 ## Context
 
 Podcast playback continues with the iPhone locked, and progress must be saved
 then. Stronger file protection makes files unreadable while locked.
 
-## Decision (expected, to be confirmed by measurement)
+## Decision (to be confirmed by measurement)
 
 The vault and its key use `completeUntilFirstUserAuthentication` and
 `AfterFirstUnlock(ThisDeviceOnly)`: readable from the first unlock after a

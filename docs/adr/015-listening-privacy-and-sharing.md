@@ -2,8 +2,9 @@
 
 ## Status
 
-Proposed 2026-12-19 with the [spec 003 plan](../../specs/003-trust-design/plan.md)
-(spec Story 6 and decision D6 A).
+Accepted 2026-12-25 by the maintainer. Proposed 2026-12-19 with the
+[spec 003 plan](../../specs/003-trust-design/plan.md) (spec Story 6 and decision
+D6 A).
 
 ## Context
 

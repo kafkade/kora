@@ -47,6 +47,8 @@ changes the count); a failure names its seed so it can be replayed.
 - The recovery envelope's outer layer is keyed from the recovery recipient, so
   a device that lost everything can open it with only the recovery key.
 
-These are recorded in the spec 003 plan's Revisions for the maintainer's
-decision, along with a proposed move of the recovery key to age's post-quantum
-recipient type.
+- The recovery key is an age post-quantum hybrid identity (ML-KEM-768 with
+  X25519); classic X25519 identities are refused.
+
+The maintainer accepted these, recorded in the spec 003 plan's Revisions, on
+2026-12-25.

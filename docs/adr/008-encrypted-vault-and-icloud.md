@@ -61,8 +61,9 @@ the selected design rather than claiming invisible cloud storage.
 
 ## Design decisions from the trust spike
 
-The trust-design spike (spec 003, #81) proposes the design this ADR requires.
-Each is Proposed until the maintainer accepts it:
+The trust-design spike (spec 003, #81) settles the design this ADR requires.
+The maintainer accepted all five on 2026-12-25; device and iCloud evidence is
+still to come, and a contradicting result reopens the ADR concerned:
 
 - [ADR-011](011-vault-storage-and-cryptography.md): vault storage and
   cryptography.

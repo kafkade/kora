@@ -75,7 +75,7 @@ fn exports_key_operations_round_trip() {
         b"snapshot"
     );
     assert_eq!(
-        unwrap_root_key("AGE-SECRET-KEY-1X".into(), RECORD.into(), 0, vec![1; 64]).err(),
+        unwrap_root_key("AGE-SECRET-KEY-PQ-1X".into(), RECORD.into(), 0, vec![1; 64]).err(),
         Some(LabError::KeyInvalid)
     );
 }

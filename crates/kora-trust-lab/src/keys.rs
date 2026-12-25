@@ -137,28 +137,25 @@ impl KeyRing {
     }
 }
 
-/// The optional recovery key: an age X25519 identity (research R3). The
-/// listener sees it once; kora keeps only its recipient.
-///
-/// age 0.13 deprecates X25519 in favour of its post-quantum hybrid
-/// (`age::pq`, ML-KEM-768 + X25519). The plan chose X25519; the switch is
-/// proposed in the plan's Revisions, so the deprecation is allowed here only.
-#[allow(deprecated)]
-pub struct RecoveryKey(age::x25519::Identity);
+/// The optional recovery key: an age post-quantum hybrid identity
+/// (ML-KEM-768 with X25519, `age::pq`; research R3 as revised by the plan's
+/// Revisions 4). The recovery envelope may sit in iCloud for years, so it
+/// resists harvest-now, decrypt-later. The listener sees the identity once;
+/// kora keeps only its recipient.
+pub struct RecoveryKey(age::pq::Identity);
 
-#[allow(deprecated)]
 impl RecoveryKey {
     pub fn generate() -> Self {
-        RecoveryKey(age::x25519::Identity::generate())
+        RecoveryKey(age::pq::Identity::generate())
     }
 
     pub fn parse(text: &str) -> Result<Self, LabError> {
-        age::x25519::Identity::from_str(text.trim())
+        age::pq::Identity::from_str(text.trim())
             .map(RecoveryKey)
             .map_err(|_| LabError::KeyInvalid)
     }
 
-    /// The secret, as the `AGE-SECRET-KEY-1…` string shown to the listener once.
+    /// The secret, as the `AGE-SECRET-KEY-PQ-1…` string shown to the listener once.
     pub fn identity_for_display(&self) -> String {
         self.0.to_string().expose_secret().to_owned()
     }
@@ -185,14 +182,13 @@ fn recovery_record_key(recipient: &str) -> SecretKey {
 
 /// Wraps `root` (version `version`) to the recovery recipient, as a kind 4
 /// record payload (data-model.md `RecoveryEnvelope`).
-#[allow(deprecated)] // X25519 recipient; see `RecoveryKey`.
 pub fn wrap_root(
     recipient: &str,
     record_name: &str,
     version: u32,
     root: &SecretKey,
 ) -> Result<Vec<u8>, LabError> {
-    let parsed = age::x25519::Recipient::from_str(recipient).map_err(|_| LabError::KeyInvalid)?;
+    let parsed = age::pq::Recipient::from_str(recipient).map_err(|_| LabError::KeyInvalid)?;
     let mut plaintext = Zeroizing::new(Vec::with_capacity(36));
     plaintext.extend_from_slice(&version.to_be_bytes());
     plaintext.extend_from_slice(root.expose());

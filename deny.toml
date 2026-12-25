@@ -6,6 +6,12 @@ all-features = true
 
 [advisories]
 yanked = "deny"
+ignore = [
+    # Unmaintained, not a known vulnerability, and no replacement release. Only
+    # proc macros use it, at build time: askama's (UniFFI's binding generator)
+    # and i18n-embed's (age, in kora-trust-lab only). Remove once they move off it.
+    { id = "RUSTSEC-2026-0374", reason = "Build-time only, via askama and i18n-embed macros; no safe upgrade" },
+]
 
 [licenses]
 confidence-threshold = 0.93
@@ -78,3 +84,9 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+# The one approved Git source: kafkade's shared vault packages, by release tag
+# only. Nothing uses it yet. Advisory checks can't see crates installed from Git,
+# so kafkade-core's planned version check must exist before kora depends on it.
+# Remove this once those crates come from crates.io.
+required-git-spec = "tag"
+allow-git = ["https://github.com/kafkade/kafkade-core"]
