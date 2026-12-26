@@ -23,6 +23,6 @@ required-features = ["bindgen"]
 
 [dependencies]
 # Rehearsal only: this branch is never merged.
-kafkade-rehearsal = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.0.1", version = "0.0.1" }
+kafkade-rehearsal = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.0.2", version = "0.0.2" }
 kora-feed = { path = "../kora-feed" }
 uniffi = "0.33.0"
