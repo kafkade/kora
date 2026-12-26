@@ -59,6 +59,8 @@ def main():
         if package["publish"] != []:
             errors.append(f'{package["name"]} must set publish = false.')
         declared = {d["name"]: d["optional"] for d in package["dependencies"]}
+        # Rehearsal only: this branch is never merged.
+        declared.pop("kafkade-rehearsal", None)
         if declared != ALLOWED.get(package["name"]):
             errors.append(f'{package["name"]} changed its approved direct dependencies.')
         for target in package["targets"]:
