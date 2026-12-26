@@ -11,6 +11,10 @@ configFiles:
   Debug: Config/Kora.xcconfig
   Release: Config/Kora.xcconfig
 packages:
+  # Rehearsal only: this branch is never merged.
+  KafkadeKit:
+    url: https://github.com/kafkade/kafkade-core
+    exactVersion: 0.0.1
   KoraKit:
     path: KoraKit
 settings:
@@ -32,6 +36,8 @@ targets:
     platform: iOS
     sources: [Kora, Shared]
     dependencies:
+      - package: KafkadeKit
+        product: KafkadeRehearsal
       - package: KoraKit
     preBuildScripts:
       - name: Check Rust bindings
@@ -64,6 +70,8 @@ targets:
     platform: macOS
     sources: [KoraMac, Shared]
     dependencies:
+      - package: KafkadeKit
+        product: KafkadeRehearsal
       - package: KoraKit
     preBuildScripts:
       - name: Check Rust bindings
