@@ -166,3 +166,4 @@ No violations.
 
 | Date | Gate | Decision |
 | --- | --- | --- |
+| 2026-12-27 | Plan | Accepted by the maintainer. Implementation not yet authorized. |
