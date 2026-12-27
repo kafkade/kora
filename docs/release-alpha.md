@@ -92,7 +92,11 @@ reinstall and revoked devices. Preserve a usable local library and truthful erro
 status. Inspect server-visible records and diagnostics for plaintext leakage.
 Spec 003 settles the merge rules (10,000 simulated histories converge), the
 record envelope and the key hierarchy on host (ADRs 011 to 013); the iCloud and
-device evidence awaits the developer team and container. The gate stays
+device evidence awaits the developer team and container. Since 2026-12-26 the
+record format and key handling follow the shared kafkade vault format
+([ADR-016](adr/016-shared-vault-format.md)): a second device joins with the
+recovery code or a device QR code, and iCloud Keychain holds the key only if
+the listener turns that on. The shared code isn't built yet. The gate stays
 pending.
 
 ### R-09
@@ -102,7 +106,10 @@ fresh library/device. Wrong keys, corrupt/truncated or incompatible archives and
 interruption cannot destroy the current library. Explain lost-key outcomes and
 prove recovery/device setup. OPML is an explicit plaintext subscription-only
 exception, not an encrypted full backup.
-Spec 003 proves the recovery envelope on host (age, ADR-012). Backups themselves
+Spec 003 proves the recovery envelope on host (age, ADR-012). Backups and the
+recovery code now follow the shared kafkade vault format
+([ADR-016](adr/016-shared-vault-format.md)): age with a passphrase around a
+restricted tar archive, and a 30-character recovery code. Backups themselves
 come with #84; the gate stays pending.
 
 ### R-10

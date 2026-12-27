@@ -6,8 +6,11 @@
 the design the spike is proving, not shipped behaviour: the apps don't yet
 store a library, encrypt anything or sync. Host evidence exists from the
 prototype crate `crates/kora-trust-lab`. Device and iCloud evidence is pending;
-rows that depend on it say so. The final version comes with the spike's
-close-out, and the protection gates R-07, R-08, R-09, R-13 and N-04 in the
+rows that depend on it say so. Since 2026-12-26 kora follows the shared
+kafkade vault format
+([ADR-016](../adr/016-shared-vault-format.md)), which isn't built yet; the
+rows on keys, recovery and backups follow it. The final version comes with the
+spike's close-out, and the protection gates R-07, R-08, R-09, R-13 and N-04 in the
 [alpha contract](../release-alpha.md) are checked against it.
 
 Sources: [PRODUCT.md](../../PRODUCT.md),
@@ -17,7 +20,8 @@ cryptography), [ADR-012](../adr/012-keys-devices-and-recovery.md) (keys and
 devices), [ADR-013](../adr/013-merge-rules-tombstones-and-deletion.md) (merging
 and deletion), [ADR-014](../adr/014-vault-data-protection-level.md) (data
 protection level) and [ADR-015](../adr/015-listening-privacy-and-sharing.md)
-(listening privacy and sharing). The design details are in the
+(listening privacy and sharing), and
+[ADR-016](../adr/016-shared-vault-format.md) (the shared vault format). The design details are in the
 [spec 003 contracts](../../specs/003-trust-design/contracts/).
 
 ## What kora promises
@@ -37,8 +41,8 @@ of kora's to send data to.
 | --- | --- | --- |
 | Someone holding a locked device, or a copy of its storage | Read every file the app wrote | The device passcode, or keys bound to the device's Secure Enclave |
 | Someone with a copy of an OS backup | Read the backup's files | Keys marked `ThisDeviceOnly`, which a backup restores only to the same device |
-| Apple, or someone who controls the listener's CloudKit data | Read, delete, replay or withhold any record in kora's container | kora's keys (they are in iCloud Keychain, which is end-to-end encrypted, not in CloudKit) |
-| Someone who takes over the Apple account **and** its iCloud Keychain | Everything a new trusted device gets, including the root key | Nothing more is needed: see "Limits" |
+| Apple, or someone who controls the listener's CloudKit data | Read, delete, replay or withhold any record in kora's container | kora's keys (they stay on the listener's devices, and are in iCloud Keychain, which is end-to-end encrypted, only if the listener turns that on; never in CloudKit) |
+| Someone who takes over the Apple account **and** its iCloud Keychain | Everything a new trusted device gets, including the root key if the listener turned on iCloud Keychain | By default, the recovery code or a device, which they still need: see "Limits" |
 | Feed hosts, enclosure hosts and redirectors | See requests to their own servers | Anything kora stores |
 | A share recipient, and the app that receives the share | Read what the listener shared | Anything else |
 | Malware on an unlocked device, or someone using it | Whatever the app can see | Outside what the vault can protect |
@@ -58,9 +62,9 @@ device-local key (DLK) held only in the Keychain.
 | Up Next queue | In the vault; synced encrypted | As for subscriptions | As for subscriptions |
 | Progress and played state | In the vault; synced encrypted. Synced progress never starts playback | As for subscriptions | As for subscriptions |
 | Listening history, habits and anything derived from them | Only in the vault; never sent to anyone (FR-024) | Every observer listed above | Feed and enclosure hosts infer listening from download requests |
-| Keys | Keychain only, never in a file. DLK: `ThisDeviceOnly`. Root key: device-only until sync is on, then iCloud Keychain. Derived keys: never stored | Storage copies, OS backups (DLK), Apple (CloudKit holds no key) | An Apple-account and iCloud Keychain takeover (see "Limits") |
-| Recovery key (optional) | Shown to the listener once; only its public recipient is stored, inside encrypted records | Everyone without the listener's saved copy | Anyone who finds the listener's saved copy, with access to their CloudKit data |
-| Backups (from #84) | Encrypted with a key derived from the root key, or to the recovery recipient | Anyone holding the backup file | Earlier backups stay readable with the keys of their time |
+| Keys | Keychain only, never in a file. DLK: `ThisDeviceOnly`. Root key: made when sync is turned on, device-only unless the listener turns on iCloud Keychain. No key for backups. Derived keys: never stored | Storage copies, OS backups (DLK), Apple (CloudKit holds no usable key) | With iCloud Keychain on, an Apple-account and iCloud Keychain takeover (see "Limits") |
+| Recovery code | 30 characters, shown when sync is turned on and typed back; only its public recipient is stored, inside encrypted records. Optional only with iCloud Keychain on | Everyone without the listener's saved copy | Anyone who finds the listener's saved copy, with access to their CloudKit data |
+| Backups (from #84) | age with a passphrase the listener chooses (scrypt); no keys or codes inside | Anyone holding the backup file without the passphrase | A weak passphrase; earlier backups stay readable with their own passphrase |
 | Sync records | Client-encrypted (XChaCha20-Poly1305) and padded; only `kind` and `payload` fields | Apple and anyone controlling CloudKit: no titles, addresses, positions or keys are visible | Counts, size buckets, timing and `kind` are visible |
 | Temporary, journal and crash files | The vault keeps temporary storage in memory; SQLCipher encrypts every page of the database and its WAL; a crash leaves only ciphertext | Storage copies | None found on host; device scan pending (SC-002) |
 | Diagnostics and logs | kora logs no titles, addresses, positions or keys; errors carry no text | Log collection, crash reports | None by design; the network audit is pending (SC-010) |
@@ -83,7 +87,7 @@ kora sends nothing of its own anywhere.
 | Enclosure host and redirectors | IP address, which episodes are downloaded or streamed, and when; redirectors are often analytics services chosen by the publisher | Every download or stream | None | Unavoidable; the publisher chose the redirector. kora adds no tracking of its own |
 | Search directory (if the listener searches) | The search terms and IP address | Each search the listener starts | None | Only when the listener searches; nothing is sent automatically |
 | Apple (CloudKit) | That the account uses kora's container; the zone name; the number of records, each one's padded size bucket (1 KiB to 512 KiB) and `kind`; creation and modification times; which devices sync, from which network addresses | While sync is on | None | Padding hides exact sizes, not counts or timing. Titles, addresses, positions and keys are inside the encrypted payload |
-| Apple (iCloud Keychain) | That kora items exist | While sync is on | None | Item contents are end-to-end encrypted by iCloud Keychain |
+| Apple (iCloud Keychain) | That kora items exist | While the listener keeps the sync key in iCloud Keychain | None | Item contents are end-to-end encrypted by iCloud Keychain |
 | Share recipient and receiving app | Only the shared item's titles, the publisher's public link, and the position if the listener included it | Each share | None | See "Sharing" |
 | Publisher | Whatever its own link and analytics record when the recipient opens it | When a shared link is opened | None | kora shares the publisher's link as published and adds nothing |
 
@@ -95,23 +99,25 @@ What the vault can't protect, stated plainly:
   malware running on it, sees what the app sees.
 - **Downloaded audio.** Audio files and their embedded tags have OS protection
   only. Anyone who can read the files can tell which show they are.
-- **Earlier and OS backups.** A backup made earlier stays readable with the
-  keys of its time. An OS backup holds the vault as ciphertext; the
+- **Earlier and OS backups.** A backup made earlier stays readable with its
+  own passphrase. An OS backup holds the vault as ciphertext; the
   device-local key doesn't travel with it to other hardware, so a restore onto
-  a new device recovers through sync or the recovery key.
+  a new device recovers through sync or the recovery code.
 - **Copies a removed device already holds.** Removing a device can't erase
-  what it already decrypted. It is excluded from data written afterwards only
-  once it has also left the listener's iCloud Keychain, by being removed from
-  the Apple account or signed out of iCloud, because iCloud Keychain delivers
-  the rotated root key to every device in it. kora tells the listener this
-  when they remove a device (FR-012).
-- **An Apple-account and iCloud Keychain takeover.** The root key sits in iCloud
-  Keychain usable as is, which is what lets a second device join without a
-  password. Someone who takes over the Apple account and its iCloud Keychain
-  can therefore decrypt the synced library. The maintainer accepted this
-  residual risk (spec decision D1 C, ADR-012). Apple's protections apply: a
-  strong device passcode, two-factor authentication and, optionally, Advanced
-  Data Protection.
+  what it already decrypted. Removing it changes the root key, so it is
+  excluded from data written afterwards. With iCloud Keychain on, that holds
+  only once it has also left the listener's iCloud Keychain, by being removed
+  from the Apple account or signed out of iCloud, because iCloud Keychain
+  delivers the new root key to every device in it. kora tells the listener
+  this when they remove a device (FR-012).
+- **An Apple-account and iCloud Keychain takeover.** By default the root key
+  isn't in iCloud Keychain, so a takeover still needs the recovery code or a
+  device (ADR-016). If the listener turns on iCloud Keychain, the root key
+  sits there usable as is, which lets a second device join by itself; someone
+  who takes over the Apple account and its iCloud Keychain can then decrypt the
+  synced library. kora explains this before the listener turns it on. Apple's
+  protections apply: a strong device passcode, two-factor authentication and,
+  optionally, Advanced Data Protection.
 - **Rollback on a device that never synced.** Devices pin the highest root-key
   and recovery-envelope versions they have seen and refuse older ones. A
   device that has never synced has no pin, so it can't detect an older key or
@@ -157,5 +163,5 @@ Host evidence: `share_*` tests cover every case in the contract.
   and Keychain behaviour (spec 003 PR 2). ADR-014 is written from them.
 - iCloud evidence: the key lifecycle walk-through, record inspection, the
   deletion matrix and the network audit (spec 003 PR 3).
-- A construction review of the envelope, nonces, associated data and key
-  derivation before sync ships (#83).
+- The outside review of the shared vault format, in kafkade-core's Phase 4,
+  before kora holds real data.

@@ -25,6 +25,7 @@ Tracking epic: [#74](https://github.com/kafkade/kora/issues/74).
 | [#85](https://github.com/kafkade/kora/issues/85) | Wipe, cloud deletion and device removal | R-13, N-04 |
 | [#86](https://github.com/kafkade/kora/issues/86) | Accessible native journeys | R-10, N-02 |
 | [#87](https://github.com/kafkade/kora/issues/87) | Select identity and integrate final assets | R-11 |
+| [#110](https://github.com/kafkade/kora/issues/110) | Adopt the tinted kora mark in the apps | R-11 |
 | [#88](https://github.com/kafkade/kora/issues/88) | Release evidence and distribution | R-12, N-01 through N-05 |
 
 Work in dependency order: containment and Apple shell; feed portability and trust

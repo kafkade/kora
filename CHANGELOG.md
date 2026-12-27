@@ -26,6 +26,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+<!-- Maintainer: change the date below to the day this pull request merges, if it isn't 2026-12-26. -->
+- kora is now licensed AGPL-3.0-only, from 2026-12-26, following kafkade's
+  [licensing decision](https://github.com/kafkade/kafkade-core/blob/main/docs/licensing.md):
+  anyone who distributes a changed version must offer its source. The kora
+  name, mark and icon are covered by the new [names policy](TRADEMARKS.md), and
+  material from elsewhere, such as the Wycheproof test vectors, keeps its own
+  terms ([THIRD_PARTY.md](THIRD_PARTY.md)). The v0.2.0 release stays available
+  under MIT OR Apache-2.0. Outside code isn't accepted yet.
 - Reframe kora as an iPhone/macOS-first podcast app with encrypted iCloud sync
   as an alpha requirement, not an implemented feature.
 - Add the product/alpha contract and ADRs 006-008; isolate the terminal player
@@ -47,6 +55,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Shared parser (no app yet): stable, caller-allocated show and episode IDs and
   conservative refresh matching that never duplicates or deletes episodes
   (ADR-009).
+- Planned encryption design (not built): kora will use the shared kafkade
+  vault format (ADR-016). The sync key stays on the listener's devices unless
+  they turn on iCloud Keychain; a second device joins with a 30-character
+  recovery code or a QR code from a device already set up. Backups use age
+  with a passphrase, encryption can't be turned off, and OPML is the only
+  unencrypted export.
+- The kora mark, and the iPhone and Mac development apps' icon, gain a tinted
+  page turning behind the fold; the fold and ember move left to make room,
+  with their shapes unchanged.
 
 ## Archived unreleased terminal work
 

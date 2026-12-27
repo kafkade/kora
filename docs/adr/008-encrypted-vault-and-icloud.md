@@ -46,7 +46,7 @@ be tested for the agreed playback state; macOS permissions are not disk
 encryption and FileVault is user-controlled. Readable audio/embedded tags and a
 compromised unlocked device remain outside the vault's confidentiality promise.
 
-Portable subscription OPML is a deliberate plaintext exception. Warn and require
+Portable subscription OPML is the only plaintext exception. Warn and require
 an informed choice for private credential-bearing URLs. It is not a full encrypted
 backup and must not silently disclose secrets.
 
@@ -74,6 +74,12 @@ still to come, and a contradicting result reopens the ADR concerned:
   level.
 - [ADR-015](015-listening-privacy-and-sharing.md): listening privacy and the
   share contract.
+
+On 2026-12-26 the maintainer accepted
+[ADR-016](016-shared-vault-format.md): kora adopts the shared kafkade vault
+format, which replaces the record format, backup and recovery key in ADR-011
+and ADR-012 and keeps the sync key out of iCloud Keychain unless the listener
+turns that on.
 
 The [threat model](../trust/threat-model.md) states what these protect and
 where protection stops.

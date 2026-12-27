@@ -25,9 +25,16 @@ working because a document, shell or parser test exists.
   outside alpha CI/Dependabot. Never import it into the active graph.
 - No kora account, telemetry, tracking, sponsored discovery or private-data logs.
   Work locally/offline wherever possible. Treat private feed URLs as credentials.
-- Private working state, sync and normal backups require app-level encryption.
-  Do not invent crypto, silently fall back to plaintext or replace a missing-key
-  vault. OPML is an explicit plaintext exception; audio has OS protection only.
+- Private working state, sync and every backup require app-level encryption,
+  always on with no setting to turn it off. Do not invent crypto, silently fall
+  back to plaintext or replace a missing-key vault. OPML is the only plaintext
+  exception: an unencrypted copy the listener explicitly chooses, after a
+  warning. Audio has OS protection only.
+- Storage, keys, recovery, backup and sync follow the shared
+  [kafkade vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md)
+  ([ADR-016](docs/adr/016-shared-vault-format.md)). Its crypto, Keychain,
+  backup and sync code isn't built yet; link to the format instead of copying
+  it.
 - Do not port CLI DSP/CPAL into Apple playback by default. Any remaining legacy
   audio callback still forbids allocations, blocking I/O, locks and logging.
 - CarPlay/Watch, music/radio/TUI, custom DSP, historical-state migration and CLI/
@@ -60,6 +67,14 @@ Keep Cargo.lock tracked and package publication disabled. Rust is pinned in
 Add real Apple checks when targets exist; include every required job in **CI
 Pass**, never rename that aggregate without matching infrastructure. Do not
 restore archived release workflows or run the archived release helper.
+
+kora is licensed AGPL-3.0-only, with the names policy in
+[TRADEMARKS.md](TRADEMARKS.md), following kafkade-core's
+[licensing decision](https://github.com/kafkade/kafkade-core/blob/main/docs/licensing.md).
+Rust dependencies must pass `deny.toml`'s licence allow-list; a Swift or binary
+dependency, or new MPL-2.0 crate, needs its licence checked by hand. Material
+from elsewhere keeps its own terms and is listed in
+[THIRD_PARTY.md](THIRD_PARTY.md). Outside code isn't accepted yet.
 
 The workflow guard deliberately rejects any `tags:` key, including non-publishing
 metadata uses. Such an addition requires an explicit policy review.
@@ -120,9 +135,11 @@ from what accumulated:
 - From 1.0: Semantic Versioning, with incompatible changes as major.
 
 Release notes name the specs they include and call out persisted format changes
-that older builds can't read. Planned persisted formats (the encrypted vault
-schema, backup archive and sync record versions; see ADR-008) will carry their
-own version numbers, independent of the app version.
+that older builds can't read. Planned persisted formats will carry their own
+version numbers, independent of the app version: the shared vault format's
+records, keys and backup archive
+([its versions](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#versions),
+ADR-016) and kora's own data version.
 
 ## Git and remote policy
 

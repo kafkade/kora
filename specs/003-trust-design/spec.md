@@ -625,3 +625,4 @@ Checked on 2026-12-19 at commit `c673e87`.
 | --- | --- | --- |
 | 2026-12-19 | Spec | Accepted by the maintainer, with D1 C, D2 A, D3 A, D4 C, D5 A and D6 A. Planning not yet authorized. |
 | 2026-12-19 | Revision | FR-012 and Story 3 scenario 2 gain the iCloud Keychain precondition, accepted with the plan (plan "Spec impact" item 1). |
+| 2026-12-26 | Revision | D1 C changed by ADR-016, accepted by the maintainer: kora adopts the shared kafkade vault format, so the root key stays on the device unless the listener turns on iCloud Keychain, and a second device joins with the recovery code or a device QR code (plan Revision 5). |

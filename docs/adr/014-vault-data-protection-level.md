@@ -26,7 +26,10 @@ restart, so locked playback can save progress. The candidates `complete` and
 - The vault is protected against attacks that involve a restart, not against
   a device that has been unlocked since restart; the threat model says so.
 - Synchronized keys can't use `ThisDeviceOnly`, so the root key uses
-  `AfterFirstUnlock` once sync is on.
+  `AfterFirstUnlock` once sync is on. Amended 2026-12-26 by
+  [ADR-016](016-shared-vault-format.md): the root key is synchronized only if
+  the listener turns on iCloud Keychain, and only then needs
+  `AfterFirstUnlock`.
 
 ## Alternatives considered
 

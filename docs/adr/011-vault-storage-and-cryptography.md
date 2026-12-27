@@ -7,6 +7,25 @@ Accepted 2026-12-25 by the maintainer, with the spec 003 plan's Revisions
 [spec 003 plan](../../specs/003-trust-design/plan.md). Device evidence from the
 trust spike (#81) is still to come; a contradicting result reopens this ADR.
 
+**Partly superseded on 2026-12-26 by
+[ADR-016](016-shared-vault-format.md)**, which the maintainer accepted: kora
+adopts the shared
+[kafkade vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md).
+
+- Kept: the SQLCipher 4 local vault with a raw random key, opened fail-closed
+  and never created on open; XChaCha20-Poly1305 with HKDF-SHA256 and
+  power-of-two padding; age's post-quantum recipient for recovery.
+- Replaced: kora's sync record envelope, by the shared
+  [sealed record](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#sealed-record),
+  which also binds the app, library and generation and calculates record
+  names; kora's key-check file, by the shared
+  [key check](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#local-library);
+  and backups, which become age with a passphrase (scrypt) holding a
+  restricted tar archive
+  ([backup file](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#backup-file)).
+- The golden vectors and evidence below describe the spec 003 prototype, not
+  the shared format. The original decision follows.
+
 ## Context
 
 ADR-008 requires private state, sync payloads and backups to be encrypted with

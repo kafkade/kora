@@ -2,7 +2,12 @@
 
 Read [PRODUCT.md](PRODUCT.md), the [alpha contract](docs/release-alpha.md),
 [ADRs](docs/adr/README.md) and [agent policy](AGENTS.md). Follow the
-[Code of Conduct](CODE_OF_CONDUCT.md). Contributions remain MIT OR Apache-2.0.
+[Code of Conduct](CODE_OF_CONDUCT.md).
+
+**Outside code isn't accepted for now.** kora is licensed under AGPL-3.0-only,
+and there isn't yet a rule for taking in code from others that can ship in the
+App Store ([kafkade's licensing decision](https://github.com/kafkade/kafkade-core/blob/main/docs/licensing.md)).
+Bug reports and feature ideas are welcome as issues.
 
 ## Current development surface
 
@@ -103,3 +108,10 @@ Give the affected surface (active parser, future Apple build or dormant CLI),
 revision/build, device/OS and reproducible expected/actual behavior. Do not follow
 old CLI debug-logging advice for a private feed. Feature proposals should identify
 the listener's task and whether they fit alpha or after-alpha.
+
+## Licence
+
+kora is licensed under [AGPL-3.0-only](LICENSE). Contributions, once accepted,
+are licensed the same way. The kora name, mark and icon are covered by the
+[names policy](TRADEMARKS.md), and material from elsewhere keeps its own terms
+([THIRD_PARTY.md](THIRD_PARTY.md)).
