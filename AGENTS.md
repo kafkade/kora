@@ -113,13 +113,19 @@ implementation. Record an approval in an artifact's Approval table only when the
 maintainer states it. Optional `/speckit-clarify`, `/speckit-analyze` and
 `/speckit-checklist` runs do not replace approval.
 
-Spec Kit's Git extension is not installed; do not install it. Do not edit
-generated files under `.specify/` or `.claude/skills/` by hand; change the preset
-in agentkit and update it with `specify preset update`. Spec Kit's scripts need a
-Python with PyYAML: if a command reports that PyYAML is required, set
-`SPECKIT_PYTHON_EXECUTABLE` as the preset README describes rather than installing
-packages into the system Python. Specs use sanitized fixtures only, never private
-feeds, libraries or keys.
+Each Spec Kit feature lives on its own branch. `/speckit-specify` creates it
+through Spec Kit's Git extension, from the default branch, with the same
+`NNN-short-name` as its spec directory. Use `/speckit-kafkade-switch` to move
+between features: it stashes unfinished work under the branch's name, switches,
+fast-forwards, restores that branch's stash, and points `.specify/feature.json`,
+which Git ignores, at the branch's spec. The preset replaces the extension's
+auto-commit with `/speckit-git-commit`, which stages the work and proposes a
+commit without making it. Do not edit generated files under `.specify/` or
+`.claude/skills/` by hand; change the preset in agentkit and update it with
+`specify preset update`. Spec Kit's scripts need a Python with PyYAML: if a
+command reports that PyYAML is required, set `SPECKIT_PYTHON_EXECUTABLE` as the
+preset README describes rather than installing packages into the system Python.
+Specs use sanitized fixtures only, never private feeds, libraries or keys.
 
 ## Specs and releases
 
@@ -141,14 +147,31 @@ records, keys and backup archive
 ([its versions](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#versions),
 ADR-016) and kora's own data version.
 
-## Git and remote policy
+## Git Policy
 
-Agents never commit, push, tag, amend, rebase, merge, reset, cherry-pick or revert;
-never create/delete branches, use worktrees, stash, or create/manage pull requests.
-Use read-only Git commands. The maintainer reviews, commits and submits changes.
-Do not discard another contributor's edits. Never stage secrets or read secret
-values to perform documentation/configuration work.
+**Agents never create a commit; the maintainer makes every one.** Within
+that rule, agents may:
 
-GitHub issue/milestone/label changes need explicit task authorization. An authorized
-planning update is not permission to publish code, apply infrastructure, alter
-signing/credentials or close an implementation issue without acceptance evidence.
+- read Git state, and `git fetch`;
+- stage with `git add`;
+- create and switch branches with `git switch`, `/speckit-specify`, and
+  `/speckit-kafkade-switch`;
+- `git stash push` with a message, and `git stash pop` or `git stash apply`;
+- update with `git pull --ff-only`;
+- push a feature branch the maintainer has committed to, with
+  `git push -u origin <branch>` the first time.
+
+Agents never commit or amend, merge, rebase, cherry-pick, revert, reset,
+restore or check out files over changes, clean, tag, drop or clear stashes,
+delete branches, force-push, push the default branch, or use worktrees. They
+don't create or change pull requests, issues, milestones, or labels unless the
+maintainer asks. An authorized planning update is not permission to publish
+code, apply infrastructure, alter signing/credentials or close an
+implementation issue without acceptance evidence. Do not discard another
+contributor's edits. Never stage secrets or read secret values to perform
+documentation/configuration work.
+
+After each change, stage it and propose a commit as `/speckit-git-commit`
+describes: show the staged files and a ready `git commit -m '…'` command with
+a message in this repository's commit style, then stop. The maintainer
+reviews, edits, and runs it.

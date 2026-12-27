@@ -6,5 +6,5 @@ sync; the terminal player is dormant under `legacy/cli`, not the current roadmap
 
 Follow [PRODUCT.md](../PRODUCT.md), the
 [alpha contract](../docs/release-alpha.md) and [ADRs](../docs/adr/README.md).
-Never commit, push, tag, change Git history, use worktrees or manage pull requests.
-The maintainer reviews and submits all code.
+Follow the Git Policy in AGENTS.md: agents never commit; they stage changes and propose a
+commit command. The maintainer makes every commit and reviews all code.

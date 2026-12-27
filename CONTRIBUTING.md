@@ -97,8 +97,9 @@ Never include personal libraries, listening history, keys, private feed URLs or
 credential-bearing logs in reports/fixtures. Use sanitized synthetic examples.
 For vulnerabilities, follow [SECURITY.md](SECURITY.md), not public issues.
 
-The maintainer reviews, commits and submits changes. AI assistants must not commit,
-push, tag, change history, use worktrees or create/manage pull requests. Remote
+The maintainer reviews, commits and submits changes. AI assistants never commit;
+they follow the Git Policy in [AGENTS.md](AGENTS.md), which lists the few Git
+operations they may run (staging, branches, stashes, fast-forward pulls). Remote
 planning edits require explicit authorization; they are not permission to apply
 infrastructure or publish code.
 
