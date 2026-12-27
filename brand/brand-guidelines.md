@@ -2,7 +2,7 @@
 
 kora is a listener-owned podcast app for iPhone and Mac, **by kafkade**.
 The approved identity is the **listening fold**: paper on deep teal, holding
-the family ember. Open [preview.html](preview.html) to see the generated assets.
+the family ember, with a tinted page turning behind it. Open [preview.html](preview.html) to see the generated assets.
 
 ## Name and meaning
 
@@ -21,15 +21,22 @@ Use **by kafkade**, in IBM Plex Mono, for the endorsement.
 
 ## The mark
 
-One contour and one circular ember on the shared 1024-unit superellipse tile:
+One contour, a tinted page behind it, and one circular ember on the shared 1024-unit superellipse tile:
 
 - The selected C silhouette keeps its curved opening and tapered lower fold.
-- Ember centre `(440, 510)`, radius **102**.
+- **The page behind** is the same contour turned **13°** about the fold's foot,
+  `(499, 846)`. Solid is now; a tint is what came before, what comes next, or the
+  surface underneath. Here it is what comes next: more of the story behind the
+  voice you are hearing. It is the glyph colour at **52 %** opacity, so every
+  appearance stays one ink, and the fold masks it, so the overlap never darkens.
+- Ember centre `(398, 510)`, radius **102**. Fold and ember moved 42 units left
+  together to make room for the page; their shapes are unchanged.
 - The supporting shape reaches radius **154** around the ember.
 - A radius-**122** mask leaves **20 units of genuine transparent clearance**.
   Never paint that gap in a background colour.
 - Keep this geometry in light, dark, tinted, monochrome and layer exports.
-  Do not simplify the fold into a map pin, add a play triangle or move the dot.
+  Do not simplify the fold into a map pin, add a play triangle or move the dot. Do not add a second page, draw the page
+  at full strength or bring it in front of the fold.
 
 The source is [build.py](build.py); never edit generated SVGs by hand.
 The approved paper/control from round five matches the refined C from round four.
@@ -49,6 +56,8 @@ retains the image-generated direction studies and exact-vector refinements.
 | Night | `#1C1B1A` | Dark tile |
 
 Paper on teal is **6.0 : 1**; light teal on night is **6.0 : 1**.
+The page tint is **2.8 : 1** on teal, **2.6 : 1** on night and **3.0 : 1** in
+the tinted appearance.
 Ember against paper is **6.2 : 1**, but against teal only **1.0 : 1**, so
 the light appearance keeps its supporting shape and clearance.
 Measurements use the shared
@@ -82,15 +91,17 @@ Do not rotate, stretch, outline or add effects to the flat master.
 | Outlined wordmark | `assets/kora-wordmark.svg` |
 | Horizontal and stacked endorsed lockups | `assets/kora-lockup-*.svg` |
 | Full-bleed Apple sources | `assets/app-icon/kora-appicon-{light,dark,tinted}-1024.{svg,png}` |
-| Icon Composer input layers | `assets/app-icon/layers/{shape,dot}.svg` |
+| Icon Composer input layers | `assets/app-icon/layers/{page,shape,dot}.svg` |
 | GitHub social image | `social/banner-github-1280x640.{svg,png}` |
 | Raster derivation hashes and renderer | [raster-provenance.json](raster-provenance.json) |
 
 Apple masters are opaque 1024 by 1024 **squares with no rounded corners**.
 The operating system supplies the mask and effects. The dimensional treatment is
 for marketing only, not a baked-in Apple master. Icon Composer inputs are
-transparent foreground layers; configure the background and appearance colours
-in the future Apple project. A layer export is not an integrated `.icon` bundle.
+transparent foreground layers, stacked `page`, `shape`, `dot` from back to front;
+configure the background and appearance colours in the future Apple project. The
+page is drawn as an opaque tint (`#92B7AE`) so the layers stack cleanly; in dark,
+recolour it `#2C655F` and the shape `#3AA99F`. A layer export is not an integrated `.icon` bundle.
 
 ## Regenerating
 
@@ -117,6 +128,8 @@ Apple-target integration, asset-catalog/Icon Composer validation and the social
 image upload remain tracked by [#87](https://github.com/kafkade/kora/issues/87).
 No app website or public-site product entry is created by generating this package.
 
-The code remains MIT OR Apache-2.0. Canonical font copies retain their SIL Open
-Font License files in `fonts/`. Shared family rules live in
+The code is licensed AGPL-3.0-only. The kora name, mark, wordmark, lockups and
+app icon aren't part of that licence: they identify kafkade's app, and the
+[names policy](../TRADEMARKS.md) says how they may be used. Canonical font copies
+retain their SIL Open Font License files in `fonts/`. Shared family rules live in
 [kafkade/brand](https://github.com/kafkade/brand/blob/main/docs/app-system.md).

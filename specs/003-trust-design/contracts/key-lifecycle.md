@@ -6,6 +6,12 @@ row on a real iPhone and Mac (FR-015, SC-005); "Expected" is the design,
 Key definitions: [data-model.md](../data-model.md#keys-summary-full-table-in-the-key-lifecycle-contract);
 reasons: [research R4](../research.md#r4-key-hierarchy-and-keychain-d1-c-fr-008-fr-011-to-fr-014).
 
+Partly superseded on 2026-12-26 by
+[ADR-016](../../../docs/adr/016-shared-vault-format.md) (plan Revision 5): in
+the apps, the root key stays on the device unless the listener turns on iCloud
+Keychain, a second device joins with the recovery code or a device QR code, and
+no backup key exists. The rows below describe the prototype.
+
 ## Storage
 
 | Key | Keychain item | Accessibility | Synchronized |

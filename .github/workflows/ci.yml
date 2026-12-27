@@ -125,8 +125,10 @@ jobs:
           echo "$CARGO_DENY_SHA256  $RUNNER_TEMP/$name.tar.gz" | sha256sum --check --strict
           tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
-      # Advisories, yanked releases, licences and sources; see deny.toml. A new
-      # advisory can fail this job without a code change, by design.
+      # Advisories, yanked releases, licences and sources; see deny.toml. The
+      # licence check keeps every dependency compatible with kora's
+      # AGPL-3.0-only. A new advisory can fail this job without a code change,
+      # by design.
       - run: cargo deny check
 
   workflows:

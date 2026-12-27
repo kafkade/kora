@@ -11,9 +11,13 @@ from kafkade_brand import App, C, TILE, _page, build
 
 ROOT = Path(__file__).resolve().parent
 TEAL, LIGHT_TEAL = "#1C6C66", "#3AA99F"
-DOT_X, DOT_Y = 440, 510
+DOT_X, DOT_Y = 398, 510
 DOT_RADIUS, CUTOUT_RADIUS, SEAT_RADIUS = 102, 122, 154
-TRANSFORM = (2.28, 0, 0, 2.28, -2327, -107)
+TRANSFORM = (2.28, 0, 0, 2.28, -2369, -107)
+# The page behind: the same contour swung about the fold's foot, in the glyph colour at TINT.
+PAGE_ANGLE, PAGE_HINGE = 13, (499, 846)
+TINT = 0.52
+PAGE_TINT = "#92B7AE"  # paper at TINT over deep teal, drawn opaque for the Icon Composer layer
 OUTER = (
     "M1296 138 C1325 121 1348 122 1350 151 L1350 320 "
     "C1350 356 1337 377 1305 396 L1262 418 "
@@ -28,14 +32,29 @@ INNER = (
 _ids = itertools.count(1)
 
 
-def shape(ink, ink_opacity=1.0):
+def matrix():
+    return "matrix(" + " ".join(map(str, TRANSFORM)) + ")"
+
+
+def page_path(opacity=1.0):
+    x, y = PAGE_HINGE
+    return (
+        f'<path d="{OUTER}" transform="rotate({PAGE_ANGLE} {x} {y}) {matrix()}" '
+        f'fill="white" fill-opacity="{opacity}"/>'
+    )
+
+
+def shape(ink, ink_opacity=1.0, page=True):
+    """The fold, with the page behind it. One ink painted once through one mask: the page is
+    partly open, the fold fully open over it, so the overlap never darkens."""
     number = next(_ids)
     outline, mask = f"kora-outline-{number}", f"kora-ink-{number}"
-    transform = "matrix(" + " ".join(map(str, TRANSFORM)) + ")"
+    transform = matrix()
     return (
         f'<defs><clipPath id="{outline}"><path d="{OUTER}" transform="{transform}"/></clipPath>'
         f'<mask id="{mask}" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" '
         'style="mask-type:luminance">'
+        + (page_path(TINT) if page else "") +
         f'<path d="{OUTER} {INNER}" transform="{transform}" fill="white" fill-rule="evenodd"/>'
         f'<circle cx="{DOT_X}" cy="{DOT_Y}" r="{SEAT_RADIUS}" fill="white" '
         f'clip-path="url(#{outline})"/>'
@@ -43,6 +62,17 @@ def shape(ink, ink_opacity=1.0):
         '</mask></defs>'
         f'<rect width="1024" height="1024" fill="{ink}" opacity="{ink_opacity}" '
         f'mask="url(#{mask})"/>'
+    )
+
+
+def page_layer(colour):
+    """The page alone, opaque, for Icon Composer; the fold's layer sits on top of it."""
+    mask = f"kora-page-{next(_ids)}"
+    return (
+        f'<defs><mask id="{mask}" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024" '
+        f'style="mask-type:luminance">{page_path()}'
+        f'<circle cx="{DOT_X}" cy="{DOT_Y}" r="{CUTOUT_RADIUS}" fill="black"/></mask></defs>'
+        f'<rect width="1024" height="1024" fill="{colour}" mask="url(#{mask})"/>'
     )
 
 
@@ -132,7 +162,11 @@ def main():
             ("stacked-night", "light", C["paper"], "#878580", True),
             ("horizontal-teal", "dark", C["paper"], "#BFDCD8", False),
         ],
-        layers={"shape.svg": shape(C["paper"]), "dot.svg": point(C["ember"])},
+        layers={
+            "page.svg": page_layer(PAGE_TINT),
+            "shape.svg": shape(C["paper"], page=False),
+            "dot.svg": point(C["ember"]),
+        },
         tinted_body=(
             shape("var(--tfg,#D6D4CC)", .82)
             + point("var(--tfg,#D6D4CC)", brighten=True)
@@ -155,35 +189,40 @@ def main():
             "A listener-owned podcast app for iPhone and Mac, in alpha development. "
             "The name comes from the West African kora and its connection with musicians "
             "and storytellers. A listening curve opens into a fold around an ember: "
-            "a voice held within an unfolding story."
+            "a voice held within an unfolding story, with the next page already turning behind it."
         ),
-        hero_alt="kora: a paper listening fold holding an ember dot, on deep teal",
+        hero_alt="kora: a paper listening fold holding an ember dot, a tinted page behind it, on deep teal",
         hero_shadow="rgba(6,33,31,.18)",
         clear_gradient=("#3AA99F", "#1C6C66", "#282726"),
         appear_lead=(
             "Brand assets for the planned Apple apps, not an integrated or released app. "
             "Light uses paper on deep teal. Dark uses light teal on night with bright ember. "
             "Tinted keeps the dot brightest; clear is an illustrative wallpaper treatment. "
-            "The same contour and transparent clearance serve every appearance."
+            "The same contours, page tint and transparent clearance serve every appearance."
         ),
         light_caption="deep teal tile · paper fold",
         dark_caption="night tile · light-teal fold",
         sizes_lead=(
             "The selected C geometry, with a radius-102 ember and a 20-unit transparent "
-            "clearance. Inspect at native size, especially the 29 and 16 px samples."
+            "clearance. At 16 px the page behind softens into the tile; the fold and dot carry the mark. "
+            "Inspect at native size, especially the 29 and 16 px samples."
         ),
         construction=construction,
         rules=(
             "<li><b>The listening fold</b><span>One continuous contour, opening like a fold "
             "while curving around the voice. Keep the approved curve and tapered lower point.</span></li>"
+            "<li><b>The page behind</b><span>Solid is now; the tint is what comes next: more of the story "
+            "behind the voice you are hearing. The same contour, turned 13° about the fold's foot, in the "
+            "glyph colour at 52 %. The fold masks it, so the overlap never darkens.</span></li>"
             "<li><b>The ember</b><span>The voice held within the story: radius 102 at "
-            "(440, 510) on the 1024 grid. The paper seat has radius 154.</span></li>"
+            "(398, 510) on the 1024 grid. The paper seat has radius 154.</span></li>"
             "<li><b>Real clearance</b><span>A radius-122 mask leaves 20 units around the dot. "
             "This is transparency, never a disc painted to match the background.</span></li>"
         ),
         palette_lead=(
             "Deep teal (Flexoki cyan-700) is kora's tile, alongside the family's Flexoki paper "
             "and ember. Paper on teal measures 6.0 : 1; light teal on night 6.0 : 1. "
+            "The page tint measures 2.8 : 1 on teal and 2.6 : 1 on night. "
             "Ember against paper is 6.2 : 1. Those are contrast checks, not a substitute "
             "for judging the colours together."
         ),

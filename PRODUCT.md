@@ -8,7 +8,8 @@ Apple Podcasts without surrendering their library or discovery choices.
 
 Keep the name **kora**. Naming exploration is closed. The approved identity is
 the listening fold (C), paper `#FFFCF0` on deep teal `#1C6C66`, with ember `#AF3029`.
-Source remains public under MIT OR Apache-2.0.
+Source remains public under AGPL-3.0-only, with the names policy in
+`TRADEMARKS.md`.
 
 ## Alpha promise
 
@@ -38,8 +39,11 @@ encrypted persistence and sync are not implemented.
   Fetching new feeds and streaming still require their source network.
 - iCloud is optional, uses the listener's Apple account, and is the first sync
   transport, not a reason to require an app account or a hosted kora relay.
-- Normal backups must be encrypted. Portable subscription OPML is an explicit
-  plaintext exception, with an informed choice before exporting private URLs.
+- Encryption at rest is always on, with no setting to turn it off. Every
+  backup is encrypted. Portable subscription OPML is the only plaintext
+  exception: an unencrypted copy the listener explicitly chooses, after a
+  warning that anyone with the file can read it, and an informed choice before
+  exporting private URLs.
 
 ## Protection and its limits
 
@@ -67,6 +71,12 @@ Distinguish local wipe, cloud-data deletion, downloaded-file deletion and device
 removal. Explain failures and what backups, disconnected devices, already-held
 copies and Apple-side retention may preserve. Never promise remote erasure of
 previously decrypted data. See [ADR-008](docs/adr/008-encrypted-vault-and-icloud.md).
+
+kora will use the shared [kafkade vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md)
+for its library, sync, keys, recovery and backups
+([ADR-016](docs/adr/016-shared-vault-format.md)). The sync key stays on the
+listener's devices unless they choose to keep it in iCloud Keychain; a second
+device joins with the recovery code or a QR code from a device already set up.
 
 ## Platforms and boundaries
 

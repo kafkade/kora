@@ -7,6 +7,25 @@ Proposed 2026-12-19 with the [spec 003 plan](../../specs/003-trust-design/plan.m
 (spec decision D1 C). The device and iCloud walk-through of the trust spike
 (#81) is still to come; a contradicting result reopens this ADR.
 
+**Partly superseded on 2026-12-26 by
+[ADR-016](016-shared-vault-format.md)**, which the maintainer accepted: kora
+adopts the shared
+[kafkade vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#keys)
+with the Standard key policy.
+
+- Kept: a device-only key for the local library; a versioned root key; a
+  post-quantum recovery key; key changes without the recovery code; refusing
+  older keys; a missing key never means a new library; losing every device and
+  every recovery means is permanent.
+- Changed: the root key is made when sync is turned on, and stays on the
+  device by default. It goes into iCloud Keychain only if the listener turns
+  that on. A second device joins with the recovery code or a device QR code
+  from a device already set up. The recovery code is 30 characters with a typo
+  check, made when sync is turned on. No key is derived for backups. The
+  accepted residual risk below applies only with iCloud Keychain on.
+
+The original decision follows.
+
 ## Context
 
 kora has no account and no server. The listener's devices must share a vault

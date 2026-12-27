@@ -13,9 +13,12 @@ ignore = [
     { id = "RUSTSEC-2026-0374", reason = "Build-time only, via askama and i18n-embed macros; no safe upgrade" },
 ]
 
+# kora is AGPL-3.0-only: every allowed licence, and every exception below,
+# must allow combining with it.
 [licenses]
 confidence-threshold = 0.93
 allow = [
+    "AGPL-3.0-only",
     "MIT",
     "Apache-2.0",
     # encoding_rs (quick-xml's encoding feature).
@@ -25,9 +28,10 @@ allow = [
 ]
 
 # UniFFI (ADR-010) is MPL-2.0, a file-level copyleft licence: unmodified files
-# may ship with MIT/Apache code if their source stays available and notices are
-# kept (list them when preparing distribution, #88). Only uniffi and
-# uniffi_core are linked into the apps; the rest run at build time.
+# may ship with kora's AGPL-3.0 code (MPL-2.0 §3.3) if their source stays
+# available and notices are kept (list them when preparing distribution, #88).
+# Only uniffi and uniffi_core are linked into the apps; the rest run at build
+# time.
 [[licenses.exceptions]]
 name = "uniffi"
 allow = ["MPL-2.0"]

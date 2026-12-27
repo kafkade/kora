@@ -166,4 +166,6 @@ player, not Apple availability. See the
 
 ## License
 
-Dual-licensed under [MIT](../../LICENSE-MIT) or [Apache 2.0](../../LICENSE-APACHE), at your option.
+[AGPL-3.0-only](../../LICENSE), like the rest of the repository, with the
+[names policy](../../TRADEMARKS.md). The v0.2.0 release stays available under
+MIT OR Apache-2.0.
