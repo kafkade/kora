@@ -9,6 +9,9 @@ through N-05. Capabilities are planned unless explicitly evidenced.
 
 GitHub milestone: [Alpha - kora iPhone + Mac](https://github.com/kafkade/kora/milestone/8).
 Tracking epic: [#74](https://github.com/kafkade/kora/issues/74).
+Order of work: [#113](https://github.com/kafkade/kora/issues/113), the live,
+prioritized queue across both milestones. A session handoff issue goes first
+in it.
 
 | Issue | Work | Contract |
 |---|---|---|
