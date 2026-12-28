@@ -478,6 +478,19 @@ def simulator() -> str:
     raise Failure(f"could not create the {SIMULATOR_NAME!r} simulator for {runtime}.")
 
 
+def boot(device: str) -> None:
+    """Boot the test simulator and wait until it has finished booting.
+
+    A newly created simulator does first-boot work (data migration, Home Screen
+    setup) after `xcodebuild` boots it on demand. On GitHub's hosted runners the
+    UI tests then raced that work: accessibility audits failed with "Audit
+    failed to complete in time" and a waited-for text didn't appear, in
+    different tests on unchanged app code (CI runs 52235922891 and 52174369298).
+    """
+    step("Booting the test simulator")
+    run(["xcrun", "simctl", "bootstatus", device, "-b"], capture=True)
+
+
 def result_bundle(name: str) -> Path:
     RESULTS.mkdir(parents=True, exist_ok=True)
     return RESULTS / f"{name}-{time.strftime('%Y%m%d-%H%M%S')}.xcresult"
@@ -582,6 +595,7 @@ def command_test(args) -> None:
     check_stamp()
     check_sources()
     device = simulator()
+    boot(device)
     test_package(device)
     if LAB_SPEC.is_file():
         command_lab(args)
