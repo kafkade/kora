@@ -151,18 +151,18 @@ No violations.
 | FR-007 | `cargo fmt --all -- --check`; `cargo test --workspace --no-default-features --locked`; `cargo test --workspace --all-features --locked`; `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`; `cargo build --workspace --all-features --locked`; `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts`; `npx --no-install markdownlint-cli2@0.24.2`; `actionlint`, on the recorded commit, plus the CI run for that commit | Passed locally; CI failed | All nine local checks passed (124 tests each mode); main run 52174369298 failed in Apple apps; local apple.py test passed |
 | FR-008 | Read the `ci-pass` job's `name` and `needs` in `.github/workflows/ci.yml` | Passed | ci-pass named CI Pass; needs runner, validate, boundaries, dependencies, workflows, apple, docs |
 | FR-009 | `grep -rn 'kora_feed::' legacy/cli/src/providers/` shows the shared parser in use; `grep -n 'feed-rs\|quick-xml' legacy/cli/Cargo.toml` shows no parser dependency of its own | Passed | kora_feed:: in podcast.rs:91, opml.rs:3,15; no parser crates in legacy Cargo.toml |
-| FR-010 | In github-infra: `tofu -chdir=repos/kora fmt -check`; `tofu -chdir=repos/kora init -backend=false` then `validate`; `./scripts/bootstrap.sh --repo kora --dry-run`; label comparison from [quickstart.md](quickstart.md) § Infrastructure; maintainer: `op run --env-file .env -- tofu -chdir=repos/kora plan` shows only the secret's deletion | Blocked: maintainer credentials | fmt/validate passed; labels and milestones match; no kora state (47 imports); secret still on GitHub (Revision 1) |
+| FR-010 | In github-infra: `tofu -chdir=repos/kora fmt -check`; `tofu -chdir=repos/kora init -backend=false` then `validate`; `./scripts/bootstrap.sh --repo kora --dry-run`; label comparison from [quickstart.md](quickstart.md) § Infrastructure; maintainer: `op run --env-file .env -- tofu -chdir=repos/kora plan` shows only the secret's deletion | Passed | Labels and milestones match; maintainer bootstrapped and applied repos/kora (47 resources in state, 0 imports pending); `gh secret list -R kafkade/kora` is empty |
 | FR-011 | Overclaim search in [quickstart.md](quickstart.md) § Documents; each hit judged against code or tests | Passed | Overclaim search: no planned work presented as implemented |
-| FR-012 | The #75 comment is posted only after the maintainer authorizes it in the session; #75 stays open until the maintainer closes it | Blocked: awaits merge and authorization | Not posted; #75 open |
+| FR-012 | The #75 comment is posted only after the maintainer authorizes it in the session; #75 stays open until the maintainer closes it | Passed | Posted with authorization: [the #75 comment](https://github.com/kafkade/kora/issues/75#issuecomment-8140547000); #75 left for the maintainer to close |
 | SC-001 | Count of items with command, result and commit in the posted record = 5 | Passed (draft) | 5 of 5 items recorded |
-| SC-002 | Maintainer or agent reruns two or more non-credentialed commands from the record on the recorded commit: same results | Blocked: awaits merge | Rerun on the merge commit (T022) |
+| SC-002 | Maintainer or agent reruns two or more non-credentialed commands from the record on the recorded commit: same results | Passed | Rerun on c01a90e gave the recorded results; CI Pass green on the identical tree (run 52227093834) |
 | SC-003 | evidence.md's drift table has no row without Fixed or Decision | Passed | No drift row without Fixed or Decision |
 | SC-004 | Same as FR-006 | Passed | Same as FR-006 |
-| SC-005 | Maintainer decides on #75 from the posted record alone | Blocked: awaits posting | T023 |
+| SC-005 | Maintainer decides on #75 from the posted record alone | Pending | The maintainer decides on #75 from the posted record |
 
 ## Revisions
 
-### Revision 1 (proposed 2026-12-27, not yet accepted)
+### Revision 1 (accepted 2026-12-27)
 
 Found while implementing T020: kora has no OpenTofu state on the maintainer's
 machine (`repos/kora/terraform.tfstate` doesn't exist; other repositories have
@@ -192,3 +192,4 @@ Proposed changes:
 | --- | --- | --- |
 | 2026-12-27 | Plan | Accepted by the maintainer. Implementation not yet authorized. |
 | 2026-12-27 | Implementation | Authorized by the maintainer (`/speckit-implement`). |
+| 2026-12-27 | Revision 1 | Accepted by the maintainer, who adopted and applied kora's infrastructure (D3 A). |
