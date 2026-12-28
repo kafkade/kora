@@ -2,6 +2,8 @@
 
 <!-- kora-foundation-evidence -->
 
+**Superseded by the [posted record on #75](https://github.com/kafkade/kora/issues/75#issuecomment-8140547000)**, which reruns these checks on the merge commit `c01a90e`: all five items passed.
+
 **Draft.** Gathered on branch `005-foundation-evidence` at `509f84b` (base
 `7cfe284` on `main`, plus this branch's spec 005 documents and uncommitted
 document fixes), on 2026-12-27. The version posted on #75 reruns the checks on
