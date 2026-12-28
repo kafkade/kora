@@ -6,6 +6,10 @@ Accepted requirements and ownership. Crypto/storage algorithms, key policy and
 sync protocol are **not selected or implemented**. A blocking trust-design spike
 must prove the design before implementation/release claims.
 
+Since selected: the spike (spec 003) proved the design, and ADRs 011–016 record
+the storage, cryptography, key, merge and shared vault format decisions. None
+of it is implemented in the apps yet.
+
 ## Context
 
 A private podcast library includes subscriptions, listening activity and possibly
