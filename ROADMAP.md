@@ -7,7 +7,7 @@ through N-05. Capabilities are planned unless explicitly evidenced.
 
 ## Alpha
 
-GitHub milestone: [Alpha - kora iPhone + Mac](https://github.com/kafkade/kora/milestone/8).
+GitHub milestone: [Alpha — kora iPhone + Mac](https://github.com/kafkade/kora/milestone/8).
 Tracking epic: [#74](https://github.com/kafkade/kora/issues/74).
 Order of work: [#113](https://github.com/kafkade/kora/issues/113), the live,
 prioritized queue across both milestones. A session handoff issue goes first
@@ -22,11 +22,14 @@ in it.
 | [#79](https://github.com/kafkade/kora/issues/79) | Reliable native playback | R-04, R-06 |
 | [#80](https://github.com/kafkade/kora/issues/80) | Downloads and offline media | R-05, N-03, N-04 |
 | [#81](https://github.com/kafkade/kora/issues/81) | Trust/key/conflict design spike | R-07, R-08, R-09, R-13, N-04 |
+| [#104](https://github.com/kafkade/kora/issues/104) | Apply the shared vault and licence decisions | — |
+| [#105](https://github.com/kafkade/kora/issues/105) | Recognize the same show or episode across devices | R-03, R-08 |
 | [#82](https://github.com/kafkade/kora/issues/82) | Encrypted local vault | R-07, N-04 |
 | [#83](https://github.com/kafkade/kora/issues/83) | Encrypted iCloud continuity | R-08, N-03, N-04 |
 | [#84](https://github.com/kafkade/kora/issues/84) | Backup and recovery | R-09 |
 | [#85](https://github.com/kafkade/kora/issues/85) | Wipe, cloud deletion and device removal | R-13, N-04 |
 | [#86](https://github.com/kafkade/kora/issues/86) | Accessible native journeys | R-10, N-02 |
+| [#106](https://github.com/kafkade/kora/issues/106) | Screen pictures the system keeps | R-07, N-04 |
 | [#87](https://github.com/kafkade/kora/issues/87) | Select identity and integrate final assets | R-11 |
 | [#110](https://github.com/kafkade/kora/issues/110) | Adopt the tinted kora mark in the apps | R-11 |
 | [#88](https://github.com/kafkade/kora/issues/88) | Release evidence and distribution | R-12, N-01 through N-05 |
@@ -37,7 +40,7 @@ deletion; accessible daily use, approved identity and release evidence.
 
 No dates or feature-complete claims are attached to this reframe. The GitHub
 implementation issues remain open until reviewed work and acceptance evidence
-exist, including maintainer review/commit of the local foundation changes.
+exist.
 
 ## After alpha
 

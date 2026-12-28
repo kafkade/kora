@@ -11,8 +11,9 @@ Evidence means exact commands/results, app and OS versions, relevant device runs
 and sanitized fixtures/logs. Passing parser tests, a closed issue, an unsigned
 shell or a documented design alone cannot satisfy an app or encryption gate.
 [ADR-010](adr/010-apple-app-foundation.md) settles deployment versions, bundle
-IDs, signing ownership and bindings technology. Crypto implementation, Keychain
-policy and distribution method still need decisions.
+IDs, signing ownership and bindings technology. ADRs 011–016 settle the vault's
+storage, cryptography, keys and Keychain use, and the shared vault format; their
+implementation and the distribution method are still pending.
 
 ## Required capabilities
 

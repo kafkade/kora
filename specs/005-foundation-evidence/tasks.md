@@ -39,8 +39,8 @@ the results of Stories 2–4 and is posted only after the maintainer merges.
 
 **Purpose**: The draft record every story writes into.
 
-- [ ] T001 Create `specs/005-foundation-evidence/evidence.md` in the shape of [contracts/evidence-record.md](contracts/evidence-record.md): marker comment, a summary table, one section per acceptance item with the checkbox text copied unchanged from #75 (`gh issue view 75 --json body`) for data-model.md `AcceptanceItem.Number` and `AcceptanceItem.Statement`, an empty drift table with data-model.md `DriftFinding.Pair`, `DriftFinding.Finding` and `DriftFinding.Outcome` columns, and a "For the maintainer" section
-- [ ] T002 Record in the header of `specs/005-foundation-evidence/evidence.md` that this is a branch draft against base commit `git merge-base main HEAD` plus this branch's uncommitted changes, and that the posted version uses the merge commit (research R1, data-model.md `AcceptanceItem.Commit`)
+- [x] T001 Create `specs/005-foundation-evidence/evidence.md` in the shape of [contracts/evidence-record.md](contracts/evidence-record.md): marker comment, a summary table, one section per acceptance item with the checkbox text copied unchanged from #75 (`gh issue view 75 --json body`) for data-model.md `AcceptanceItem.Number` and `AcceptanceItem.Statement`, an empty drift table with data-model.md `DriftFinding.Pair`, `DriftFinding.Finding` and `DriftFinding.Outcome` columns, and a "For the maintainer" section (verified: evidence.md follows contracts/evidence-record.md; checkbox text from `gh issue view 75`)
+- [x] T002 Record in the header of `specs/005-foundation-evidence/evidence.md` that this is a branch draft against base commit `git merge-base main HEAD` plus this branch's uncommitted changes, and that the posted version uses the merge commit (research R1, data-model.md `AcceptanceItem.Commit`) (verified: header names 509f84b on base 7cfe284)
 
 **Checkpoint**: The draft record exists with all five items Pending.
 
@@ -60,10 +60,10 @@ draft record.
 **Independent Test**: Rerun any command recorded under items 2–4 on the same
 commit and get the recorded result.
 
-- [ ] T003 [P] [US1] Run the nine commands in [quickstart.md](quickstart.md) § Repository checks and record each under items 2 and 4 in `specs/005-foundation-evidence/evidence.md` as an entry in data-model.md `AcceptanceItem.Checks`, shaped as a data-model.md `Check` (`Check.Command`, `Check.Result`, `Check.Detail` with test and file counts); the boundary check's package list goes under item 2 (FR-007)
-- [ ] T004 [P] [US1] Record under item 4 in `specs/005-foundation-evidence/evidence.md` the `ci-pass` job's name and `needs` from `.github/workflows/ci.yml`, and the latest `main` CI run (`gh run list --branch main --workflow CI --limit 1`) (FR-008)
-- [ ] T005 [P] [US1] Run the two shared-parser commands in [quickstart.md](quickstart.md) § Repository checks and record them under item 3 in `specs/005-foundation-evidence/evidence.md`, with a note that the dormant player's own build is out of scope per D2 and tracked in #97 (FR-009)
-- [ ] T006 [US1] Set data-model.md `AcceptanceItem.Result` for items 2, 3 and 4 in `specs/005-foundation-evidence/evidence.md` from their checks, using the data-model rule (item 2 stays Pending until US3's infrastructure checks are in)
+- [x] T003 [P] [US1] Run the nine commands in [quickstart.md](quickstart.md) § Repository checks and record each under items 2 and 4 in `specs/005-foundation-evidence/evidence.md` as an entry in data-model.md `AcceptanceItem.Checks`, shaped as a data-model.md `Check` (`Check.Command`, `Check.Result`, `Check.Detail` with test and file counts); the boundary check's package list goes under item 2 (FR-007) (verified: all nine passed; 124 tests per feature mode, 26 script tests)
+- [x] T004 [P] [US1] Record under item 4 in `specs/005-foundation-evidence/evidence.md` the `ci-pass` job's name and `needs` from `.github/workflows/ci.yml`, and the latest `main` CI run (`gh run list --branch main --workflow CI --limit 1`) (FR-008) (verified: CI Pass needs 7 jobs; latest main run 52174369298 failed (Apple apps))
+- [x] T005 [P] [US1] Run the two shared-parser commands in [quickstart.md](quickstart.md) § Repository checks and record them under item 3 in `specs/005-foundation-evidence/evidence.md`, with a note that the dormant player's own build is out of scope per D2 and tracked in #97 (FR-009) (verified: kora_feed:: in podcast.rs and opml.rs; no parser crates in legacy Cargo.toml)
+- [x] T006 [US1] Set data-model.md `AcceptanceItem.Result` for items 2, 3 and 4 in `specs/005-foundation-evidence/evidence.md` from their checks, using the data-model rule (item 2 stays Pending until US3's infrastructure checks are in) (verified: item 3 Passed, item 4 Failed (CI), item 2 Blocked)
 
 **Checkpoint**: Items 3 and 4 have results; item 2 awaits US3.
 
@@ -77,12 +77,12 @@ drift is a recorded decision.
 **Independent Test**: Follow [quickstart.md](quickstart.md) § Documents; each
 pair agrees, and the roadmap-coverage command prints only `113`.
 
-- [ ] T007 [US2] Cross-check pairs 1–3 in [quickstart.md](quickstart.md) § Documents (`PRODUCT.md` and `docs/release-alpha.md`; ADRs 006–008 and `docs/release-alpha.md`; `docs/release-alpha.md` and `ROADMAP.md`) and add one data-model.md `DriftFinding` row per disagreement to `specs/005-foundation-evidence/evidence.md`
-- [ ] T008 [P] [US2] Run the overclaim search in [quickstart.md](quickstart.md) § Documents over `PRODUCT.md`, `README.md`, `ROADMAP.md` and `docs/release-alpha.md`; judge each hit against code or tests, and correct any claim of planned work as implemented in place (FR-011); record each correction as a `DriftFinding` with `DriftFinding.Outcome` Fixed in `specs/005-foundation-evidence/evidence.md`
-- [ ] T009 [US2] Add rows for #104 (no contract ID: show "—"), #105 (R-03, R-08) and #106 (R-07, N-04) to the alpha table in `ROADMAP.md`, placed in the order #113 gives them, using the table's existing link and wording style (research R5)
-- [ ] T010 [P] [US2] Update `.specify/memory/constitution.md`: rename "Git and remote policy" to "Git Policy" under "Principle sections", replace principle V with the wording of principle V in `.specify/presets/kafkade/templates/constitution-template.md`, and set the version line to 1.0.1 with Last Amended 2026-12-27 (research R2, FR-005)
-- [ ] T011 [US2] Cross-check pairs 4–6 in [quickstart.md](quickstart.md) § Documents (`ROADMAP.md` with #113 and the milestones; `AGENTS.md` with the constitution; `AGENTS.md` with `CONTRIBUTING.md`), run the roadmap-coverage command (FR-006), run `grep -n '^## ' AGENTS.md` against the constitution's section list (FR-005), and record the results and any `DriftFinding` rows in `specs/005-foundation-evidence/evidence.md`
-- [ ] T012 [US2] Fix the remaining wording drift found by T007 and T011 in the files concerned; record scope drift as `DriftFinding.Outcome` Decision with the question for the maintainer in `specs/005-foundation-evidence/evidence.md`; then set item 1's `AcceptanceItem.Result` (FR-004)
+- [x] T007 [US2] Cross-check pairs 1–3 in [quickstart.md](quickstart.md) § Documents (`PRODUCT.md` and `docs/release-alpha.md`; ADRs 006–008 and `docs/release-alpha.md`; `docs/release-alpha.md` and `ROADMAP.md`) and add one data-model.md `DriftFinding` row per disagreement to `specs/005-foundation-evidence/evidence.md` (verified: pairs 1–3; drift rows recorded)
+- [x] T008 [P] [US2] Run the overclaim search in [quickstart.md](quickstart.md) § Documents over `PRODUCT.md`, `README.md`, `ROADMAP.md` and `docs/release-alpha.md`; judge each hit against code or tests, and correct any claim of planned work as implemented in place (FR-011); record each correction as a `DriftFinding` with `DriftFinding.Outcome` Fixed in `specs/005-foundation-evidence/evidence.md` (verified: no overclaims among the hits)
+- [x] T009 [US2] Add rows for #104 (no contract ID: show "—"), #105 (R-03, R-08) and #106 (R-07, N-04) to the alpha table in `ROADMAP.md`, placed in the order #113 gives them, using the table's existing link and wording style (research R5) (verified: ROADMAP.md rows added in #113 order)
+- [x] T010 [P] [US2] Update `.specify/memory/constitution.md`: rename "Git and remote policy" to "Git Policy" under "Principle sections", replace principle V with the wording of principle V in `.specify/presets/kafkade/templates/constitution-template.md`, and set the version line to 1.0.1 with Last Amended 2026-12-27 (research R2, FR-005) (verified: constitution 1.0.1; section list matches `grep '^## ' AGENTS.md`)
+- [x] T011 [US2] Cross-check pairs 4–6 in [quickstart.md](quickstart.md) § Documents (`ROADMAP.md` with #113 and the milestones; `AGENTS.md` with the constitution; `AGENTS.md` with `CONTRIBUTING.md`), run the roadmap-coverage command (FR-006), run `grep -n '^## ' AGENTS.md` against the constitution's section list (FR-005), and record the results and any `DriftFinding` rows in `specs/005-foundation-evidence/evidence.md` (verified: pairs 4–6; roadmap coverage prints only 113)
+- [x] T012 [US2] Fix the remaining wording drift found by T007 and T011 in the files concerned; record scope drift as `DriftFinding.Outcome` Decision with the question for the maintainer in `specs/005-foundation-evidence/evidence.md`; then set item 1's `AcceptanceItem.Result` (FR-004) (verified: ADR-008 status, contract header, ROADMAP wording fixed; infra adoption recorded as Decision; item 1 Passed)
 
 **Checkpoint**: Item 1 has a result; every drift row is Fixed or Decision.
 
@@ -97,11 +97,11 @@ package (D1).
 manages a registry token and still formats and validates; in kora, the
 boundary check passes.
 
-- [ ] T013 [US3] In `github-infra:` run `git switch main`, `git pull --ff-only`, then `git switch -c kora-drop-registry-token`; leave any unrelated local changes alone and list them in the completion report
-- [ ] T014 [US3] Remove `actions_secret_names` and `actions_secret_values` from the `module "kora"` block in `github-infra:repos/kora/main.tf` (research R3)
-- [ ] T015 [US3] Remove the `cargo_registry_token` variable from `github-infra:repos/kora/variables.tf`, and confirm `grep -rn cargo_registry_token github-infra:repos/kora` finds nothing; leave `github-infra:.env.example` unchanged because anvil uses the same variable (research R3)
-- [ ] T016 [P] [US3] Update `github-infra:repos/kora/README.md`: kora no longer manages a publishing credential, and the next plan is expected to show exactly one change, deleting kora's `CARGO_REGISTRY_TOKEN` Actions secret
-- [ ] T017 [US3] Run `tofu -chdir=repos/kora fmt -check`, `tofu -chdir=repos/kora init -backend=false` and `tofu -chdir=repos/kora validate` from the `github-infra:` root; record the results under item 2 in `specs/005-foundation-evidence/evidence.md`; set item 2's `AcceptanceItem.Result`; then stage the github-infra change and propose its commit as `/speckit-git-commit` describes (never read `.env`, never run `op`)
+- [x] T013 [US3] In `github-infra:` run `git switch main`, `git pull --ff-only`, then `git switch -c kora-drop-registry-token`; leave any unrelated local changes alone and list them in the completion report (verified: github-infra branch kora-drop-registry-token from main; no unrelated changes)
+- [x] T014 [US3] Remove `actions_secret_names` and `actions_secret_values` from the `module "kora"` block in `github-infra:repos/kora/main.tf` (research R3) (verified: secret block removed from repos/kora/main.tf)
+- [x] T015 [US3] Remove the `cargo_registry_token` variable from `github-infra:repos/kora/variables.tf`, and confirm `grep -rn cargo_registry_token github-infra:repos/kora` finds nothing; leave `github-infra:.env.example` unchanged because anvil uses the same variable (research R3) (verified: `grep -rn cargo_registry_token repos/kora` finds nothing)
+- [x] T016 [P] [US3] Update `github-infra:repos/kora/README.md`: kora no longer manages a publishing credential, and the next plan is expected to show exactly one change, deleting kora's `CARGO_REGISTRY_TOKEN` Actions secret (verified: README updated; reworded per plan Revision 1 (no state, gh secret delete))
+- [x] T017 [US3] Run `tofu -chdir=repos/kora fmt -check`, `tofu -chdir=repos/kora init -backend=false` and `tofu -chdir=repos/kora validate` from the `github-infra:` root; record the results under item 2 in `specs/005-foundation-evidence/evidence.md`; set item 2's `AcceptanceItem.Result`; then stage the github-infra change and propose its commit as `/speckit-git-commit` describes (never read `.env`, never run `op`) (verified: fmt, init -backend=false, validate passed; github-infra change staged)
 
 **Checkpoint**: Item 2 has a result; the github-infra change is staged for its own review.
 
@@ -116,10 +116,10 @@ credentialed plan is ready for the maintainer.
 § Tracker and infrastructure match; the maintainer's plan shows only the
 secret's deletion.
 
-- [ ] T018 [P] [US4] Compare `gh api 'repos/kafkade/kora/milestones?state=all'` (titles, open or closed state, descriptions) with `ROADMAP.md`, `docs/release-alpha.md` and `github-infra:repos/kora/milestones.tf`; record checks and any `DriftFinding` rows under item 5 in `specs/005-foundation-evidence/evidence.md`
-- [ ] T019 [P] [US4] Run the label and secret-name commands in [quickstart.md](quickstart.md) § Tracker and infrastructure, compare the labels with `github-infra:repos/kora/main.tf`, explain any live-only label (built-in or shared-module), and record under item 5 in `specs/005-foundation-evidence/evidence.md`
-- [ ] T020 [US4] Run `./scripts/bootstrap.sh --repo kora --dry-run` from the `github-infra:` root and record under item 5 in `specs/005-foundation-evidence/evidence.md` which resources it would import (none expected)
-- [ ] T021 [US4] Under "For the maintainer" in `specs/005-foundation-evidence/evidence.md`, mark item 5 `Blocked: needs the maintainer's credentials`, with `op run --env-file .env -- tofu -chdir=repos/kora plan` from the github-infra root and the satisfying result (one deletion, kora's `CARGO_REGISTRY_TOKEN`); add D3's fallback: if the maintainer can't run it soon, a drafted github-infra issue title and body for the adoption, to be created only with authorization (FR-002)
+- [x] T018 [P] [US4] Compare `gh api 'repos/kafkade/kora/milestones?state=all'` (titles, open or closed state, descriptions) with `ROADMAP.md`, `docs/release-alpha.md` and `github-infra:repos/kora/milestones.tf`; record checks and any `DriftFinding` rows under item 5 in `specs/005-foundation-evidence/evidence.md` (verified: milestone states and descriptions match docs and milestones.tf)
+- [x] T019 [P] [US4] Run the label and secret-name commands in [quickstart.md](quickstart.md) § Tracker and infrastructure, compare the labels with `github-infra:repos/kora/main.tf`, explain any live-only label (built-in or shared-module), and record under item 5 in `specs/005-foundation-evidence/evidence.md` (verified: all defined labels exist; secret listed by name only)
+- [x] T020 [US4] Run `./scripts/bootstrap.sh --repo kora --dry-run` from the `github-infra:` root and record under item 5 in `specs/005-foundation-evidence/evidence.md` which resources it would import (none expected) (verified: 47 imports, 0 in state; led to plan Revision 1)
+- [x] T021 [US4] Under "For the maintainer" in `specs/005-foundation-evidence/evidence.md`, mark item 5 `Blocked: needs the maintainer's credentials`, with `op run --env-file .env -- tofu -chdir=repos/kora plan` from the github-infra root and the satisfying result (one deletion, kora's `CARGO_REGISTRY_TOKEN`); add D3's fallback: if the maintainer can't run it soon, a drafted github-infra issue title and body for the adoption, to be created only with authorization (FR-002) (verified: For the maintainer section with commands and draft github-infra issue)
 
 **Checkpoint**: All five items have a result or a precise Blocked entry.
 
@@ -144,8 +144,8 @@ commit and its CI run, and its commands reproduce on that commit.
 
 ## Phase 8: Polish & Cross-Cutting Concerns
 
-- [ ] T025 Run `npx --no-install markdownlint-cli2@0.24.2` from the kora root and fix any finding in the changed files
-- [ ] T026 Stage the kora changes (`ROADMAP.md`, `.specify/memory/constitution.md`, other drift fixes, `specs/005-foundation-evidence/`) and propose one commit as `/speckit-git-commit` describes
+- [x] T025 Run `npx --no-install markdownlint-cli2@0.24.2` from the kora root and fix any finding in the changed files (verified: markdownlint 0 issues; github-infra README additions clean)
+- [x] T026 Stage the kora changes (`ROADMAP.md`, `.specify/memory/constitution.md`, other drift fixes, `specs/005-foundation-evidence/`) and propose one commit as `/speckit-git-commit` describes (verified: staged; commits proposed in the completion report)
 
 ---
 
@@ -223,6 +223,6 @@ Task: "Record the shared-parser evidence under item 3 (T005)"
 
 ## Phase N+1: Verification and documentation
 
-- [ ] TV01 Fill the plan's Verification table in `specs/005-foundation-evidence/plan.md` with each command, result, and evidence; rows that depend on the merge or the maintainer read `Blocked: <reason>` until Phase 7
-- [ ] TV02 Confirm no `CHANGELOG.md` entry is needed (no user-facing change) and that `ROADMAP.md` and the constitution changes are the only documentation updates beyond drift fixes
-- [ ] TV03 Leave `docs/release-alpha.md`'s N-05 status and #75's checkboxes unchanged until the maintainer closes #75 on the posted evidence
+- [x] TV01 Fill the plan's Verification table in `specs/005-foundation-evidence/plan.md` with each command, result, and evidence; rows that depend on the merge or the maintainer read `Blocked: <reason>` until Phase 7 (verified: every row filled; post-merge rows Blocked)
+- [x] TV02 Confirm no `CHANGELOG.md` entry is needed (no user-facing change) and that `ROADMAP.md` and the constitution changes are the only documentation updates beyond drift fixes (verified: no user-facing change; docs changed: ROADMAP.md, docs/release-alpha.md, ADR-008, constitution)
+- [x] TV03 Leave `docs/release-alpha.md`'s N-05 status and #75's checkboxes unchanged until the maintainer closes #75 on the posted evidence (verified: docs/release-alpha.md N-05 and #75 checkboxes untouched)

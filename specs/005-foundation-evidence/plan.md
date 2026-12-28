@@ -142,28 +142,53 @@ No violations.
 
 | Criterion | Command or procedure | Result | Evidence |
 | --- | --- | --- | --- |
-| FR-001 | [evidence.md](evidence.md) has all five items, each with command, result and commit, in the [contract's](contracts/evidence-record.md) shape | Pending | |
-| FR-002 | Every credentialed item in evidence.md reads `Blocked: <reason>` with the maintainer's command; none reads Passed without a recorded run | Pending | |
-| FR-003 | Cross-check procedure in [quickstart.md](quickstart.md) § Documents, one row per pair in evidence.md | Pending | |
-| FR-004 | Each drift finding in evidence.md is marked Fixed (with the file) or Decision (with the question) | Pending | |
-| FR-005 | `grep -n '^## ' AGENTS.md` contains every heading listed under "Principle sections" in the constitution | Pending | |
-| FR-006 | `gh issue list --milestone 'Alpha — kora iPhone + Mac' --state open --json number` compared with the issue numbers in #113's body: none missing | Pending | |
-| FR-007 | `cargo fmt --all -- --check`; `cargo test --workspace --no-default-features --locked`; `cargo test --workspace --all-features --locked`; `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`; `cargo build --workspace --all-features --locked`; `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts`; `npx --no-install markdownlint-cli2@0.24.2`; `actionlint`, on the recorded commit, plus the CI run for that commit | Pending | |
-| FR-008 | Read the `ci-pass` job's `name` and `needs` in `.github/workflows/ci.yml` | Pending | |
-| FR-009 | `grep -rn 'kora_feed::' legacy/cli/src/providers/` shows the shared parser in use; `grep -n 'feed-rs\|quick-xml' legacy/cli/Cargo.toml` shows no parser dependency of its own | Pending | |
-| FR-010 | In github-infra: `tofu -chdir=repos/kora fmt -check`; `tofu -chdir=repos/kora init -backend=false` then `validate`; `./scripts/bootstrap.sh --repo kora --dry-run`; label comparison from [quickstart.md](quickstart.md) § Infrastructure; maintainer: `op run --env-file .env -- tofu -chdir=repos/kora plan` shows only the secret's deletion | Pending | |
-| FR-011 | Overclaim search in [quickstart.md](quickstart.md) § Documents; each hit judged against code or tests | Pending | |
-| FR-012 | The #75 comment is posted only after the maintainer authorizes it in the session; #75 stays open until the maintainer closes it | Pending | |
-| SC-001 | Count of items with command, result and commit in the posted record = 5 | Pending | |
-| SC-002 | Maintainer or agent reruns two or more non-credentialed commands from the record on the recorded commit: same results | Pending | |
-| SC-003 | evidence.md's drift table has no row without Fixed or Decision | Pending | |
-| SC-004 | Same as FR-006 | Pending | |
-| SC-005 | Maintainer decides on #75 from the posted record alone | Pending | |
+| FR-001 | [evidence.md](evidence.md) has all five items, each with command, result and commit, in the [contract's](contracts/evidence-record.md) shape | Passed (draft) | evidence.md: five items with checks and results; commit 509f84b |
+| FR-002 | Every credentialed item in evidence.md reads `Blocked: <reason>` with the maintainer's command; none reads Passed without a recorded run | Passed | Items 2 and 5 read Blocked with the maintainer's commands |
+| FR-003 | Cross-check procedure in [quickstart.md](quickstart.md) § Documents, one row per pair in evidence.md | Passed | evidence.md item 1: six pairs, drift table |
+| FR-004 | Each drift finding in evidence.md is marked Fixed (with the file) or Decision (with the question) | Passed | Seven rows Fixed, one Decision (plan Revision 1) |
+| FR-005 | `grep -n '^## ' AGENTS.md` contains every heading listed under "Principle sections" in the constitution | Passed | Constitution 1.0.1 lists Non-negotiable boundaries, Changes and checks, Git Policy; all in AGENTS.md |
+| FR-006 | `gh issue list --milestone 'Alpha — kora iPhone + Mac' --state open --json number` compared with the issue numbers in #113's body: none missing | Passed | Coverage command prints only 113 |
+| FR-007 | `cargo fmt --all -- --check`; `cargo test --workspace --no-default-features --locked`; `cargo test --workspace --all-features --locked`; `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings`; `cargo build --workspace --all-features --locked`; `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts`; `npx --no-install markdownlint-cli2@0.24.2`; `actionlint`, on the recorded commit, plus the CI run for that commit | Passed locally; CI failed | All nine local checks passed (124 tests each mode); main run 52174369298 failed in Apple apps; local apple.py test passed |
+| FR-008 | Read the `ci-pass` job's `name` and `needs` in `.github/workflows/ci.yml` | Passed | ci-pass named CI Pass; needs runner, validate, boundaries, dependencies, workflows, apple, docs |
+| FR-009 | `grep -rn 'kora_feed::' legacy/cli/src/providers/` shows the shared parser in use; `grep -n 'feed-rs\|quick-xml' legacy/cli/Cargo.toml` shows no parser dependency of its own | Passed | kora_feed:: in podcast.rs:91, opml.rs:3,15; no parser crates in legacy Cargo.toml |
+| FR-010 | In github-infra: `tofu -chdir=repos/kora fmt -check`; `tofu -chdir=repos/kora init -backend=false` then `validate`; `./scripts/bootstrap.sh --repo kora --dry-run`; label comparison from [quickstart.md](quickstart.md) § Infrastructure; maintainer: `op run --env-file .env -- tofu -chdir=repos/kora plan` shows only the secret's deletion | Blocked: maintainer credentials | fmt/validate passed; labels and milestones match; no kora state (47 imports); secret still on GitHub (Revision 1) |
+| FR-011 | Overclaim search in [quickstart.md](quickstart.md) § Documents; each hit judged against code or tests | Passed | Overclaim search: no planned work presented as implemented |
+| FR-012 | The #75 comment is posted only after the maintainer authorizes it in the session; #75 stays open until the maintainer closes it | Blocked: awaits merge and authorization | Not posted; #75 open |
+| SC-001 | Count of items with command, result and commit in the posted record = 5 | Passed (draft) | 5 of 5 items recorded |
+| SC-002 | Maintainer or agent reruns two or more non-credentialed commands from the record on the recorded commit: same results | Blocked: awaits merge | Rerun on the merge commit (T022) |
+| SC-003 | evidence.md's drift table has no row without Fixed or Decision | Passed | No drift row without Fixed or Decision |
+| SC-004 | Same as FR-006 | Passed | Same as FR-006 |
+| SC-005 | Maintainer decides on #75 from the posted record alone | Blocked: awaits posting | T023 |
 
 ## Revisions
+
+### Revision 1 (proposed 2026-12-27, not yet accepted)
+
+Found while implementing T020: kora has no OpenTofu state on the maintainer's
+machine (`repos/kora/terraform.tfstate` doesn't exist; other repositories have
+theirs), and `./scripts/bootstrap.sh --repo kora --dry-run` reports 47 imports,
+0 already in state. kora's infrastructure was never adopted. This contradicts
+research R3 and the quickstart's expected plan ("one change, deleting the
+secret"): OpenTofu can't delete a secret it never had in state, so removing
+the reference (T014–T015) leaves the GitHub secret in place.
+
+Proposed changes:
+
+1. **Credential removal (D1)**: keep T014–T016's configuration change, and add
+   a maintainer step, `gh secret delete CARGO_REGISTRY_TOKEN -R kafkade/kora`,
+   to remove the secret itself. Don't revoke the token at crates.io: anvil,
+   arkki, brega, kento and kite share it.
+2. **Item 5 (D3)**: the maintainer's evidence becomes bootstrap (47 imports),
+   then `tofu plan` reviewed for unexpected changes, then the secret deletion.
+   Because the adoption is larger than a one-line plan, D3's fallback B (a
+   github-infra issue for the adoption, #75 closing on the configuration
+   comparison) is now the better fit; the maintainer chooses.
+3. Research R3's rationale and [quickstart.md](quickstart.md) § Tracker and
+   infrastructure's maintainer step change to match once accepted.
 
 ## Approval
 
 | Date | Gate | Decision |
 | --- | --- | --- |
 | 2026-12-27 | Plan | Accepted by the maintainer. Implementation not yet authorized. |
+| 2026-12-27 | Implementation | Authorized by the maintainer (`/speckit-implement`). |
