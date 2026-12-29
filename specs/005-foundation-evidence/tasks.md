@@ -134,9 +134,9 @@ commit and its CI run, and its commands reproduce on that commit.
 
 **Prerequisite**: The maintainer has committed and merged this branch.
 
-- [ ] T022 [US1] Run `git switch main` and `git pull --ff-only`; rerun every non-credentialed check from [quickstart.md](quickstart.md) on the merge commit; compose the #75 comment from `specs/005-foundation-evidence/evidence.md` with that commit and its CI run link (data-model.md `AcceptanceItem.Commit`), in a session-workspace file rather than a new repository change
-- [ ] T023 [US1] Only after the maintainer authorizes it in the session, post the comment with `gh issue comment 75 --body-file <file>`; never close #75 (FR-012)
-- [ ] T024 [US1] After the maintainer runs the infrastructure plan and apply, edit the comment found by its `<!-- kora-foundation-evidence -->` marker: record the plan result, confirm with `gh secret list -R kafkade/kora` that `CARGO_REGISTRY_TOKEN` is gone, and set item 5's `AcceptanceItem.Result`
+- [x] T022 [US1] Run `git switch main` and `git pull --ff-only`; rerun every non-credentialed check from [quickstart.md](quickstart.md) on the merge commit; compose the #75 comment from `specs/005-foundation-evidence/evidence.md` with that commit and its CI run link (data-model.md `AcceptanceItem.Commit`), in a session-workspace file rather than a new repository change (verified: all checks passed on c01a90e; comment composed outside the repository)
+- [x] T023 [US1] Only after the maintainer authorizes it in the session, post the comment with `gh issue comment 75 --body-file <file>`; never close #75 (FR-012) (verified: posted as [the #75 comment](https://github.com/kafkade/kora/issues/75#issuecomment-8140547000) with the maintainer's authorization; #75 left open)
+- [x] T024 [US1] After the maintainer runs the infrastructure plan and apply, edit the comment found by its `<!-- kora-foundation-evidence -->` marker: record the plan result, confirm with `gh secret list -R kafkade/kora` that `CARGO_REGISTRY_TOKEN` is gone, and set item 5's `AcceptanceItem.Result` (verified: kora adopted and applied by the maintainer (47 resources in state, 0 imports pending, no Actions secret); comment updated: all five items Passed)
 
 **Checkpoint**: The maintainer can decide on #75 from the comment alone (SC-005).
 
