@@ -293,9 +293,14 @@ impl Data {
             self.by_show.remove(&id);
             self.folded_shows.remove(&id);
         }
+        // Compiled only with the feature, so no app build holds this code;
+        // `scripts/apple.py`'s Release check looks for its message.
+        #[cfg(feature = "fault-injection")]
         if fault {
             panic!("injected fault while committing");
         }
+        #[cfg(not(feature = "fault-injection"))]
+        let _ = fault;
         for show in batch.write_shows {
             self.folded_shows.insert(show.id, fold(&show.title));
             self.by_show.entry(show.id).or_default();

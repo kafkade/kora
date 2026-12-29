@@ -5,6 +5,13 @@ procedural macros (namespace `kora_ffi`), and the Swift side is generated from
 it ([research R1](../research.md#r1-binding-generation-d1)). Types are defined
 in [data-model.md](../data-model.md).
 
+> **Amended by spec 004** ([ADR-017](../../../docs/adr/017-library-core-and-storage-boundary.md),
+> D7): one export, the `Library` object, now holds state, under the rules in
+> [spec 004's library boundary](../../004-podcast-library/contracts/library-boundary.md);
+> and `prepare_preview` now accepts plain `http` addresses, retrieving their
+> `https` form with `was_insecure` set, so `AddressNotHttps` is gone. The rules
+> and table below are kept as spec 002 accepted them.
+
 ## Rules for every export
 
 1. Every exported function returns `Result<T, KoraError>`, so its Swift form

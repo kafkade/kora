@@ -1,36 +1,292 @@
 import KoraKit
 import SwiftUI
 
-/// The library screen. It is always empty until kora can store shows in its
-/// encrypted vault (#78, #82); it says so rather than implying otherwise
-/// (FR-005). System components only: no app visual system is chosen yet.
+/// The iPhone's Library screen: the notice, then shows by title (D1, D2).
+/// System components only.
 struct LibraryView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        @Bindable var app = app
-        // A scroll view rather than ContentUnavailableView, so every line can
-        // grow with Dynamic Type at accessibility sizes (FR-006).
-        ScrollView {
-            VStack(spacing: 16) {
-                Text("Your library is empty")
-                    .font(.title2.bold())
-                    .accessibilityAddTraits(.isHeader)
-                Text("Preview a show from its feed address. kora can't save shows yet, so nothing you do here is stored.")
-                    .foregroundStyle(.secondary)
-                // The system prominent style gives a full-size tap target.
-                Button("Preview a show") { app.showingPreview = true }
-                    .buttonStyle(.borderedProminent)
+        let library = app.library
+        List {
+            Section {
+                SavedNotice()
+                if library.failure != nil {
+                    Text(LibraryMessages.unavailable)
+                }
             }
-            .multilineTextAlignment(.center)
-            .padding(24)
-            .frame(maxWidth: 520)
-            .frame(maxWidth: .infinity)
+            RefreshStatus()
+            if library.shows.isEmpty {
+                Section {
+                    EmptyLibrary()
+                }
+            } else {
+                Section("Shows") {
+                    ForEach(library.shows) { show in
+                        NavigationLink(value: show.showID) {
+                            ShowRow(show: show)
+                        }
+                    }
+                }
+            }
         }
-        .defaultScrollAnchor(.center)
         .navigationTitle("Library")
-        .navigationDestination(isPresented: $app.showingPreview) {
-            PreviewView()
+        .refreshable {
+            library.refreshAll()
+            await library.waitForRefreshes()
         }
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Menu {
+                    Button("Refresh All", systemImage: "arrow.clockwise") {
+                        library.refreshAll()
+                    }
+                    .disabled(library.shows.isEmpty || library.isRefreshingAll)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .accessibilityIdentifier("libraryMore")
+                AddMenu()
+            }
+        }
+    }
+}
+
+/// The Mac's sidebar: the shows, then the notice at the bottom (D1, D2).
+struct LibrarySidebar: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        @Bindable var app = app
+        let library = app.library
+        List(selection: $app.selection) {
+            Section("Shows") {
+                ForEach(library.shows) { show in
+                    ShowRow(show: show)
+                        .tag(show.showID)
+                        .contextMenu { ShowActions(show: show.showID) }
+                }
+            }
+        }
+        .overlay {
+            if library.shows.isEmpty {
+                EmptyLibrary()
+                    .padding()
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                RefreshStatus()
+                if library.failure != nil {
+                    Text(LibraryMessages.unavailable)
+                        .font(.footnote)
+                }
+                SavedNotice()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+        }
+        .navigationTitle("Library")
+    }
+}
+
+/// What the library says when it has no shows.
+struct EmptyLibrary: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Your library is empty")
+                .font(.title2.bold())
+                .accessibilityAddTraits(.isHeader)
+            Text("Add a show from its feed address.")
+                .foregroundStyle(.secondary)
+            Button("Add a Show") { app.showingAddShow = true }
+                .buttonStyle(.borderedProminent)
+        }
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+    }
+}
+
+/// The **+** menu.
+struct AddMenu: View {
+    @Environment(AppModel.self) private var app
+
+    var body: some View {
+        Menu {
+            Button("Add a Show…", systemImage: "link") { app.showingAddShow = true }
+        } label: {
+            Label("Add", systemImage: "plus")
+        }
+        .accessibilityIdentifier("addMenu")
+    }
+}
+
+/// A show in the library: initials, title, and how its last refresh went.
+struct ShowRow: View {
+    @Environment(AppModel.self) private var app
+    let show: ShowItem
+
+    var body: some View {
+        HStack(spacing: 12) {
+            InitialsTile(title: show.title, size: 36)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(show.title)
+                if app.library.refreshing.contains(show.showID) {
+                    Text("Refreshing…")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                } else if case .failed = show.lastRefresh {
+                    Text("Couldn't refresh")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Refresh or remove one show: the show's **…** menu on iPhone, the toolbar and
+/// context menu on Mac.
+struct ShowActions: View {
+    @Environment(AppModel.self) private var app
+    let show: ShowID
+
+    var body: some View {
+        Button("Refresh", systemImage: "arrow.clockwise") { app.library.refresh(show) }
+            .disabled(app.library.refreshing.contains(show))
+        Button("Remove Show…", systemImage: "trash", role: .destructive) {
+            app.confirmingRemoval = show
+        }
+    }
+}
+
+/// Progress of a refresh of several shows, with a stop control, then the
+/// count of shows that failed, which opens their list (FR-015).
+struct RefreshStatus: View {
+    @Environment(AppModel.self) private var app
+    @State private var showingFailures = false
+
+    var body: some View {
+        let library = app.library
+        if let progress = library.progress {
+            HStack {
+                ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1))) {
+                    Text("Refreshing")
+                } currentValueLabel: {
+                    Text(LibraryMessages.progress(progress.done, of: progress.total))
+                }
+                .accessibilityElement(children: .combine)
+                Button("Stop") { library.stopRefreshing() }
+            }
+        } else if !library.failedShowItems.isEmpty {
+            Button(LibraryMessages.failedCount(library.failedShowItems.count)) {
+                showingFailures = true
+            }
+            .sheet(isPresented: $showingFailures) {
+                NavigationStack {
+                    FailedRefreshes()
+                }
+            }
+        }
+    }
+}
+
+/// The shows a refresh couldn't update, each with its reason, and a retry.
+struct FailedRefreshes: View {
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let library = app.library
+        List(library.failedShowItems) { show in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(show.title)
+                if let reason = show.failureMessage {
+                    Text(reason)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .overlay {
+            if library.failedShowItems.isEmpty {
+                Text("Every show was refreshed.")
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .navigationTitle("Couldn't Refresh")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Done", systemImage: "checkmark") { dismiss() }
+            }
+            ToolbarItem(placement: .primaryAction) {
+                Button("Try Again", systemImage: "arrow.clockwise") {
+                    library.retryFailed()
+                    dismiss()
+                }
+                .disabled(library.failedShowItems.isEmpty || library.isRefreshingAll)
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 360, minHeight: 240)
+        #endif
+    }
+}
+
+extension ShowItem {
+    /// Why the last refresh failed, in spec 002's words; nil if it didn't.
+    var failureMessage: String? {
+        guard case let .failed(reason) = lastRefresh else { return nil }
+        return LibraryMessages.refreshFailure(reason, wasInsecure: wasInsecure)
+    }
+}
+
+/// The add sheet and the removal confirmation, shared by both apps.
+struct LibraryPresentations: ViewModifier {
+    @Environment(AppModel.self) private var app
+
+    func body(content: Content) -> some View {
+        @Bindable var app = app
+        content
+            .sheet(isPresented: $app.showingAddShow) {
+                NavigationStack {
+                    AddShowView()
+                }
+                #if os(macOS)
+                .frame(minWidth: 420, minHeight: 360)
+                #endif
+            }
+            .alert(removalTitle, isPresented: removing, presenting: app.confirmingRemoval) { show in
+                Button("Remove", role: .destructive) { remove(show) }
+                Button("Cancel", role: .cancel) {}
+            } message: { _ in
+                Text(LibraryMessages.removeMessage)
+            }
+    }
+
+    private var removing: Binding<Bool> {
+        Binding(get: { app.confirmingRemoval != nil },
+                set: { if !$0 { app.confirmingRemoval = nil } })
+    }
+
+    private var removalTitle: String {
+        let title = app.confirmingRemoval.flatMap { app.library.show($0)?.title } ?? "this show"
+        return LibraryMessages.removeTitle(title)
+    }
+
+    private func remove(_ show: ShowID) {
+        if app.selection == show { app.selection = nil }
+        Task { _ = await app.library.remove(show) }
+    }
+}
+
+extension View {
+    func libraryPresentations() -> some View {
+        modifier(LibraryPresentations())
     }
 }

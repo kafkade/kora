@@ -7,10 +7,20 @@ struct KoraApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack {
+            NavigationStack(path: path) {
                 LibraryView()
+                    .navigationDestination(for: ShowID.self) { show in
+                        ShowView(show: show)
+                    }
             }
+            .libraryPresentations()
             .environment(model)
         }
+    }
+
+    /// The open show, pushed onto Library.
+    private var path: Binding<[ShowID]> {
+        Binding(get: { model.selection.map { [$0] } ?? [] },
+                set: { model.selection = $0.last })
     }
 }

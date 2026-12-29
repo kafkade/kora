@@ -1,6 +1,7 @@
 import XCTest
 
-/// Story 1: kora opens to an honest empty library with no prompts (FR-004 to FR-006).
+/// Spec 002 Story 1: kora opens to an honest empty library with no prompts (FR-004 to
+/// FR-006); spec 004's notice says nothing is saved (FR-008).
 final class LaunchTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -22,7 +23,7 @@ final class LaunchTests: XCTestCase {
     func testEmptyStateSaysNothingIsSaved() {
         XCTAssertTrue(app.staticTexts["Your library is empty"].waitForExistence(timeout: 10))
         let explanation = app.staticTexts.containing(
-            NSPredicate(format: "label CONTAINS[c] %@", "nothing you do here is stored")
+            NSPredicate(format: "label CONTAINS[c] %@", "Nothing is saved yet")
         )
         XCTAssertEqual(explanation.count, 1)
         // No library, playback, download, sync or account controls exist yet.

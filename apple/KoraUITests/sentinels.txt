@@ -1,0 +1,9 @@
+# Synthetic values the UI tests put in the library (spec 004 SC-003). After the
+# UI tests, `python3 scripts/apple.py test` searches the iPhone app's container
+# for each line; any match fails the run. Titles come from
+# apple/KoraKit/Sources/KoraKit/UITestSupport.swift; keep them in step.
+#
+# Every synthetic show and episode title.
+KORA-UITEST
+# The synthetic feed host, typed into the address field.
+kora-ui-test.invalid

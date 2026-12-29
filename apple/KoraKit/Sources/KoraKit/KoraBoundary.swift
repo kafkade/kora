@@ -8,6 +8,14 @@ public struct FeedRequest: Sendable, CustomStringConvertible, CustomDebugStringC
 {
     let url: URL
     public let isPrivate: Bool
+    /// The address began as `http`; it is retrieved over `https` only (D7).
+    public let wasInsecure: Bool
+
+    init(url: URL, isPrivate: Bool, wasInsecure: Bool = false) {
+        self.url = url
+        self.isPrivate = isPrivate
+        self.wasInsecure = wasInsecure
+    }
 
     public var description: String { "FeedRequest(private: \(isPrivate))" }
     public var debugDescription: String { description }
@@ -25,7 +33,8 @@ public enum KoraBoundary {
             guard let url = URL(string: request.url) else {
                 return .failure(.invalidAddress(.malformed))
             }
-            return .success(FeedRequest(url: url, isPrivate: request.isPrivate))
+            return .success(FeedRequest(url: url, isPrivate: request.isPrivate,
+                                        wasInsecure: request.wasInsecure))
         } catch {
             return .failure(PreviewFailure(boundaryError: error))
         }
@@ -38,4 +47,28 @@ public enum KoraBoundary {
             return .failure(PreviewFailure(boundaryError: error))
         }
     }
+}
+
+/// A show's identity in the library: 16 bytes allocated by the shared core
+/// (ADR-009). Not secret, but meaningless outside this run of kora.
+public struct ShowID: Hashable, Sendable {
+    let bytes: Data
+
+    init(_ bytes: Data) { self.bytes = bytes }
+}
+
+/// An episode's identity in the library: 16 bytes allocated by the shared core.
+public struct EpisodeID: Hashable, Sendable {
+    let bytes: Data
+
+    init(_ bytes: Data) { self.bytes = bytes }
+}
+
+extension ShowItem: Identifiable {
+    public var showID: ShowID { ShowID(id) }
+}
+
+extension EpisodeItem: Identifiable {
+    public var episodeID: EpisodeID { EpisodeID(id) }
+    public var showID: ShowID { ShowID(show) }
 }

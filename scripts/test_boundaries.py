@@ -45,9 +45,16 @@ class BoundaryTests(unittest.TestCase):
                 "id": "ffi", "name": "kora-ffi", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-ffi/Cargo.toml"),
                 "dependencies": [
-                    {"name": "kora-feed", "optional": False},
-                    {"name": "uniffi", "optional": False},
+                    {"name": "getrandom", "optional": False, "kind": None, "features": []},
+                    {"name": "kora-feed", "optional": False, "kind": None, "features": []},
+                    {"name": "kora-library", "optional": False, "kind": None,
+                     "features": []},
+                    {"name": "uniffi", "optional": False, "kind": None, "features": []},
+                    # Tests alone prove a closed failure with the store's fault.
+                    {"name": "kora-library", "optional": False, "kind": "dev",
+                     "features": ["fault-injection"]},
                 ],
+                "features": {"bindgen": ["uniffi/cli"], "fault-injection": []},
                 "targets": [
                     {"kind": ["staticlib", "cdylib", "lib"], "name": "kora_ffi"},
                     {"kind": ["bin"], "name": "uniffi-bindgen",
@@ -174,6 +181,43 @@ class BoundaryTests(unittest.TestCase):
                 code, output = self.check(metadata)
                 self.assertEqual(code, 1, output)
                 self.assertIn("kora-library", output)
+
+    def test_ffi_dependencies_are_exactly_approved(self):
+        def drop(name):
+            return lambda p: p.update(dependencies=[
+                d for d in p["dependencies"] if d["name"] != name])
+        mutations = {
+            "missing getrandom": drop("getrandom"),
+            "missing kora-library": drop("kora-library"),
+            "optional getrandom": lambda p: p["dependencies"][0].update(optional=True),
+            "extra dependency": lambda p: p["dependencies"].append(
+                {"name": "rand", "optional": False, "kind": None, "features": []}),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata["packages"][1])
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertIn("kora-ffi", output)
+
+    def test_library_fault_injection_stays_out_of_ffi_builds(self):
+        mutations = {
+            "dependency feature": lambda p: p["dependencies"][2].update(
+                features=["fault-injection"]),
+            "forwarded feature": lambda p: p["features"].update(
+                {"fault-injection": ["kora-library/fault-injection"]}),
+            "forwarded weak feature": lambda p: p["features"].update(
+                {"testing": ["kora-library?/fault-injection"]}),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata["packages"][1])
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertIn("fault-injection", output)
+                self.assertIn("kora-ffi", output)
 
     def write_source(self, relative, text):
         path = self.root / relative

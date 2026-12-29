@@ -89,6 +89,29 @@ public func multiLine(
 """
         self.assertEqual(APPLE.nonthrowing_exports(swift), ["version", "sendableExport", "multiLine"])
 
+    def test_nonthrowing_methods_and_constructors(self):
+        # As UniFFI 0.33 writes an object's constructors and methods.
+        swift = """
+open class Library: LibraryProtocol, @unchecked Sendable {
+    required public init(unsafeFromHandle handle: UInt64) {
+    public init(noHandle: NoHandle) {
+public convenience init(path: String)throws  {
+public static func inMemory()throws  -> Library  {
+open func addShow(address: String, bytes: Data)throws  -> AddedShow  {
+open func removeShow(show: Data)throws   {try rustCallWithError(FfiConverterTypeKoraError_lift) {
+    public static func lift(_ handle: UInt64) throws -> Library {
+public convenience init(capacity: UInt32)  {
+public static func empty() -> Library  {
+open func shows() -> [ShowItem]  {
+open func count(
+    of show: Data
+) async -> UInt64  {
+}
+"""
+        self.assertEqual(APPLE.nonthrowing_exports(swift), ["init", "empty", "shows", "count"])
+        # The trust lab is held to the top-level rule only (spec 003).
+        self.assertEqual(APPLE.nonthrowing_exports(swift, objects=False), [])
+
 
 class SwiftSourceTests(unittest.TestCase):
     def test_forbidden(self):
@@ -105,6 +128,44 @@ class SwiftSourceTests(unittest.TestCase):
         for source, expected in cases.items():
             with self.subTest(source=source):
                 self.assertEqual(APPLE.forbidden_swift(source), expected)
+
+
+class StorageSourceTests(unittest.TestCase):
+    def test_forbidden_storage(self):
+        cases = {
+            "UserDefaults.standard.set(title, forKey: k)": ["UserDefaults"],
+            '@AppStorage("last") var last = ""': ["@AppStorage"],
+            '@SceneStorage("show") var show: String?': ["@SceneStorage"],
+            "let activity = NSUserActivity(activityType: t)": ["NSUserActivity"],
+            '.userActivity("show") { _ in }': ["user activity"],
+            ".onContinueUserActivity(type) { _ in }": ["user activity"],
+            "import CoreSpotlight": ["Core Spotlight"],
+            "CSSearchableIndex.default()": ["Core Spotlight"],
+            "import SwiftData": ["SwiftData"],
+            "@Model final class Show {}": ["SwiftData"],
+            "import CoreData": ["Core Data"],
+            "NSPersistentContainer(name: n)": ["Core Data"],
+            "import SQLite3": ["SQLite"],
+            "sqlite3_open(path, &db)": ["SQLite"],
+            "import CloudKit": ["CloudKit"],
+            "NSUbiquitousKeyValueStore.default": ["NSUbiquitousKeyValueStore"],
+            "NSKeyedArchiver.archivedData(withRootObject: x)": ["NSKeyedArchiver"],
+            "Text(model.title)": [],
+            "let defaults = 1 // userDefaultsLike": [],
+            "@Model2 var x": [],
+            "func userActivityCount() {}": [],
+        }
+        for source, expected in cases.items():
+            with self.subTest(source=source):
+                self.assertEqual(APPLE.forbidden_storage(source), expected)
+
+    def test_app_sources_exclude_lab_and_generated(self):
+        sources = [path.relative_to(APPLE.ROOT).as_posix() for path in APPLE.app_swift_sources()]
+        self.assertIn("apple/KoraKit/Sources/KoraKit/LibraryModel.swift", sources)
+        self.assertIn("apple/Shared/LibraryView.swift", sources)
+        for path in sources:
+            self.assertNotIn("TrustLab", path)
+            self.assertNotIn("/Generated/", path)
 
 
 class PrerequisiteTests(unittest.TestCase):
@@ -160,6 +221,19 @@ class ReleaseCheckTests(unittest.TestCase):
         for data, expected in cases.items():
             with self.subTest(data=data):
                 self.assertEqual(APPLE.lab_symbols(data), expected)
+
+    def test_bundle_contains(self):
+        with tempfile.TemporaryDirectory() as directory:
+            bundle = Path(directory) / "kora.app"
+            (bundle / "Frameworks").mkdir(parents=True)
+            (bundle / "kora").write_bytes(b"\x00plain")
+            self.assertFalse(APPLE.bundle_contains(bundle, APPLE.UI_TEST_MARKER))
+            (bundle / "kora.debug.dylib").write_bytes(b"\x00" + APPLE.UI_TEST_MARKER + b"\x00")
+            self.assertTrue(APPLE.bundle_contains(bundle, APPLE.UI_TEST_MARKER))
+
+    def test_markers_match_their_sources(self):
+        self.assertIn(APPLE.UI_TEST_MARKER, APPLE.UI_TEST_SUPPORT.read_bytes())
+        self.assertIn(APPLE.LIBRARY_FAULT_MARKER, APPLE.LIBRARY_FAULT_SOURCE.read_bytes())
 
     def test_minimum_os(self):
         otool = """
