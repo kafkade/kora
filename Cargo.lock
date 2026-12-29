@@ -1217,6 +1217,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "kora-library"
+version = "0.1.0"
+dependencies = [
+ "icu_normalizer",
+ "kora-feed",
+]
+
+[[package]]
 name = "kora-trust-lab"
 version = "0.1.0"
 dependencies = [

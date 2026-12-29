@@ -218,18 +218,18 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | Criterion | Command or procedure | Result | Evidence |
 | --- | --- | --- | --- |
 | FR-001 | Apple: UI test `testAddShowFromPreview`; Manual 1 | Pending | |
-| FR-002 | Rust: `equivalent_and_previous_addresses_are_one_show` | Pending | |
+| FR-002 | Rust: `equivalent_and_previous_addresses_are_one_show` | Pass | `cargo test -p kora-library --locked`: `equivalent_and_previous_addresses_are_one_show` passed (2026-12-28, PR 1) |
 | FR-003 | Rust: `ids_come_from_the_caller`; `cargo test -p kora-ffi --locked` `preview_allocates_nothing` | Pending | |
-| FR-004 | Rust: `refresh_never_touches_listening_state` | Pending | |
+| FR-004 | Rust: `refresh_never_touches_listening_state` | Pass | `refresh_never_touches_listening_state` passed (2026-12-28, PR 1) |
 | FR-005 | Rust: `shows_and_episodes_are_ordered`; Apple: `episodeStatusIsWritten` | Pending | |
 | FR-006 | Rust: `removing_a_show_removes_everything`; Apple: UI test `testRemoveShowAsksFirst` | Pending | |
-| FR-007 | Rust: `late_refresh_cannot_restore_a_show`; generated sequences | Pending | |
+| FR-007 | Rust: `late_refresh_cannot_restore_a_show`; generated sequences | Pass | `late_refresh_cannot_restore_a_show` and `generated_sequences_match_the_model` passed (2026-12-28, PR 1) |
 | FR-008 | Apple: UI test `testNoticeIsShown` on Library, Up Next, add and import; Manual 1 | Pending | |
 | FR-009 | Apple: source check and storage scan; Manual 9 | Pending | |
 | FR-010 | `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts` | Pending | |
 | FR-011 | Apple: `refreshesOneShowOrAll`, `nothingRefreshesUnasked` | Pending | |
-| FR-012 | Rust: `refresh_fixtures_keep_identity_and_state` | Pending | |
-| FR-013 | Rust: `missing_episodes_stay_and_return` | Pending | |
+| FR-012 | Rust: `refresh_fixtures_keep_identity_and_state` | Pass | `refresh_fixtures_keep_identity_and_state` passed over all 10 pairs in `crates/kora-feed/tests/fixtures/refresh/` (2026-12-28, PR 1) |
+| FR-013 | Rust: `missing_episodes_stay_and_return` | Pass | `missing_episodes_stay_and_return` passed (2026-12-28, PR 1) |
 | FR-014 | Rust: `failed_refresh_changes_only_the_reason`; Apple: `failureMessagesNeverContainAddress` | Pending | |
 | FR-015 | Apple: `retrievesAtMostFourAtOnce`, `stopsAndContinuesPastFailures` | Pending | |
 | FR-016 | Rust: `announced_address_table`; Apple: `followsOneMovePerRefresh` | Pending | |
@@ -243,11 +243,11 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-024 | Rust: `queue_actions_table`; Apple: UI test `testBuildAndReorderUpNext` | Pending | |
 | FR-025 | Rust: `refresh_and_import_leave_up_next_alone`; generated sequences | Pending | |
 | FR-026 | Rust: `played_actions_table`; Apple: UI test `testMarkPlayedAndUnplayed` | Pending | |
-| FR-027 | Rust: `progress_and_seek_table` | Pending | |
-| FR-028 | Rust: `finishing_rule_table` | Pending | |
-| FR-029 | Rust: `starting_a_played_episode_begins_again` | Pending | |
+| FR-027 | Rust: `progress_and_seek_table` | Pass | `progress_and_seek_table` passed (2026-12-28, PR 1) |
+| FR-028 | Rust: `finishing_rule_table` | Pass | `finishing_rule_table` passed (2026-12-28, PR 1) |
+| FR-029 | Rust: `starting_a_played_episode_begins_again` | Pass | `starting_a_played_episode_begins_again` passed (2026-12-28, PR 1) |
 | FR-030 | Review: no playback type or call in `kora-library`, `kora-ffi` or `apple/` | Pending | |
-| FR-031 | Rust: `actions_produce_adr_013_operations` | Pending | |
+| FR-031 | Rust: `actions_produce_adr_013_operations` | Pass | `actions_produce_adr_013_operations` passed (2026-12-28, PR 1) |
 | FR-032 | Rust: `search_folds_case_and_accents`; Apple: `searchMakesNoRequests`; Manual 4 | Pending | |
 | FR-033 | Apple: `launchMakesNoRequests`; Manual 5 | Pending | |
 | FR-034 | Apple: UI accessibility audits of every screen and state (contrast excluded until #86); Manual 6, 7, 8 | Pending | |
@@ -258,10 +258,10 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-039 | Abrupt-stop test | Blocked: Stage 2 (#82) | |
 | FR-040 | Wrong-key, locked and damaged library tests | Blocked: Stage 2 (#82) | |
 | FR-041 | #105 closed, with its ADR accepted, before PR 5 | Blocked: Stage 2 (#82) | |
-| SC-001 | Rust: `refresh_fixtures_keep_identity_and_state`, `unchanged_feed_writes_nothing` | Pending | |
+| SC-001 | Rust: `refresh_fixtures_keep_identity_and_state`, `unchanged_feed_writes_nothing` | Pass | `refresh_fixtures_keep_identity_and_state` and `unchanged_feed_writes_nothing` passed (2026-12-28, PR 1) |
 | SC-002 | Rust: `pocket_casts_round_trip`; Manual 2 | Pending | |
 | SC-003 | Apple: storage scan after the scripted UI session; Manual 9 | Pending | |
-| SC-004 | Rust: `generated_sequences_match_the_model` (10,000 seeds) | Pending | |
+| SC-004 | Rust: `generated_sequences_match_the_model` (10,000 seeds) | Pass | `generated_sequences_match_the_model` passed: 10,000 seeds, every tenth up to 200 actions and the rest up to 50, compared after every action (2026-12-28, PR 1) |
 | SC-005 | Apple: `requestsGoOnlyToTheShowsInvolved`; Manual 5 | Pending | |
 | SC-006 | Apple: UI accessibility audits; Manual 6 and 7 | Pending | |
 | SC-007 | Manual 10 | Pending | |
@@ -297,6 +297,16 @@ will conflict: keep both the ADR-016 (shared vault format) and ADR-017 rows.
 The maintainer reported that `kafkade-core` has a release (v0.2.1), so Stage 2's
 prerequisite now names it; #82 must still resume. No change to Stage 1.
 
+### Revision 2 (accepted 2026-12-28)
+
+`kora-library` gains an opt-in `fault-injection` feature, as `kora-ffi` already has.
+It adds `MemoryStore::fault_next_commit()`, so the store conformance suite can fault
+a store inside its own commit and prove guarantee 6 (closed failure) for each store,
+not for a wrapper around it. Without the feature, that one test is ignored with its
+reason; `cargo test --workspace --all-features` runs it. PR 2 must not enable the
+feature in app builds; `apple.py`'s Release check should treat it like `kora-ffi`'s
+fault sentinel.
+
 ## Approval
 
 <!--
@@ -308,3 +318,5 @@ prerequisite now names it; #82 must still resume. No change to Stage 1.
 | --- | --- | --- |
 | 2026-12-28 | Plan | Accepted by the maintainer, as reconciled on 2026-12-28 (see Revisions). ADR-017 stays Proposed until accepted separately. Tasks and implementation not yet authorized. |
 | 2026-12-28 | ADR-017 | Accepted by the maintainer, with Revision 1 (kafkade-core v0.2.1 released). Tasks and implementation not yet authorized. |
+| 2026-12-28 | Implementation | PR 1 authorized by the maintainer (`/speckit-implement` "spec 004 PR 1"). Later PRs not yet authorized. |
+| 2026-12-28 | Revision 2 | Accepted by the maintainer: `kora-library`'s opt-in `fault-injection` feature for the closed-failure conformance test. |

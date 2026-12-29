@@ -29,8 +29,8 @@ by #82 and gets its tasks in a later plan revision (research R14).
 
 | PR | Tasks | Done when |
 | --- | --- | --- |
-| 1 | T001–T023, and each story's Rust tasks: T025–T027, T042–T047, T060–T063, T077–T081, T088–T090, T094–T095 | Rust checks pass; no app change |
-| 2 | T024, T028–T041, T048–T059, T091 | Stories 1 and 2 pass on both apps |
+| 1 | T001–T019, T022–T023, and each story's Rust tasks: T025–T027, T042–T047, T060–T063, T077–T081, T088–T090, T094–T095. T003–T004 cover `kora-library` only | Rust checks pass; no change to `kora-ffi` or the apps |
+| 2 | T020–T021, T024, T028–T041, T048–T059, T091, and T003–T004's `kora-ffi` part (its new dependencies and their allow-list land together) | Stories 1 and 2 pass on both apps |
 | 3 | T064–T076 | Story 3 passes; #77 ready for the maintainer to close |
 | 4 | T082–T087, T092–T093, T096–T100 | Stories 4–6 pass; Stage 1 done; #78 stays open |
 
@@ -50,11 +50,11 @@ existing source globs; confirm with `python3 scripts/apple.py build`.
 
 **Purpose**: The new crate and the guard that admits it (plan policy change 1).
 
-- [ ] T001 Add `crates/kora-library` to `[workspace] members` in `Cargo.toml`, and create `crates/kora-library/Cargo.toml` (`publish = false`, edition 2024, direct dependencies `kora-feed` and `icu_normalizer` 2) and `crates/kora-library/src/lib.rs` with module declarations from plan.md § Source Code
-- [ ] T002 [P] Write `crates/kora-library/README.md`: what the crate owns (rules, not storage or I/O), the in-memory store, and links to ADR-017 and the contracts
-- [ ] T003 Write failing cases in `scripts/test_boundaries.py` for: `kora-library` as a fourth active package with only `kora-feed` and `icu_normalizer`; `kora-library` and `getrandom` added to `kora-ffi`; and `std::fs`, `std::net`, `std::process` or a network crate in `kora-library` or `kora-ffi` being rejected with the file named
-- [ ] T004 Update `scripts/check-boundaries.py` (the `ALLOWED` map and a new source scan for file, network and process access in `crates/kora-library/src` and `crates/kora-ffi/src`) until T003 passes; run `python3 scripts/check-boundaries.py` and `python3 -m unittest discover -s scripts`
-- [ ] T005 Run `cargo deny check` and `cargo build --workspace --all-features --locked` with the new crate and record that `icu_normalizer` and `getrandom` resolve to versions already in `Cargo.lock`
+- [x] T001 Add `crates/kora-library` to `[workspace] members` in `Cargo.toml`, and create `crates/kora-library/Cargo.toml` (`publish = false`, edition 2024, direct dependencies `kora-feed` and `icu_normalizer` 2) and `crates/kora-library/src/lib.rs` with module declarations from plan.md § Source Code (verified: `cargo build --workspace --all-features --locked` passed)
+- [x] T002 [P] Write `crates/kora-library/README.md`: what the crate owns (rules, not storage or I/O), the in-memory store, and links to ADR-017 and the contracts (verified: `npx --no-install markdownlint-cli2@0.24.2` passed)
+- [x] T003 Write failing cases in `scripts/test_boundaries.py` for: `kora-library` as a fourth active package with only `kora-feed` and `icu_normalizer`; `kora-library` and `getrandom` added to `kora-ffi`; and `std::fs`, `std::net`, `std::process` or a network crate in `kora-library` or `kora-ffi` being rejected with the file named (verified: `kora-library` part only, as PR 1 scopes it; `kora-ffi`'s new dependencies land in PR 2. The new cases failed first (22 failures, 16 errors), then passed. After review, cases for `std::os::*::net` and `std::os::fd`, nested `use` groups, renaming `std`, and `//` inside string literals failed first (27 failures), then `python3 -m unittest discover -s scripts` passed, 30 tests)
+- [x] T004 Update `scripts/check-boundaries.py` (the `ALLOWED` map and a new source scan for file, network and process access in `crates/kora-library/src` and `crates/kora-ffi/src`) until T003 passes; run `python3 scripts/check-boundaries.py` and `python3 -m unittest discover -s scripts` (verified: `python3 scripts/check-boundaries.py` passed. The scan strips comments and empties string and character literals before matching, and reads each `use std` statement whole. Adding `use std::fs;` to `crates/kora-library/src/search.rs` made it fail naming that file, and removing it made it pass again. The scan also covers `crates/kora-ffi/src` without `src/bin`, which passes today)
+- [x] T005 Run `cargo deny check` and `cargo build --workspace --all-features --locked` with the new crate and record that `icu_normalizer` and `getrandom` resolve to versions already in `Cargo.lock` (verified: `kora-library` part: `cargo deny check` and `cargo build --workspace --all-features --locked` passed; `icu_normalizer` resolves to 2.4.0, already in `Cargo.lock`, and the only lock change is the `kora-library` entry. `getrandom` comes with `kora-ffi` in PR 2)
 
 **Checkpoint**: The workspace builds with an empty `kora-library`, and the guard enforces its boundary.
 
@@ -67,26 +67,26 @@ and the address helpers every story uses.
 
 ### Tests first
 
-- [ ] T006 [P] Add `secured_addresses` to `crates/kora-feed/tests/address.rs`: `http`, `feed://` and similar addresses give their `https` form, `https` is unchanged, and the secured form is equivalent to the original (research R8)
-- [ ] T007 [P] Write the store conformance suite in `crates/kora-library/tests/store_conformance.rs`, generic over `LibraryStore`, with one test per guarantee in [contracts/storage.md](contracts/storage.md) § Guarantees (all or nothing, readable at once, counters only rise, whole references, unique feeds, closed failure, no text in errors)
-- [ ] T008 [P] Write `ids_come_from_the_caller` in `crates/kora-library/tests/rules.rs`: the library never makes an ID itself and accepts only the IDs it is given (FR-003)
+- [x] T006 [P] Add `secured_addresses` to `crates/kora-feed/tests/address.rs`: `http`, `feed://` and similar addresses give their `https` form, `https` is unchanged, and the secured form is equivalent to the original (research R8) (verified: failed to compile before T009, then `cargo test -p kora-feed --locked` passed)
+- [x] T007 [P] Write the store conformance suite in `crates/kora-library/tests/store_conformance.rs`, generic over `LibraryStore`, with one test per guarantee in [contracts/storage.md](contracts/storage.md) § Guarantees (all or nothing, readable at once, counters only rise, whole references, unique feeds, closed failure, no text in errors) (verified: `store_conformance.rs`, 7 guarantees × 2 stores, 14 tests passed with `--all-features`. Each store supplies its own fault for closed failure; `MemoryStore`'s panics inside its own commit through the `fault-injection` feature, so without it that test is ignored. With `MemoryStore`'s batch check disabled, 10 failed; with its poisoning ignored, `memory_store::closed_failure` failed)
+- [x] T008 [P] Write `ids_come_from_the_caller` in `crates/kora-library/tests/rules.rs`: the library never makes an ID itself and accepts only the IDs it is given (FR-003) (verified: `cargo test -p kora-library --locked` passed)
 
 ### Implementation
 
-- [ ] T009 [P] Add `FeedAddress::secured()` and make `equivalence_key()` public in `crates/kora-feed/src/address.rs` until T006 passes; `kora-feed` stays free of I/O
-- [ ] T010 [P] Define `ShowId` and `EpisodeId` (16 bytes) and the published types in `crates/kora-library/src/model.rs`: data-model.md `Show.id`, `Show.title`, `Show.description`, `Show.address`, `Show.previous_addresses`, `Show.podcast_guid`, `Show.last_refresh`, and `Episode.id`, `Episode.show`, `Episode.title`, `Episode.published`, `Episode.duration`, `Episode.chapters`, `Episode.audio address`, `Episode.keys`, `Episode.in_feed`, `Episode.feed_order`; failure reasons are categories plus an HTTP status, never text
-- [ ] T011 [P] Define listening state and Up Next types in `crates/kora-library/src/model.rs`: data-model.md `Listening state.seek`, `Listening state.furthest`, `Listening state.played`, and `Up Next entry.episode`, `Up Next entry.member`, `Up Next entry.index`, kept apart from published types (FR-004)
-- [ ] T012 Define ADR-013's operations and the batch in `crates/kora-library/src/change.rs`: data-model.md `Change and batch.Op` (subscription, progress, played and queue operations only), `Change and batch.Change` (`counter` plus `Op`), and `Change and batch.Batch` (changes plus published rows to write or delete)
-- [ ] T013 Define the `LibraryStore` trait and its errors in `crates/kora-library/src/store.rs`, with the operations in [contracts/storage.md](contracts/storage.md) § Operations; errors are categories only
-- [ ] T014 Implement `MemoryStore` in `crates/kora-library/src/memory.rs` until T007 passes: one `RwLock` over the data, a separate change mutex guarding nothing, `commit` alone takes the write lock, and a fault during `commit` makes every later call return `Unavailable` (research R2)
-- [ ] T015 Add a test-only store wrapper in `crates/kora-library/tests/common/failing_store.rs` that fails or panics on request, and run the conformance suite over it as well; no store that writes to disk exists anywhere (FR-010)
-- [ ] T016 Implement the `Library` type's read-plan-commit skeleton in `crates/kora-library/src/lib.rs`: plan reads the store, builds one `Batch`, commits it; an action that changes nothing commits nothing; an action on a missing show or episode returns `NotFound` ([contracts/library-rules.md](contracts/library-rules.md) § Rules for every action) until T008 passes
-- [ ] T017 [P] Implement title folding in `crates/kora-library/src/search.rs` (lowercase, compatibility decomposition, accents removed, whitespace collapsed) with `icu_normalizer`, used for both sorting and search (research R10)
-- [ ] T018 Write the shared generated-sequence model in `crates/kora-library/tests/common/model.rs`: a separate, simple model written from [contracts/library-rules.md](contracts/library-rules.md)'s tables and ADR-013's rule table, plus a seeded action generator that prints a failing seed
-- [ ] T019 Add `generated_sequences_match_the_model` in `crates/kora-library/tests/sequences.rs`: 10,000 seeds of up to 200 actions, comparing after every action (SC-004); each story's actions join the generator as they land
+- [x] T009 [P] Add `FeedAddress::secured()` and make `equivalence_key()` public in `crates/kora-feed/src/address.rs` until T006 passes; `kora-feed` stays free of I/O (verified: `cargo test -p kora-feed --locked` passed, including `secured_addresses`)
+- [x] T010 [P] Define `ShowId` and `EpisodeId` (16 bytes) and the published types in `crates/kora-library/src/model.rs`: data-model.md `Show.id`, `Show.title`, `Show.description`, `Show.address`, `Show.previous_addresses`, `Show.podcast_guid`, `Show.last_refresh`, and `Episode.id`, `Episode.show`, `Episode.title`, `Episode.published`, `Episode.duration`, `Episode.chapters`, `Episode.audio address`, `Episode.keys`, `Episode.in_feed`, `Episode.feed_order`; failure reasons are categories plus an HTTP status, never text (verified: `cargo test -p kora-library --locked` passed. `ShowId` and `EpisodeId` are `kora-feed`'s 16-byte IDs, re-exported, so ADR-009 matching takes them directly)
+- [x] T011 [P] Define listening state and Up Next types in `crates/kora-library/src/model.rs`: data-model.md `Listening state.seek`, `Listening state.furthest`, `Listening state.played`, and `Up Next entry.episode`, `Up Next entry.member`, `Up Next entry.index`, kept apart from published types (FR-004) (verified: `cargo test -p kora-library --locked` passed)
+- [x] T012 Define ADR-013's operations and the batch in `crates/kora-library/src/change.rs`: data-model.md `Change and batch.Op` (subscription, progress, played and queue operations only), `Change and batch.Change` (`counter` plus `Op`), and `Change and batch.Batch` (changes plus published rows to write or delete) (verified: `cargo test -p kora-library --locked` passed)
+- [x] T013 Define the `LibraryStore` trait and its errors in `crates/kora-library/src/store.rs`, with the operations in [contracts/storage.md](contracts/storage.md) § Operations; errors are categories only (verified: `cargo test -p kora-library --locked` passed)
+- [x] T014 Implement `MemoryStore` in `crates/kora-library/src/memory.rs` until T007 passes: one `RwLock` over the data, a separate change mutex guarding nothing, `commit` alone takes the write lock, and a fault during `commit` makes every later call return `Unavailable` (research R2) (verified: `cargo test -p kora-library --all-features --locked` passed, including the store conformance suite and `memory::tests`)
+- [x] T015 Add a test-only store wrapper in `crates/kora-library/tests/common/failing_store.rs` that fails or panics on request, and run the conformance suite over it as well; no store that writes to disk exists anywhere (FR-010) (verified: the suite also runs over `FailingStore` as `failing_store_wrapper_itself`, a test of the wrapper only; 14 tests passed)
+- [x] T016 Implement the `Library` type's read-plan-commit skeleton in `crates/kora-library/src/lib.rs`: plan reads the store, builds one `Batch`, commits it; an action that changes nothing commits nothing; an action on a missing show or episode returns `NotFound` ([contracts/library-rules.md](contracts/library-rules.md) § Rules for every action) until T008 passes (verified: `cargo test -p kora-library --locked` passed)
+- [x] T017 [P] Implement title folding in `crates/kora-library/src/search.rs` (lowercase, compatibility decomposition, accents removed, whitespace collapsed) with `icu_normalizer`, used for both sorting and search (research R10) (verified: `search_folds_case_and_accents` passed)
+- [x] T018 Write the shared generated-sequence model in `crates/kora-library/tests/common/model.rs`: a separate, simple model written from [contracts/library-rules.md](contracts/library-rules.md)'s tables and ADR-013's rule table, plus a seeded action generator that prints a failing seed (verified: breaking the seek, `http` replacement, queue move, announced move and finishing rules each made `generated_sequences_match_the_model` fail and print the seed)
+- [x] T019 Add `generated_sequences_match_the_model` in `crates/kora-library/tests/sequences.rs`: 10,000 seeds of up to 200 actions, comparing after every action (SC-004); each story's actions join the generator as they land (verified: passed in about 3 s on 14 cores in debug. Every tenth seed runs up to 200 actions and the others up to 50, so the debug run stays at seconds; seeds run on all cores)
 - [ ] T020 Add `kora-library` and `getrandom` 0.4 to `crates/kora-ffi/Cargo.toml`, and an ID source in `crates/kora-ffi/src/library.rs` that draws 16 random bytes before a change is planned and maps a failure to `RandomnessUnavailable` with nothing changed (research R4)
 - [ ] T021 Add `NotFound`, `LibraryUnavailable`, `RandomnessUnavailable`, the four OPML errors and `OpmlTooLarge` to `KoraError` in `crates/kora-ffi/src/lib.rs`, each without text ([contracts/library-boundary.md](contracts/library-boundary.md) § Errors)
-- [ ] T022 Run `cargo test -p kora-library --locked`, `cargo test -p kora-feed --locked`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo fmt --all -- --check`
+- [x] T022 Run `cargo test -p kora-library --locked`, `cargo test -p kora-feed --locked`, `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo fmt --all -- --check` (verified: all four commands passed)
 
 **Checkpoint**: Types, operations, the store and its suite, folding, IDs and errors exist; stories can start.
 
@@ -102,14 +102,14 @@ confirm the library is empty.
 
 ### Tests for User Story 1
 
-- [ ] T023 [P] [US1] Write `equivalent_and_previous_addresses_are_one_show`, `shows_and_episodes_are_ordered` and `removing_a_show_removes_everything` in `crates/kora-library/tests/rules.rs` (FR-002, FR-005, FR-006)
+- [x] T023 [P] [US1] Write `equivalent_and_previous_addresses_are_one_show`, `shows_and_episodes_are_ordered` and `removing_a_show_removes_everything` in `crates/kora-library/tests/rules.rs` (FR-002, FR-005, FR-006) (verified: `cargo test -p kora-library --locked` passed)
 - [ ] T024 [P] [US1] Write `preview_allocates_nothing` and `Library` add, list and remove tests in `crates/kora-ffi/tests/library.rs`, including IDs of the wrong length returning `NotFound` and a fault during commit returning `LibraryUnavailable` afterwards
 
 ### Rust (PR 1)
 
-- [ ] T025 [US1] Implement add and remove in `crates/kora-library/src/lib.rs`: add returns the existing show for an equivalent current or previous address (data-model.md `Show.address`, `Show.previous_addresses`), otherwise adds the show with every audio episode, unplayed, as a `Subscribe` change; remove plans `Unsubscribe` and deletes the show, its episodes, their listening state and Up Next entries in one batch (D5)
-- [ ] T026 [US1] Implement show and episode queries in `crates/kora-library/src/lib.rs`: shows by folded title; episodes by data-model.md `Episode.published` newest first, undated last, then `Episode.feed_order`, then ID; derived status (`Unplayed`, `InProgress` from data-model.md Limits, in progress from, `Played`) and time left from data-model.md `Listening state.seek` and `Listening state.furthest`
-- [ ] T027 [US1] Add add and remove to the generator in `crates/kora-library/tests/common/model.rs`, then run T023 and T019
+- [x] T025 [US1] Implement add and remove in `crates/kora-library/src/lib.rs`: add returns the existing show for an equivalent current or previous address (data-model.md `Show.address`, `Show.previous_addresses`), otherwise adds the show with every audio episode, unplayed, as a `Subscribe` change; remove plans `Unsubscribe` and deletes the show, its episodes, their listening state and Up Next entries in one batch (D5) (verified: `cargo test -p kora-library --locked` passed)
+- [x] T026 [US1] Implement show and episode queries in `crates/kora-library/src/lib.rs`: shows by folded title; episodes by data-model.md `Episode.published` newest first, undated last, then `Episode.feed_order`, then ID; derived status (`Unplayed`, `InProgress` from data-model.md Limits, in progress from, `Played`) and time left from data-model.md `Listening state.seek` and `Listening state.furthest` (verified: `cargo test -p kora-library --locked` passed)
+- [x] T027 [US1] Add add and remove to the generator in `crates/kora-library/tests/common/model.rs`, then run T023 and T019 (verified: `generated_sequences_match_the_model` passed)
 
 ### Boundary (PR 2)
 
@@ -147,15 +147,15 @@ listening state, refresh, and compare identities and state.
 
 ### Tests for User Story 2
 
-- [ ] T042 [P] [US2] Write `refresh_never_touches_listening_state`, `refresh_fixtures_keep_identity_and_state` (every pair in `crates/kora-feed/tests/fixtures/refresh/`, with listening state set first), `unchanged_feed_writes_nothing`, `missing_episodes_stay_and_return`, `failed_refresh_changes_only_the_reason`, `late_refresh_cannot_restore_a_show` and `announced_address_table` in `crates/kora-library/tests/refresh.rs`, one case per row of [contracts/library-rules.md](contracts/library-rules.md) § Refresh (FR-004, FR-007, FR-012–FR-014, FR-016, SC-001)
+- [x] T042 [P] [US2] Write `refresh_never_touches_listening_state`, `refresh_fixtures_keep_identity_and_state` (every pair in `crates/kora-feed/tests/fixtures/refresh/`, with listening state set first), `unchanged_feed_writes_nothing`, `missing_episodes_stay_and_return`, `failed_refresh_changes_only_the_reason`, `late_refresh_cannot_restore_a_show` and `announced_address_table` in `crates/kora-library/tests/refresh.rs`, one case per row of [contracts/library-rules.md](contracts/library-rules.md) § Refresh (FR-004, FR-007, FR-012–FR-014, FR-016, SC-001) (verified: `cargo test -p kora-library --locked` passed, 7 tests in `tests/refresh.rs`)
 
 ### Rust (PR 1)
 
-- [ ] T043 [US2] Implement refresh requests in `crates/kora-library/src/refresh.rs`: data-model.md `Refresh request.show`, `Refresh request.url` (always the `secured()` form) and `Refresh request.kind`, valid only while the show exists and the address still applies
-- [ ] T044 [US2] Implement completion in `crates/kora-library/src/refresh.rs`: discard stale requests; record a failure in data-model.md `Show.last_refresh` and nothing else; otherwise match by ADR-009 through `kora-feed`'s identity rules (missing episodes take part), update published fields and data-model.md `Episode.keys` and `Episode.in_feed`, add unmatched entries unplayed and not queued, write only rows that differ, and replace an `http` address once its `https` form was read
-- [ ] T045 [US2] Implement announced moves in `crates/kora-library/src/refresh.rs`: one follow-up request for an unused announced address, the move kept with the old address in data-model.md `Show.previous_addresses` once it reads, ignored if another show uses it or it equals the current one, and at most one move per refresh
-- [ ] T046 [US2] Record data-model.md `Show.podcast_guid` from each readable feed without using it for matching (#105)
-- [ ] T047 [US2] Add refresh, failure and announced moves to the generator in `crates/kora-library/tests/common/model.rs`, then run T042 and T019
+- [x] T043 [US2] Implement refresh requests in `crates/kora-library/src/refresh.rs`: data-model.md `Refresh request.show`, `Refresh request.url` (always the `secured()` form) and `Refresh request.kind`, valid only while the show exists and the address still applies (verified: `cargo test -p kora-library --locked` passed)
+- [x] T044 [US2] Implement completion in `crates/kora-library/src/refresh.rs`: discard stale requests; record a failure in data-model.md `Show.last_refresh` and nothing else; otherwise match by ADR-009 through `kora-feed`'s identity rules (missing episodes take part), update published fields and data-model.md `Episode.keys` and `Episode.in_feed`, add unmatched entries unplayed and not queued, write only rows that differ, and replace an `http` address once its `https` form was read (verified: `cargo test -p kora-library --locked` passed)
+- [x] T045 [US2] Implement announced moves in `crates/kora-library/src/refresh.rs`: one follow-up request for an unused announced address, the move kept with the old address in data-model.md `Show.previous_addresses` once it reads, ignored if another show uses it or it equals the current one, and at most one move per refresh (verified: `cargo test -p kora-library --locked` passed)
+- [x] T046 [US2] Record data-model.md `Show.podcast_guid` from each readable feed without using it for matching (#105) (verified: `cargo test -p kora-library --locked` passed)
+- [x] T047 [US2] Add refresh, failure and announced moves to the generator in `crates/kora-library/tests/common/model.rs`, then run T042 and T019 (verified: `generated_sequences_match_the_model` passed)
 
 ### Boundary and KoraKit (PR 2)
 
@@ -191,13 +191,13 @@ counts, export, close kora, import the export, compare the lists.
 
 ### Tests for User Story 3
 
-- [ ] T060 [P] [US3] Write `import_adds_new_shows_only`, `bad_opml_changes_nothing`, `export_uses_current_titles_and_addresses`, `private_shows_are_left_out_by_default` and `pocket_casts_round_trip` in `crates/kora-library/tests/subscriptions.rs`, using `crates/kora-feed/tests/fixtures/opml/` (FR-019–FR-022, SC-002)
+- [x] T060 [P] [US3] Write `import_adds_new_shows_only`, `bad_opml_changes_nothing`, `export_uses_current_titles_and_addresses`, `private_shows_are_left_out_by_default` and `pocket_casts_round_trip` in `crates/kora-library/tests/subscriptions.rs`, using `crates/kora-feed/tests/fixtures/opml/` (FR-019–FR-022, SC-002) (verified: `cargo test -p kora-library --locked` passed, 5 tests in `tests/subscriptions.rs`)
 
 ### Rust (PR 1)
 
-- [ ] T061 [US3] Implement the import summary and import in `crates/kora-library/src/subscriptions.rs`: data-model.md `Import summary.new`, `Import summary.already_present` (in the library or repeated in the file) and `Import summary.skipped` with reasons, built from the bytes and never stored; import adds each new entry in file order with the file's title and `NeverRead` (data-model.md `Show.last_refresh`), leaving existing shows untouched
-- [ ] T062 [US3] Implement export in `crates/kora-library/src/subscriptions.rs`: shows by title with current title and address, private ones only when chosen, through `kora-feed`'s OPML writer
-- [ ] T063 [US3] Add import to the generator in `crates/kora-library/tests/common/model.rs`, then run T060 and T019
+- [x] T061 [US3] Implement the import summary and import in `crates/kora-library/src/subscriptions.rs`: data-model.md `Import summary.new`, `Import summary.already_present` (in the library or repeated in the file) and `Import summary.skipped` with reasons, built from the bytes and never stored; import adds each new entry in file order with the file's title and `NeverRead` (data-model.md `Show.last_refresh`), leaving existing shows untouched (verified: `cargo test -p kora-library --locked` passed)
+- [x] T062 [US3] Implement export in `crates/kora-library/src/subscriptions.rs`: shows by title with current title and address, private ones only when chosen, through `kora-feed`'s OPML writer (verified: `cargo test -p kora-library --locked` passed)
+- [x] T063 [US3] Add import to the generator in `crates/kora-library/tests/common/model.rs`, then run T060 and T019 (verified: `generated_sequences_match_the_model` passed)
 
 ### Boundary and KoraKit (PR 3)
 
@@ -231,14 +231,14 @@ touch, keyboard and VoiceOver, mark episodes played and unplayed, compare the or
 
 ### Tests for User Story 4
 
-- [ ] T077 [P] [US4] Write `queue_actions_table`, `played_actions_table`, `refresh_and_import_leave_up_next_alone` and `actions_produce_adr_013_operations` in `crates/kora-library/tests/rules.rs`, one case per row of [contracts/library-rules.md](contracts/library-rules.md) § Up Next and the played rows of § Played state and progress (FR-024–FR-026, FR-031)
+- [x] T077 [P] [US4] Write `queue_actions_table`, `played_actions_table`, `refresh_and_import_leave_up_next_alone` and `actions_produce_adr_013_operations` in `crates/kora-library/tests/rules.rs`, one case per row of [contracts/library-rules.md](contracts/library-rules.md) § Up Next and the played rows of § Played state and progress (FR-024–FR-026, FR-031) (verified: `cargo test -p kora-library --locked` passed)
 
 ### Rust (PR 1)
 
-- [ ] T078 [US4] Implement fractional index strings in `crates/kora-library/src/queue.rs` (ADR-013): insert first, insert last, and move before an entry or to the end changing only that entry's data-model.md `Up Next entry.index`
-- [ ] T079 [US4] Implement play next, add to end, move and remove in `crates/kora-library/src/queue.rs` as `QueueInsert`, `QueueMove` and `QueueRemove` (research R5), with at most one entry per episode (data-model.md `Up Next entry.episode`, `Up Next entry.member`) and order by index, then episode ID
-- [ ] T080 [US4] Implement mark played (`MarkPlayed`, then `QueueRemove` if queued) and mark unplayed (`MarkUnplayed`, then `Seek` to 0) in `crates/kora-library/src/listening.rs`, using data-model.md `Listening state.played` and `Listening state.seek`
-- [ ] T081 [US4] Add queue and played actions to the generator in `crates/kora-library/tests/common/model.rs`, then run T077 and T019
+- [x] T078 [US4] Implement fractional index strings in `crates/kora-library/src/queue.rs` (ADR-013): insert first, insert last, and move before an entry or to the end changing only that entry's data-model.md `Up Next entry.index` (verified: `cargo test -p kora-library --locked` passed, including `queue::tests`)
+- [x] T079 [US4] Implement play next, add to end, move and remove in `crates/kora-library/src/queue.rs` as `QueueInsert`, `QueueMove` and `QueueRemove` (research R5), with at most one entry per episode (data-model.md `Up Next entry.episode`, `Up Next entry.member`) and order by index, then episode ID (verified: `cargo test -p kora-library --locked` passed)
+- [x] T080 [US4] Implement mark played (`MarkPlayed`, then `QueueRemove` if queued) and mark unplayed (`MarkUnplayed`, then `Seek` to 0) in `crates/kora-library/src/listening.rs`, using data-model.md `Listening state.played` and `Listening state.seek` (verified: `cargo test -p kora-library --locked` passed)
+- [x] T081 [US4] Add queue and played actions to the generator in `crates/kora-library/tests/common/model.rs`, then run T077 and T019 (verified: `generated_sequences_match_the_model` passed)
 
 ### Boundary and KoraKit (PR 4)
 
@@ -266,12 +266,12 @@ compare position and played state; show the resulting states using test data.
 
 ### Tests for User Story 5
 
-- [ ] T088 [P] [US5] Write `progress_and_seek_table`, `finishing_rule_table` (60-minute episode finishes from 59:30, 4-minute from 3:48, unknown length never finishes) and `starting_a_played_episode_begins_again` in `crates/kora-library/tests/rules.rs` (FR-027–FR-029)
+- [x] T088 [P] [US5] Write `progress_and_seek_table`, `finishing_rule_table` (60-minute episode finishes from 59:30, 4-minute from 3:48, unknown length never finishes) and `starting_a_played_episode_begins_again` in `crates/kora-library/tests/rules.rs` (FR-027–FR-029) (verified: `cargo test -p kora-library --locked` passed)
 
 ### Rust (PR 1)
 
-- [ ] T089 [US5] Implement progress (`Advance`, keeping the furthest since the last seek), seek (`Seek` in either direction), stop, finish and start in `crates/kora-library/src/listening.rs`, using data-model.md `Listening state.seek`, `Listening state.furthest` and `Listening state.played`, and the finishing limit in data-model.md Limits (the shorter of 30 seconds and 5% of the length reported by the player)
-- [ ] T090 [US5] Add progress, seek, stop and start to the generator in `crates/kora-library/tests/common/model.rs`, then run T088 and T019
+- [x] T089 [US5] Implement progress (`Advance`, keeping the furthest since the last seek), seek (`Seek` in either direction), stop, finish and start in `crates/kora-library/src/listening.rs`, using data-model.md `Listening state.seek`, `Listening state.furthest` and `Listening state.played`, and the finishing limit in data-model.md Limits (the shorter of 30 seconds and 5% of the length reported by the player) (verified: `cargo test -p kora-library --locked` passed)
+- [x] T090 [US5] Add progress, seek, stop and start to the generator in `crates/kora-library/tests/common/model.rs`, then run T088 and T019 (verified: `generated_sequences_match_the_model` passed)
 - [ ] T091 [US5] Keep progress, seek, stop, finish and start unexported from `crates/kora-ffi/src/library.rs` until #79 (research R6), and add a check in `crates/kora-ffi/tests/boundary.rs` that the generated bindings have no such method
 
 ### Screens (PR 4)
@@ -292,11 +292,11 @@ titles with different capitals and accents and compare results.
 
 ### Tests for User Story 6
 
-- [ ] T094 [P] [US6] Write `search_folds_case_and_accents` in `crates/kora-library/tests/search.rs`: separate show and episode groups, at most 200 episodes with the total (data-model.md Limits, episodes listed in a search), and text of only spaces or symbols returning no error (FR-032)
+- [x] T094 [P] [US6] Write `search_folds_case_and_accents` in `crates/kora-library/tests/search.rs`: separate show and episode groups, at most 200 episodes with the total (data-model.md Limits, episodes listed in a search), and text of only spaces or symbols returning no error (FR-032) (verified: `cargo test -p kora-library --locked` passed)
 
 ### Rust (PR 1)
 
-- [ ] T095 [US6] Implement search in `crates/kora-library/src/search.rs` and `MemoryStore::search` in `crates/kora-library/src/memory.rs` as a folded substring match over show and episode titles, until T094 passes
+- [x] T095 [US6] Implement search in `crates/kora-library/src/search.rs` and `MemoryStore::search` in `crates/kora-library/src/memory.rs` as a folded substring match over show and episode titles, until T094 passes (verified: `cargo test -p kora-library --locked` passed)
 
 ### Boundary and KoraKit (PR 4)
 
