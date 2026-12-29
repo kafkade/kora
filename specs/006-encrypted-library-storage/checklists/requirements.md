@@ -35,9 +35,10 @@
   SQLite's temporary storage. These are the feature's subject and its accepted
   constraints (ADR-016, kafkade-core's Phase 1), not design choices this spec makes;
   how kora wires them is left to the plan.
-- No [NEEDS CLARIFICATION] markers. Four open choices are recorded as maintainer
-  decisions with recommendations: D1 replacing spec 004's Story 7, D2 Face ID, D3
-  what to offer when the library can't be opened, D4 SQLite's temporary storage.
+- No [NEEDS CLARIFICATION] markers. Three open choices are recorded as maintainer
+  decisions with recommendations: D1 replacing spec 004's Story 7, D2 Face ID, and
+  D3 what to offer when the library can't be opened. D4, SQLite's temporary
+  storage, is settled by kafkade-core v0.2.2.
 - Dependencies that gate shipping, not planning: spec 004 PR 1 and PR 2, #105
-  (FR-017), and kafkade-core#38 (D4).
+  (FR-017). kafkade-core#38 (D4) shipped in v0.2.2.
 - Items marked incomplete require spec updates before `/speckit-clarify` or `/speckit-plan`

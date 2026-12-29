@@ -8,7 +8,7 @@
 
 **Input**: User description: "#82 — feat(vault): encrypt private on-device library
 state and credentials", as kora's Phase 1 pilot of kafkade-core (kafkade-core#26),
-adopting its v0.2.1 release.
+adopting its v0.2.2 release.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -165,7 +165,7 @@ app switcher.
 #### Shared code
 
 - **FR-001**: kora MUST keep its library only through kafkade-core's shared storage
-  and keys, at the release the plan names (v0.2.1 or later), with the Standard key
+  and keys, at the release the plan names (v0.2.2 or later), with the Standard key
   policy (ADR-016). It MUST NOT contain its own encryption, key derivation or key
   storage code, or any unencrypted way to save the library, including in tests.
 - **FR-002**: The library MUST implement spec 004's storage boundary and pass its
@@ -215,7 +215,9 @@ app switcher.
 - **FR-015**: The iPhone app switcher's picture MUST NOT show library content. On the
   Mac, the window stays excluded from state restoration (spec 004). This settles the
   library part of #106; other system copies stay with #106.
-- **FR-016**: SQLite's temporary storage MUST NOT reach a file, as settled in D4.
+- **FR-016**: SQLite's temporary storage MUST stay in memory, as kafkade-core v0.2.2's
+  shared store sets and checks (D4). kora MUST NOT change it on a library's
+  connection, and MUST show the vault format's refusals L19 and L20 like any other.
 
 #### Prerequisites and evidence
 
@@ -259,7 +261,7 @@ app switcher.
 
 ## Assumptions
 
-- kafkade-core v0.2.1 (released 2026-12-29) provides safe creation and opening of an
+- kafkade-core v0.2.2 (released 2026-12-29) provides safe creation and opening of an
   encrypted library, keys and key headers, device-only Keychain items, file
   protection with backup exclusion, the app-switcher cover, and the shared checks.
   Any gap is reported upstream rather than built in kora (FR-001, FR-018).
@@ -297,8 +299,8 @@ app switcher.
 | Apps | Preview a show by address and save nothing | [PRODUCT.md](../../PRODUCT.md), spec 002 |
 | Library | Planned in memory only, behind a storage boundary; not built yet | spec 004 plan, branch `004-podcast-library` |
 | Encryption | None in kora. A development-only trust lab proved the design and is never linked by the apps | `crates/kora-trust-lab`, spec 003 |
-| Shared code | kafkade-core v0.2.1: `kafkade-crypt`, `kafkade-store`, `kafkade-testkit`, and the `KafkadeKit` Swift package (`KafkadeKeychain`, `KafkadeProtection`) | [kafkade-core v0.2.1](https://github.com/kafkade/kafkade-core/releases/tag/v0.2.1) |
-| Temporary files | `kafkade-store` doesn't yet check or set where SQLite keeps temporary data | kafkade-core#38 (open) |
+| Shared code | kafkade-core v0.2.2: `kafkade-crypt`, `kafkade-store`, `kafkade-testkit`, and the `KafkadeKit` Swift package (`KafkadeKeychain`, `KafkadeProtection`) | [kafkade-core v0.2.2](https://github.com/kafkade/kafkade-core/releases/tag/v0.2.2) |
+| Temporary files | Since v0.2.2, `kafkade-store` keeps SQLite's temporary storage in memory on every connection it opens and refuses database code that can't (vault format L19, L20) | kafkade-core#38 (closed 2026-12-29) |
 | Other pilots | rook adopted v0.2.0 (merged) and is adopting v0.2.1 | rook#157, rook#158 |
 | Identity across devices | Unsettled; must be settled before any build saves (spec 004 FR-041) | #105 (open) |
 
@@ -372,7 +374,8 @@ shared store refuses or sets in-memory temporary storage.
   shared store does it.
 - **Recommendation**: A if #38 is released before kora's plan is accepted; otherwise
   B, reported upstream (FR-018).
-- **Status**: Open
+- **Status**: Settled 2026-12-29: A. kafkade-core#38 shipped in v0.2.2, and the
+  maintainer asked kora to adopt v0.2.2.
 
 ## Approval
 
