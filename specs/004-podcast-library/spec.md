@@ -1,7 +1,6 @@
 # Feature Specification: Podcast library, Up Next and resume
 
-**Feature Branch**: None. Spec Kit's Git extension is not installed; the maintainer
-chooses any branch.
+**Feature Branch**: `004-podcast-library`
 
 **Created**: 2026-12-25
 

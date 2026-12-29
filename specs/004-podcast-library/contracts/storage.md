@@ -1,7 +1,7 @@
 # Contract: storage boundary
 
 `LibraryStore` is the only way library data is read or changed
-([ADR-016](../../../docs/adr/016-library-core-and-storage-boundary.md)). Names are
+([ADR-017](../../../docs/adr/017-library-core-and-storage-boundary.md)). Names are
 planned; the guarantees are the contract.
 
 ## Operations

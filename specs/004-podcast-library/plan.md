@@ -1,7 +1,6 @@
 # Implementation Plan: Podcast library, Up Next and resume
 
-**Branch**: None. Spec Kit's Git extension is not installed; the maintainer
-chooses any branch. | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md)
+**Branch**: `004-podcast-library` | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md)
 
 **Input**: Feature specification from `specs/004-podcast-library/spec.md`
 (accepted 2026-12-25, decisions D1-D11 as option A)
@@ -15,7 +14,7 @@ changing its rules or screens:
   played state, resume and search. It reaches data only through a storage trait. Its
   one implementation keeps everything in memory.
 - **Boundary**: `kora-ffi` gains one stateful object, `Library`. Spec 002 allowed only
-  stateless exports, so this needs a new decision, ADR-016.
+  stateless exports, so this needs a new decision, ADR-017.
 - **Apps**: the preview becomes "Add a show". Library, show, import, export, Up Next
   and search screens follow, with a permanent note that nothing is saved.
 - **Checks**: guards against any way to save, and a scan of the app's storage after
@@ -60,11 +59,11 @@ sheets on each app, 4 pull requests
 
 | Principle | Check | Pre-research | Post-design |
 | --- | --- | --- | --- |
-| I. AGENTS.md: Non-negotiable boundaries | Rust owns rules and state; Swift owns screens, network and files. `kora-feed` stays pure. No plaintext library. OPML is the explicit exception. Private addresses are credentials. The trust lab and legacy never reach the apps. | Pass | Pass: [ADR-016](../../docs/adr/016-library-core-and-storage-boundary.md), [R9](research.md#r9-import-and-export-files), [R11](research.md#r11-proving-nothing-is-written) |
+| I. AGENTS.md: Non-negotiable boundaries | Rust owns rules and state; Swift owns screens, network and files. `kora-feed` stays pure. No plaintext library. OPML is the explicit exception. Private addresses are credentials. The trust lab and legacy never reach the apps. | Pass | Pass: [ADR-017](../../docs/adr/017-library-core-and-storage-boundary.md), [R9](research.md#r9-import-and-export-files), [R11](research.md#r11-proving-nothing-is-written) |
 | I. AGENTS.md: Changes and checks | Typed boundary, table-driven tests, documented checks, existing CI jobs | Pass | Pass: the new checks run inside existing commands and jobs |
-| I. AGENTS.md: Git and remote policy | Read-only Git | Pass | Pass: `setup-plan.sh` printed a branch name and created none |
+| I. AGENTS.md: Git Policy | Agents stage and propose commits; the maintainer commits and merges | Pass | Pass: the feature lives on `004-podcast-library` |
 | II. Product truth and scope | R-02, R-03, R-06, N-03; parts of R-10, N-01, N-02, N-04. Artwork and automatic refresh stay out. | Pass | Pass: neither is assumed to be in the alpha (#107, #108) |
-| III. Approval gates | Spec accepted 2026-12-25; plan, ADR-016, tasks and implementation separately | Pass | Pass |
+| III. Approval gates | Spec accepted 2026-12-25; plan, ADR-017, tasks and implementation separately | Pass | Pass |
 | IV. Evidence over claims | Every FR and SC has a named check. Stage 2 rows are Blocked. | Pass | Pass |
 | V. Git and tracker boundaries | Issues only when asked | Pass | Pass: the maintainer asked for the gaps found as issues; #105 to #108 were created |
 | VI. Specs are not releases | `Unreleased` changelog entries only | Pass | Pass |
@@ -103,7 +102,7 @@ specs/004-podcast-library/
 │   └── screens.md           # places, actions, wording, files
 ├── checklists/requirements.md
 └── tasks.md                 # /speckit-tasks, not created here
-docs/adr/016-library-core-and-storage-boundary.md   # Proposed with this plan
+docs/adr/017-library-core-and-storage-boundary.md   # Proposed with this plan
 ```
 
 ### Source Code (repository root)
@@ -149,14 +148,15 @@ parser. The Apple layout from spec 002 is unchanged.
 
 | PR | Content | Done when |
 | --- | --- | --- |
-| 1 | `kora-library` with every Stage 1 rule, the store and its suite, guard changes, ADR-016 | Rust checks pass. No app change |
+| 1 | `kora-library` with every Stage 1 rule, the store and its suite, guard changes, ADR-017 | Rust checks pass. No app change |
 | 2 | `Library` object; add, browse, remove, refresh; the notice; `http` handling; storage scan; test support | Stories 1 and 2 pass on both apps |
 | 3 | Import and export; the notice's export link | Story 3 passes. #77 is ready for the maintainer to close |
 | 4 | Tabs and sidebar entry for Up Next, played state, progress display, search | Stories 4 to 6 pass. Stage 1 done; #78 stays open |
 | 5 | Saving (Stage 2) | Planned later, in a revision |
 
-**Stage 2 can be planned when** `kafkade-core` has a release and #82 resumes, the
-licence change is done (#104), identities across devices are settled
+**Stage 2 can be planned when** #82 resumes on `kafkade-core`'s shared vault format
+([ADR-016](../../docs/adr/016-shared-vault-format.md); released as v0.2.1 on 2026-12-29), #104's remaining
+document updates are done (the licence change itself landed in #111), identities across devices are settled
 ([#105](https://github.com/kafkade/kora/issues/105)), and the app switcher picture is
 decided ([#106](https://github.com/kafkade/kora/issues/106)). It adds an encrypted
 `LibraryStore` that passes the same suite, removes the notice, and runs SC-009 to
@@ -173,7 +173,7 @@ principle.
 
 ## Architecture decisions
 
-- [ADR-016](../../docs/adr/016-library-core-and-storage-boundary.md) (Proposed): the
+- [ADR-017](../../docs/adr/017-library-core-and-storage-boundary.md) (Proposed): the
   library rules live in `kora-library` over one storage trait, exposed as one stateful
   object whose changes are planned first and committed whole.
 - ADR-009 and ADR-013 are used as they are. #105 may amend them before Stage 2.
@@ -274,6 +274,29 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 
 <!-- Append approved changes to the plan here instead of rewriting it. -->
 
+### Reconciliation before acceptance (2026-12-28, agent; not an approval)
+
+`main` moved on after this plan was drafted. Changed to match, with no change to
+the design:
+
+1. The library decision is now **ADR-017**
+   (`docs/adr/017-library-core-and-storage-boundary.md`): `main` accepted a
+   different ADR-016, the shared kafkade vault format, on 2026-12-26.
+2. Stage 2's prerequisites name the shared vault format (ADR-016) and say what is
+   left of #104: its licence item landed in #111 and its release-contract item in
+   spec 005; the other document updates are still open.
+3. The branch is `004-podcast-library`, and the constitution row checks the Git
+   Policy that replaced "Git and remote policy" (#112). The spec's branch line was
+   updated to match; nothing else in the accepted spec changed.
+
+Before implementing, merge `main` into `004-podcast-library`. `docs/adr/README.md`
+will conflict: keep both the ADR-016 (shared vault format) and ADR-017 rows.
+
+### Revision 1 (accepted 2026-12-28)
+
+The maintainer reported that `kafkade-core` has a release (v0.2.1), so Stage 2's
+prerequisite now names it; #82 must still resume. No change to Stage 1.
+
 ## Approval
 
 <!--
@@ -283,3 +306,5 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 
 | Date | Gate | Decision |
 | --- | --- | --- |
+| 2026-12-28 | Plan | Accepted by the maintainer, as reconciled on 2026-12-28 (see Revisions). ADR-017 stays Proposed until accepted separately. Tasks and implementation not yet authorized. |
+| 2026-12-28 | ADR-017 | Accepted by the maintainer, with Revision 1 (kafkade-core v0.2.1 released). Tasks and implementation not yet authorized. |

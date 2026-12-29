@@ -2,7 +2,7 @@
 
 Extends [spec 002's `kora-ffi` contract](../../002-apple-foundation/contracts/kora-ffi.md).
 Its rules stay, except that one object, `Library`, now holds state
-([ADR-016](../../../docs/adr/016-library-core-and-storage-boundary.md)).
+([ADR-017](../../../docs/adr/017-library-core-and-storage-boundary.md)).
 
 ## Rules
 

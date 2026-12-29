@@ -1,9 +1,11 @@
-# ADR-016: Library core and storage boundary
+# ADR-017: Library core and storage boundary
 
 ## Status
 
-Proposed 2026-12-25 with the
-[spec 004 plan](../../specs/004-podcast-library/plan.md). Amends one rule of
+Accepted 2026-12-28 by the maintainer, with the
+[spec 004 plan](../../specs/004-podcast-library/plan.md); proposed 2026-12-25.
+kafkade-core has since released v0.2.1, the shared storage that Stage 2 (#82)
+builds on. Amends one rule of
 [ADR-010](010-apple-app-foundation.md): "exports hold no state between calls".
 
 ## Context

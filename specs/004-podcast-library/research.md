@@ -7,10 +7,10 @@ Decisions behind the [plan](plan.md). "Probed" means run on the maintainer's Mac
 
 - **Decision**: A new crate, `kora-library`, over a `LibraryStore` trait, with an
   in-memory store. `kora-ffi` exposes it as one `Library` object
-  ([ADR-016](../../docs/adr/016-library-core-and-storage-boundary.md)).
+  ([ADR-017](../../docs/adr/017-library-core-and-storage-boundary.md)).
 - **Rationale**: The rules stay testable without Apple tools and survive the change
   of storage. `kora-feed` may not hold listening state.
-- **Alternatives considered**: See ADR-016.
+- **Alternatives considered**: See ADR-017.
 
 ## R2: Faults with state
 

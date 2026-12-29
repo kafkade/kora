@@ -25,4 +25,4 @@ understand why things are built the way they are.
 | [ADR-013](013-merge-rules-tombstones-and-deletion.md) | Merge rules, tombstones and deletion | Accepted; device evidence pending |
 | [ADR-014](014-vault-data-protection-level.md) | Data protection level for the vault | Accepted; measurement pending |
 | [ADR-015](015-listening-privacy-and-sharing.md) | Listening privacy and the share contract | Accepted; device evidence pending |
-| [ADR-016](016-library-core-and-storage-boundary.md) | Library core and storage boundary | Proposed |
+| [ADR-017](017-library-core-and-storage-boundary.md) | Library core and storage boundary | Accepted; implementation pending |
