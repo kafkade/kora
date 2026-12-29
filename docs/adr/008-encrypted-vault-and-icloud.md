@@ -6,6 +6,10 @@ Accepted requirements and ownership. Crypto/storage algorithms, key policy and
 sync protocol are **not selected or implemented**. A blocking trust-design spike
 must prove the design before implementation/release claims.
 
+Since selected: the spike (spec 003) proved the design, and ADRs 011–016 record
+the storage, cryptography, key, merge and shared vault format decisions. None
+of it is implemented in the apps yet.
+
 ## Context
 
 A private podcast library includes subscriptions, listening activity and possibly
@@ -46,7 +50,7 @@ be tested for the agreed playback state; macOS permissions are not disk
 encryption and FileVault is user-controlled. Readable audio/embedded tags and a
 compromised unlocked device remain outside the vault's confidentiality promise.
 
-Portable subscription OPML is a deliberate plaintext exception. Warn and require
+Portable subscription OPML is the only plaintext exception. Warn and require
 an informed choice for private credential-bearing URLs. It is not a full encrypted
 backup and must not silently disclose secrets.
 
@@ -74,6 +78,12 @@ still to come, and a contradicting result reopens the ADR concerned:
   level.
 - [ADR-015](015-listening-privacy-and-sharing.md): listening privacy and the
   share contract.
+
+On 2026-12-26 the maintainer accepted
+[ADR-016](016-shared-vault-format.md): kora adopts the shared kafkade vault
+format, which replaces the record format, backup and recovery key in ADR-011
+and ADR-012 and keeps the sync key out of iCloud Keychain unless the listener
+turns that on.
 
 The [threat model](../trust/threat-model.md) states what these protect and
 where protection stops.

@@ -18,7 +18,9 @@
     // template addenda are fragments that start with `{CORE_TEMPLATE}`, so
     // they can't pass on their own; the documents generated from them are
     // linted. Authored specs/ and .specify/ files are linted.
-    ".specify/presets/**"
+    ".specify/presets/**",
+    // Spec Kit's Git extension, installed verbatim by `specify extension add`.
+    ".specify/extensions/**"
   ],
   "config": {
     "default": true,

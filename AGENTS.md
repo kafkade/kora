@@ -25,9 +25,16 @@ working because a document, shell or parser test exists.
   outside alpha CI/Dependabot. Never import it into the active graph.
 - No kora account, telemetry, tracking, sponsored discovery or private-data logs.
   Work locally/offline wherever possible. Treat private feed URLs as credentials.
-- Private working state, sync and normal backups require app-level encryption.
-  Do not invent crypto, silently fall back to plaintext or replace a missing-key
-  vault. OPML is an explicit plaintext exception; audio has OS protection only.
+- Private working state, sync and every backup require app-level encryption,
+  always on with no setting to turn it off. Do not invent crypto, silently fall
+  back to plaintext or replace a missing-key vault. OPML is the only plaintext
+  exception: an unencrypted copy the listener explicitly chooses, after a
+  warning. Audio has OS protection only.
+- Storage, keys, recovery, backup and sync follow the shared
+  [kafkade vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md)
+  ([ADR-016](docs/adr/016-shared-vault-format.md)). Its crypto, Keychain,
+  backup and sync code isn't built yet; link to the format instead of copying
+  it.
 - Do not port CLI DSP/CPAL into Apple playback by default. Any remaining legacy
   audio callback still forbids allocations, blocking I/O, locks and logging.
 - CarPlay/Watch, music/radio/TUI, custom DSP, historical-state migration and CLI/
@@ -60,6 +67,14 @@ Keep Cargo.lock tracked and package publication disabled. Rust is pinned in
 Add real Apple checks when targets exist; include every required job in **CI
 Pass**, never rename that aggregate without matching infrastructure. Do not
 restore archived release workflows or run the archived release helper.
+
+kora is licensed AGPL-3.0-only, with the names policy in
+[TRADEMARKS.md](TRADEMARKS.md), following kafkade-core's
+[licensing decision](https://github.com/kafkade/kafkade-core/blob/main/docs/licensing.md).
+Rust dependencies must pass `deny.toml`'s licence allow-list; a Swift or binary
+dependency, or new MPL-2.0 crate, needs its licence checked by hand. Material
+from elsewhere keeps its own terms and is listed in
+[THIRD_PARTY.md](THIRD_PARTY.md). Outside code isn't accepted yet.
 
 The workflow guard deliberately rejects any `tags:` key, including non-publishing
 metadata uses. Such an addition requires an explicit policy review.
@@ -98,13 +113,19 @@ implementation. Record an approval in an artifact's Approval table only when the
 maintainer states it. Optional `/speckit-clarify`, `/speckit-analyze` and
 `/speckit-checklist` runs do not replace approval.
 
-Spec Kit's Git extension is not installed; do not install it. Do not edit
-generated files under `.specify/` or `.claude/skills/` by hand; change the preset
-in agentkit and update it with `specify preset update`. Spec Kit's scripts need a
-Python with PyYAML: if a command reports that PyYAML is required, set
-`SPECKIT_PYTHON_EXECUTABLE` as the preset README describes rather than installing
-packages into the system Python. Specs use sanitized fixtures only, never private
-feeds, libraries or keys.
+Each Spec Kit feature lives on its own branch. `/speckit-specify` creates it
+through Spec Kit's Git extension, from the default branch, with the same
+`NNN-short-name` as its spec directory. Use `/speckit-kafkade-switch` to move
+between features: it stashes unfinished work under the branch's name, switches,
+fast-forwards, restores that branch's stash, and points `.specify/feature.json`,
+which Git ignores, at the branch's spec. The preset replaces the extension's
+auto-commit with `/speckit-git-commit`, which stages the work and proposes a
+commit without making it. Do not edit generated files under `.specify/` or
+`.claude/skills/` by hand; change the preset in agentkit and update it with
+`specify preset update`. Spec Kit's scripts need a Python with PyYAML: if a
+command reports that PyYAML is required, set `SPECKIT_PYTHON_EXECUTABLE` as the
+preset README describes rather than installing packages into the system Python.
+Specs use sanitized fixtures only, never private feeds, libraries or keys.
 
 ## Specs and releases
 
@@ -120,18 +141,37 @@ from what accumulated:
 - From 1.0: Semantic Versioning, with incompatible changes as major.
 
 Release notes name the specs they include and call out persisted format changes
-that older builds can't read. Planned persisted formats (the encrypted vault
-schema, backup archive and sync record versions; see ADR-008) will carry their
-own version numbers, independent of the app version.
+that older builds can't read. Planned persisted formats will carry their own
+version numbers, independent of the app version: the shared vault format's
+records, keys and backup archive
+([its versions](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#versions),
+ADR-016) and kora's own data version.
 
-## Git and remote policy
+## Git Policy
 
-Agents never commit, push, tag, amend, rebase, merge, reset, cherry-pick or revert;
-never create/delete branches, use worktrees, stash, or create/manage pull requests.
-Use read-only Git commands. The maintainer reviews, commits and submits changes.
-Do not discard another contributor's edits. Never stage secrets or read secret
-values to perform documentation/configuration work.
+**Agents never create a commit; the maintainer makes every one.** Within
+that rule, agents may:
 
-GitHub issue/milestone/label changes need explicit task authorization. An authorized
-planning update is not permission to publish code, apply infrastructure, alter
-signing/credentials or close an implementation issue without acceptance evidence.
+- read Git state, and `git fetch`;
+- stage with `git add`;
+- create and switch branches with `git switch`, `/speckit-specify`, and
+  `/speckit-kafkade-switch`;
+- `git stash push` with a message, and `git stash pop` or `git stash apply`;
+- update with `git pull --ff-only`;
+- push a feature branch the maintainer has committed to, with
+  `git push -u origin <branch>` the first time.
+
+Agents never commit or amend, merge, rebase, cherry-pick, revert, reset,
+restore or check out files over changes, clean, tag, drop or clear stashes,
+delete branches, force-push, push the default branch, or use worktrees. They
+don't create or change pull requests, issues, milestones, or labels unless the
+maintainer asks. An authorized planning update is not permission to publish
+code, apply infrastructure, alter signing/credentials or close an
+implementation issue without acceptance evidence. Do not discard another
+contributor's edits. Never stage secrets or read secret values to perform
+documentation/configuration work.
+
+After each change, stage it and propose a commit as `/speckit-git-commit`
+describes: show the staged files and a ready `git commit -m '…'` command with
+a message in this repository's commit style, then stop. The maintainer
+reviews, edits, and runs it.

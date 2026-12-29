@@ -293,17 +293,17 @@ follow the [quickstart](quickstart.md) and stay Blocked until run.
 | FR-008 | Key lifecycle review; device check that no key file exists in the container | Pass (iOS simulator); device Blocked | Harness: DLK bytes, raw or hex, found in 0 of 8 container files; the key check holds only a tag (plan Revisions 1) |
 | FR-009 | Locked-playback measurements per level (device) | Blocked | Locked-playback experiment built (iOS/LockedPlayback.swift); needs a physical iPhone with a passcode |
 | FR-010 | `cargo test -p kora-trust-lab keys_rotation_keeps_old_versions_readable` | Pass (host) | `keys_rotation_keeps_old_versions_readable`, `keys_rollback_refused` (plan Revisions 2) |
-| FR-011 | Lifecycle "second device" rows (device + iCloud) | Blocked | Lifecycle screen ready; needs iCloud and the maintainer's devices |
-| FR-012 | Lifecycle "remove a device" row, with the iCloud Keychain precondition | Pass (host); device Blocked | `keys_removal_rotates` (rotation, rewritten envelope, AlsoRemoveFromAppleAccount notice, removal final); lifecycle row Blocked |
-| FR-013 | Lifecycle sign-out, account switch, keychain off, reinstall and OS-backup rows | Blocked | Keychain behaviour experiment ready; simulator shows the DLK as device-only AfterFirstUnlock |
-| FR-014 | `cargo test -p kora-trust-lab keys_recovery_envelope`; lifecycle "lose every device" rows | Pass (host); device Blocked | `keys_recovery_envelope`, `keys_wrong_recovery_key` (plan Revisions 3, 4) |
-| FR-015 | Lifecycle walk-through on iPhone and Mac | Blocked | Needs a paid team, the container and the maintainer's devices |
+| FR-011 | Lifecycle "second device" rows (device + iCloud) | Withdrawn (Revision 6) | Lifecycle screen ready; needs iCloud and the maintainer's devices |
+| FR-012 | Lifecycle "remove a device" row, with the iCloud Keychain precondition | Pass (host); device Blocked | `keys_removal_rotates` (rotation, rewritten envelope, AlsoRemoveFromAppleAccount notice, removal final); lifecycle row Withdrawn (Revision 6) |
+| FR-013 | Lifecycle sign-out, account switch, keychain off, reinstall and OS-backup rows | Withdrawn (Revision 6) | Keychain behaviour experiment ready; simulator shows the DLK as device-only AfterFirstUnlock |
+| FR-014 | `cargo test -p kora-trust-lab keys_recovery_envelope`; lifecycle "lose every device" rows | Pass (host); device Withdrawn (Revision 6) | `keys_recovery_envelope`, `keys_wrong_recovery_key` (plan Revisions 3, 4) |
+| FR-015 | Lifecycle walk-through on iPhone and Mac | Withdrawn (Revision 6) | Needs a paid team, the container and the maintainer's devices |
 | FR-016 | `cargo test -p kora-trust-lab merge_simulator` | Pass | `merge_simulator`: 10,000 seeded runs, 0 failures; a mutation of the seek rule fails at seed 5 |
 | FR-017 | `cargo test -p kora-trust-lab merge_rules_progress`, `merge_rules_played`, `merge_rules_no_autoplay` | Pass | `merge_rules_progress`, `merge_rules_played`, `merge_rules_no_autoplay` |
 | FR-018 | `cargo test -p kora-trust-lab merge_rules_ignore_wall_time` (skewed clocks) | Pass | `merge_rules_ignore_wall_time` (±3 days of skew) |
 | FR-019 | `cargo test -p kora-trust-lab merge_horizon_snapshot` | Pass | `merge_horizon_snapshot`; record sizes in ADR-013 |
-| FR-020 | Deletion matrix runs (device + iCloud) | Pass (host); iCloud Blocked | `deletion_*` (4 tests); deletion matrix screen ready |
-| FR-021 | `cargo test -p kora-trust-lab envelope_` (padding buckets, tamper, swap, truncation, rollback); record inspection (SC-006) | Pass (host); records Blocked | `envelope_*` 12 passed (buckets, tamper, swap, truncation, unknown format, rollback, bad length or padding) |
+| FR-020 | Deletion matrix runs (device + iCloud) | Pass (host); device Blocked; iCloud Withdrawn (Revision 6) | `deletion_*` (4 tests); deletion matrix screen ready |
+| FR-021 | `cargo test -p kora-trust-lab envelope_` (padding buckets, tamper, swap, truncation, rollback); record inspection (SC-006) | Pass (host); records Withdrawn (Revision 6) | `envelope_*` 12 passed (buckets, tamper, swap, truncation, unknown format, rollback, bad length or padding) |
 | FR-022 | ADRs 011-015 present; ADR-008 links them | Pass | ADRs 011-015 present (Proposed) with Evidence sections; ADR-008 links them |
 | FR-023 | Guard rule and test; Release symbol scan in `apple.py test` | Pass | Guard rule plus `test_lab_stays_out_of_shipped_packages`; `apple.py test` Release checks: no lab symbols in Kora or KoraMac; negative check failed as expected |
 | FR-024 | Network audit (SC-010); review that no Swift or Rust code sends listening data | Pass (review); audit Blocked | Source review found no networking but CloudKit and no logging (T052); network audit Blocked |
@@ -315,8 +315,8 @@ follow the [quickstart](quickstart.md) and stay Blocked until run.
 | SC-002 | Quickstart step 1 on iPhone and Mac | Pass (iOS simulator); device Blocked | Simulator crash and relaunch: 0 matches in 26 container paths and in trust_scan.py |
 | SC-003 | `vault_*` tests plus quickstart step 2 | Pass (host, iOS simulator) | 0 replacement vaults, 0 plaintext copies, bytes unchanged in every case |
 | SC-004 | `merge_simulator` (at least 10,000 runs, 0 failures) | Pass | 10,000 runs, 0 failures (`merge_simulator`) |
-| SC-005 | Quickstart step 4 | Blocked | Needs iCloud |
-| SC-006 | Quickstart step 5 | Blocked | Needs iCloud |
+| SC-005 | Quickstart step 4 | Withdrawn (Revision 6) | Needs iCloud |
+| SC-006 | Quickstart step 5 | Withdrawn (Revision 6) | Needs iCloud |
 | SC-007 | Quickstart step 3 | Blocked | Needs a physical iPhone |
 | SC-008 | Maintainer accepts or rejects ADRs 011-015 | Pass | All five accepted by the maintainer on 2026-12-25 (ADR-014 ahead of its device measurements) |
 | SC-009 | `share_*` tests plus quickstart step 6 | Pass (host, simulator); device Blocked | `share_*` and the harness share cases |
@@ -360,6 +360,23 @@ item 4 changes an approved choice.
    one-type change (same API; identities start `AGE-SECRET-KEY-PQ-1`).
    `RecoveryKey` and `wrap_root` now use `age::pq`; classic X25519 identities
    are refused, and the envelope pads to the 2 KiB bucket (2,093 bytes).
+5. **Shared kafkade vault format** (accepted 2026-12-26, not implemented).
+   [ADR-016](../../docs/adr/016-shared-vault-format.md) moves kora to the
+   [shared vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md).
+   It replaces the sync record contract's envelope, the vault key check, the
+   recovery envelope and the backup key, and changes D1 C: the root key stays
+   on the device unless the listener turns on iCloud Keychain, and a second
+   device joins with the recovery code or a device QR code. The lab keeps its
+   own formats as prototype evidence.
+6. **Device tasks that test the replaced format are withdrawn** (2026-12-26,
+   not implemented). The maintainer kept only the experiments that agree with
+   the shared vault format. Withdrawn: T034 to T037 (kora's own CloudKit zone
+   and random record names, and the key walk-through with a root key synced by
+   default) and T044 (inspecting kora's own records). T045 and T046 keep only
+   their on-device rows. Kept: T028 and T029 (the library at rest, file
+   protection and memory), T050 (sharing), T051 (network audit, without the
+   withdrawn sync steps) and T060. The shared format's sync, key changes and
+   record inspection are proved in kafkade-core's Phase 3.
 
 ## Approval
 
@@ -373,3 +390,5 @@ item 4 changes an approved choice.
 | 2026-12-19 | Plan | Accepted by the maintainer, including the policy changes listed under Constitution Check (the `kora-trust-lab` guard rules and dependencies, `deny.toml` exceptions judged for kora, the FR-012 revision) and the sibling-review additions, with D1 C kept. ADRs 011-015 stay Proposed until the maintainer accepts them explicitly. Tasks and implementation not yet authorized. |
 | 2026-12-19 | Implementation | Tasks accepted and implementation authorized by the maintainer (`/speckit-implement`). Device and iCloud tasks stay Blocked until the maintainer runs them. |
 | 2026-12-25 | ADRs and Revisions | ADRs 011-015 accepted by the maintainer, ADR-014 ahead of its device measurements; plan Revisions 1-4 accepted, with Revision 4 (post-quantum recovery key) implemented. Device runs that need the developer team are deferred until the maintainer's enrollment is ready. |
+| 2026-12-26 | Revision 5 | ADR-016 accepted by the maintainer: kora adopts the shared kafkade vault format, partly superseding ADRs 011 and 012 and amending ADR-014. |
+| 2026-12-26 | Revision 6 | Accepted by the maintainer: keep only the device tests that agree with the shared vault format. |

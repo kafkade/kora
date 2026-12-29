@@ -2,14 +2,28 @@
   "schema_version": "1.0",
   "presets": {
     "kafkade": {
-      "version": "1.2.1",
+      "version": "1.4.0",
       "source": "local",
-      "manifest_hash": "sha256:7bf58da903e2033cdf576646154895e8d969a674edb3ea112e0a26b6581bb885",
+      "manifest_hash": "sha256:dc23418b8b26a68f1dfa81fa6da84b5b871ea126a8b0afb013b72b3bf3d8267d",
       "enabled": true,
       "priority": 10,
-      "registered_commands": {},
-      "registered_skills": {},
-      "installed_at": "2026-12-17T03:53:20.718783+00:00"
+      "registered_commands": {
+        "claude": [
+          "speckit.specify",
+          "speckit.git.commit",
+          "speckit.git.initialize",
+          "speckit.kafkade.switch"
+        ]
+      },
+      "registered_skills": {
+        "claude": [
+          "speckit-specify",
+          "speckit-git-commit",
+          "speckit-git-initialize",
+          "speckit-kafkade-switch"
+        ]
+      },
+      "installed_at": "2026-12-27T22:27:31.986213+00:00"
     }
   }
 }

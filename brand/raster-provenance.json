@@ -2,40 +2,40 @@
   "kind": "Raster exports from the approved app-owned vector geometry",
   "renderer": "rsvg-convert version 2.63.4",
   "generator": "build.py",
-  "generator_sha256": "944462eb4c48dd1706149443dbe5b270cd574a0d5667cb3a2a46eb893c23f52a",
+  "generator_sha256": "960f0895f6a981f98c70cc4bcbb1025b8e30d2fbf648189129a3732f209e5e4a",
   "dependency_manifest": "requirements.txt",
   "dependency_manifest_sha256": "e5dc40078aa0217e6c2363db0b9c3b64eddc0933747416901560ed2fa604afa4",
   "concept_history": "https://github.com/kafkade/brand/tree/main/explorations/kora",
   "exports": [
     {
       "svg": "assets/app-icon/kora-appicon-light-1024.svg",
-      "svg_sha256": "130c6fc5c43c0c7cba6ddad3c59d0823043f0bd3ddfce820c5764e2ac5d419eb",
+      "svg_sha256": "90e4da142632bc828d17318e02291c095fbac8250de1c020a017c1cbd3b83c66",
       "png": "assets/app-icon/kora-appicon-light-1024.png",
-      "png_sha256": "a8a1df6d492fcaf8b22bf3d64ec1076c302a83957337bbe1b332b3eca130d755",
+      "png_sha256": "55b4920fe41894c994cb24b42e210795eef4ee64ee1240dd1d4a2202df43cab9",
       "width": 1024,
       "height": 1024
     },
     {
       "svg": "assets/app-icon/kora-appicon-dark-1024.svg",
-      "svg_sha256": "6aba00d3f172f5262a56994af60ffdada8a6cf8f5a4ba9748394e992d83de152",
+      "svg_sha256": "f878cc550b7e4f1e343caa725946af083fe87a5198e8a517113b6e59ea88ff61",
       "png": "assets/app-icon/kora-appicon-dark-1024.png",
-      "png_sha256": "afa57ce8d74eb65eca29afc094fc109cd7a6791dc43eabe3761a0ba19f58df3c",
+      "png_sha256": "990e998ece16a95a1ca3b7e7385b5c38dbe21ec68ad42e823b447fa5a14961bd",
       "width": 1024,
       "height": 1024
     },
     {
       "svg": "assets/app-icon/kora-appicon-tinted-1024.svg",
-      "svg_sha256": "cb1079b1c41087c4ee5cc20e43bfe172e2ff1b23233cd71789afbe0fa9a7ee99",
+      "svg_sha256": "cc17ff3133be469fe79f5e158db585626044d17ced835f1c286391e4d98f0bc4",
       "png": "assets/app-icon/kora-appicon-tinted-1024.png",
-      "png_sha256": "b29e2af60ffb62fc95112fb6278d026f9f73eeb8cd02aed70eb95aa42b282951",
+      "png_sha256": "c9eff17d7efe401fcb51fc818180ccb59d6c9fbc46bab7b0adfb96ad5fd8a77f",
       "width": 1024,
       "height": 1024
     },
     {
       "svg": "social/banner-github-1280x640.svg",
-      "svg_sha256": "c4720e67c6b2f7bf44921eaea202534e434629d07005737bf3dcedc3840071de",
+      "svg_sha256": "56a183acd9b0d06f4db7ce32ca76b4f2663ca71375ad465accb5bd6cae286e9a",
       "png": "social/banner-github-1280x640.png",
-      "png_sha256": "84b7b27790977a36c5d5a8032ca7d1dad20076347f0b50da6355f85db1d9e69f",
+      "png_sha256": "6bb29d3fb19ad1cc7c9a77a87792c796dcb37246ff11f8d23103b424d8dceffe",
       "width": 1280,
       "height": 640
     }

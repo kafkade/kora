@@ -4,7 +4,7 @@ version = "0.3.0"
 edition = "2024"
 publish = false
 description = "Provisional, platform-independent podcast parsing for kora"
-license = "MIT OR Apache-2.0"
+license = "AGPL-3.0-only"
 
 [features]
 default = []

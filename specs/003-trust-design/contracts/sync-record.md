@@ -2,6 +2,12 @@
 
 The only things kora writes to iCloud. Prototype format, versioned.
 
+Superseded for the apps on 2026-12-26 by
+[ADR-016](../../../docs/adr/016-shared-vault-format.md) (plan Revision 5): they
+will use the shared kafkade
+[sealed record](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#sealed-record).
+This contract describes the prototype.
+
 ## Container and zone
 
 - Container `iCloud.com.kafkade.kora`, private database, development

@@ -86,4 +86,11 @@ terminal-player prerelease, not an iPhone/Mac app release. The
 [terminal roadmap](docs/archive/terminal-roadmap.md) and
 [changelog](CHANGELOG.md) retain that history.
 
-Dual licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE).
+Licensed under [AGPL-3.0-only](LICENSE) since 2026-12-26, following kafkade's
+[licensing decision](https://github.com/kafkade/kafkade-core/blob/main/docs/licensing.md): anyone who distributes a changed
+version must offer its source. The kora name, mark and icon aren't part of the
+licence; see the [names policy](TRADEMARKS.md). Releases made before the change,
+including v0.2.0, stay available under MIT OR Apache-2.0. Material from
+elsewhere keeps its own terms ([THIRD_PARTY.md](THIRD_PARTY.md)). Issues and
+ideas are welcome; outside code isn't accepted yet
+([why](https://github.com/kafkade/kafkade-core/blob/main/docs/licensing.md#what-it-costs)).

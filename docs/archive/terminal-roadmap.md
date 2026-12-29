@@ -1149,6 +1149,11 @@ This project's unique position:
 
 ### License: Dual MIT + Apache 2.0
 
+> **Replaced.** kora is now AGPL-3.0-only, with the names policy in
+> [`TRADEMARKS.md`](../../TRADEMARKS.md), following kafkade's
+> [licensing decision](https://github.com/kafkade/kafkade-core/blob/main/docs/licensing.md) of 2026-12-25. The text below is kept as
+> history; v0.2.0 stays available under MIT OR Apache-2.0.
+
 Rust ecosystem standard. Maximum contribution friendliness. Apache 2.0 patent grant. No copyleft friction. Compatible with all major Rust crate licenses.
 
 **Rejected**: GPL v3 (copyleft friction), AGPL (too restrictive for library crate), MIT-only (no patent grant).
