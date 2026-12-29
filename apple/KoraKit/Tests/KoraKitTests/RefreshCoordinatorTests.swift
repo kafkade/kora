@@ -55,7 +55,7 @@ import Testing
         #expect(library.failedShows.isEmpty)
     }
 
-    @Test func stoppingReleasesEverySlot() async throws {
+    @Test(.timeLimit(.minutes(1))) func stoppingReleasesEverySlot() async throws {
         let slow = FeedServer(delay: .seconds(5))
         serveAll(slow, 8)
         let library = try await library(slow, shows: 8)
@@ -63,6 +63,9 @@ import Testing
             library.refresh(show.showID)
         }
         library.refreshAll()
+        // Wait until four retrievals have started, however slow the machine is,
+        // then check that no fifth starts while all four are held for 5 seconds.
+        await slow.waitForRequests(4)
         try await Task.sleep(for: .milliseconds(100))
         #expect(slow.requests.count == 4)
         library.stopRefreshing()
@@ -81,21 +84,25 @@ import Testing
         #expect(library.failedShows.isEmpty)
     }
 
-    @Test func aRunningRefreshJoinsRefreshAll() async throws {
+    @Test(.timeLimit(.minutes(1))) func aRunningRefreshJoinsRefreshAll() async throws {
         let server = FeedServer(delay: .milliseconds(20))
         serveAll(server, 2)
         let library = try await library(server, shows: 2)
         let held = try #require(library.shows.first { $0.title == "Show 0" }).showID
-        server.serve("https://example.com/0.xml", .failure(.serverError(500)),
-                     delay: .milliseconds(800))
+        // Show 0's retrieval stays open until the test releases it, then fails.
+        server.serve("https://example.com/0.xml", .failure(.serverError(500)))
+        server.hold("https://example.com/0.xml")
         library.refresh(held)
-        try await Task.sleep(for: .milliseconds(50))
+        await server.waitForRequests(1)
         library.refreshAll()
         #expect(library.progress == .init(done: 0, total: 2))
-        try await Task.sleep(for: .milliseconds(300))
+        while library.progress?.done != 1 {
+            try await Task.sleep(for: .milliseconds(5))
+        }
         // Show 1 is done; Show 0 is still the first refresh's, and still running.
         #expect(library.progress == .init(done: 1, total: 2))
         #expect(library.refreshing == [held])
+        server.release("https://example.com/0.xml")
         await library.settle()
         #expect(server.requests.count == 2)
         #expect(library.refreshing.isEmpty)

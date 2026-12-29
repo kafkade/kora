@@ -11,6 +11,8 @@ final class FeedServer: FeedTransport, @unchecked Sendable {
     private var log: [URL] = []
     private var running = 0
     private var peak = 0
+    private var held: Set<String> = []
+    private var waiting: [String: [CheckedContinuation<Void, Never>]] = [:]
     private let delay: Duration
 
     init(delay: Duration = .zero) { self.delay = delay }
@@ -27,13 +29,44 @@ final class FeedServer: FeedTransport, @unchecked Sendable {
     var requests: [URL] { lock.withLock { log } }
     var mostAtOnce: Int { lock.withLock { peak } }
 
+    /// Waits until at least `count` retrievals have started. A sync point for
+    /// tests, instead of sleeping and hoping the retrievals began in time.
+    func waitForRequests(_ count: Int) async {
+        while requests.count < count {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    /// Holds every retrieval of `address` open, after it is recorded, until
+    /// `release(_:)`. Lets a test keep one refresh running for as long as it
+    /// needs, whatever the machine's speed.
+    func hold(_ address: String) {
+        lock.withLock { _ = held.insert(address) }
+    }
+
+    func release(_ address: String) {
+        let waiters = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            held.remove(address)
+            return waiting.removeValue(forKey: address) ?? []
+        }
+        waiters.forEach { $0.resume() }
+    }
+
     func fetch(_ request: FeedRequest) async -> Result<Data, PreviewFailure> {
+        let address = request.url.absoluteString
         let (result, wait) = lock.withLock { () -> (Result<Data, PreviewFailure>, Duration) in
             log.append(request.url)
             running += 1
             peak = max(peak, running)
-            let address = request.url.absoluteString
             return (results[address] ?? .failure(.cannotReachServer), delays[address] ?? delay)
+        }
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let resumeNow = lock.withLock { () -> Bool in
+                guard held.contains(address) else { return true }
+                waiting[address, default: []].append(continuation)
+                return false
+            }
+            if resumeNow { continuation.resume() }
         }
         if wait > .zero { try? await Task.sleep(for: wait) }
         lock.withLock { running -= 1 }
