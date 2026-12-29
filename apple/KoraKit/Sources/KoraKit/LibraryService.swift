@@ -1,0 +1,120 @@
+import Foundation
+
+/// The only owner of the shared core's `Library` (contracts/library-boundary.md).
+/// An actor, so calls run one at a time, in order, off the main thread. Every
+/// call returns a typed failure with a fixed message; nothing here can trap.
+/// The library lives in memory: it is forgotten when kora closes.
+public actor LibraryService {
+    private let library: Library
+
+    /// An empty library. Makes no network request.
+    public init() throws(LibraryFailure) {
+        do {
+            library = try Library.inMemory()
+        } catch {
+            throw LibraryFailure(boundaryError: error)
+        }
+    }
+
+    /// The show that has or had an address equivalent to `address`.
+    public func find(address: String) -> Result<ShowID?, LibraryFailure> {
+        call { try library.findShow(address: address).map(ShowID.init) }
+    }
+
+    /// Adds a show from the bytes its preview retrieved, without retrieving
+    /// again. `alreadyPresent` means an equivalent address was in the library.
+    public func add(address: String, feed: Data)
+        -> Result<(show: ShowID, alreadyPresent: Bool), LibraryFailure>
+    {
+        call {
+            let added = try library.addShow(address: address, bytes: feed)
+            return (ShowID(added.show), added.alreadyPresent)
+        }
+    }
+
+    public func remove(_ show: ShowID) -> Result<Void, LibraryFailure> {
+        call { try library.removeShow(show: show.bytes) }
+    }
+
+    public func shows() -> Result<[ShowItem], LibraryFailure> {
+        call { try library.shows() }
+    }
+
+    public func episodes(of show: ShowID) -> Result<[EpisodeItem], LibraryFailure> {
+        call { try library.episodes(show: show.bytes) }
+    }
+
+    /// What to retrieve to refresh a show. Its address is wrapped at once in a
+    /// redacting `FeedRequest`.
+    func beginRefresh(_ show: ShowID) -> Result<RefreshTicket, LibraryFailure> {
+        call { RefreshTicket(try library.beginRefresh(show: show.bytes)) }
+    }
+
+    func completeRefresh(_ ticket: RefreshTicket, feed: Data) -> Result<RefreshResult, LibraryFailure> {
+        call {
+            switch try library.completeRefresh(request: ticket.request, bytes: feed) {
+            case let .updated(newEpisodes, followUp):
+                return .updated(newEpisodes: Int(clamping: newEpisodes),
+                                followUp: followUp.map(RefreshTicket.init))
+            case let .failed(reason):
+                return .failed(reason)
+            case .discarded:
+                return .discarded
+            }
+        }
+    }
+
+    func failRefresh(_ ticket: RefreshTicket, _ failure: PreviewFailure) -> Result<Void, LibraryFailure> {
+        call { try library.failRefresh(request: ticket.request, reason: failure.refreshFailure) }
+    }
+
+    private func call<T>(_ body: () throws -> T) -> Result<T, LibraryFailure> {
+        do {
+            return .success(try body())
+        } catch {
+            return .failure(LibraryFailure(boundaryError: error))
+        }
+    }
+}
+
+/// One show's refresh, as the shared core asked for it. The address it holds
+/// may carry a credential, so every textual or reflected form shows only the
+/// kind of request (data-model.md `Refresh request`).
+struct RefreshTicket: Sendable, CustomStringConvertible, CustomDebugStringConvertible,
+    CustomReflectable
+{
+    let show: ShowID
+    let feed: FeedRequest?
+    let isAnnounced: Bool
+    private let url: String
+    private let isPrivate: Bool
+
+    init(_ request: RefreshRequest) {
+        show = ShowID(request.show)
+        url = request.url
+        isPrivate = request.isPrivate
+        isAnnounced = request.kind == .announced
+        feed = URL(string: request.url).map { FeedRequest(url: $0, isPrivate: request.isPrivate) }
+    }
+
+    /// The request handed back to the shared core, which checks it still applies.
+    var request: RefreshRequest {
+        RefreshRequest(show: show.bytes, url: url, isPrivate: isPrivate,
+                       kind: isAnnounced ? .announced : .current)
+    }
+
+    var description: String { "RefreshTicket(announced: \(isAnnounced))" }
+    var debugDescription: String { description }
+    var customMirror: Mirror {
+        Mirror(self, children: ["isAnnounced": isAnnounced], displayStyle: .struct)
+    }
+}
+
+/// What handing back a refresh did.
+enum RefreshResult: Sendable {
+    case updated(newEpisodes: Int, followUp: RefreshTicket?)
+    /// The bytes weren't a readable feed; the reason was recorded.
+    case failed(RefreshFailure)
+    /// The show was removed, or its address changed, meanwhile.
+    case discarded
+}

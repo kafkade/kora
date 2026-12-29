@@ -219,21 +219,21 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | --- | --- | --- | --- |
 | FR-001 | Apple: UI test `testAddShowFromPreview`; Manual 1 | Pending | |
 | FR-002 | Rust: `equivalent_and_previous_addresses_are_one_show` | Pass | `cargo test -p kora-library --locked`: `equivalent_and_previous_addresses_are_one_show` passed (2026-12-28, PR 1) |
-| FR-003 | Rust: `ids_come_from_the_caller`; `cargo test -p kora-ffi --locked` `preview_allocates_nothing` | Pending | |
+| FR-003 | Rust: `ids_come_from_the_caller`; `cargo test -p kora-ffi --locked` `preview_allocates_nothing` | Pass | `ids_come_from_the_caller` (PR 1) and `preview_allocates_nothing` passed (2026-12-28, PR 2) |
 | FR-004 | Rust: `refresh_never_touches_listening_state` | Pass | `refresh_never_touches_listening_state` passed (2026-12-28, PR 1) |
-| FR-005 | Rust: `shows_and_episodes_are_ordered`; Apple: `episodeStatusIsWritten` | Pending | |
-| FR-006 | Rust: `removing_a_show_removes_everything`; Apple: UI test `testRemoveShowAsksFirst` | Pending | |
+| FR-005 | Rust: `shows_and_episodes_are_ordered`; Apple: `episodeStatusIsWritten` | Pass | `shows_and_episodes_are_ordered` (PR 1) and `episodeStatusIsWritten` passed; `python3 scripts/apple.py test` passed (2026-12-28, PR 2) |
+| FR-006 | Rust: `removing_a_show_removes_everything`; Apple: UI test `testRemoveShowAsksFirst` | Pass | `removing_a_show_removes_everything` (PR 1) and UI test `testRemoveShowAsksFirst` passed (2026-12-28, PR 2) |
 | FR-007 | Rust: `late_refresh_cannot_restore_a_show`; generated sequences | Pass | `late_refresh_cannot_restore_a_show` and `generated_sequences_match_the_model` passed (2026-12-28, PR 1) |
 | FR-008 | Apple: UI test `testNoticeIsShown` on Library, Up Next, add and import; Manual 1 | Pending | |
 | FR-009 | Apple: source check and storage scan; Manual 9 | Pending | |
-| FR-010 | `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts` | Pending | |
-| FR-011 | Apple: `refreshesOneShowOrAll`, `nothingRefreshesUnasked` | Pending | |
+| FR-010 | `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts` | Pass | `python3 scripts/check-boundaries.py` passed; `python3 -m unittest discover -s scripts` passed, 39 tests (2026-12-28, PR 2) |
+| FR-011 | Apple: `refreshesOneShowOrAll`, `nothingRefreshesUnasked` | Pass | `refreshesOneShowOrAll` and `nothingRefreshesUnasked` passed (2026-12-28, PR 2) |
 | FR-012 | Rust: `refresh_fixtures_keep_identity_and_state` | Pass | `refresh_fixtures_keep_identity_and_state` passed over all 10 pairs in `crates/kora-feed/tests/fixtures/refresh/` (2026-12-28, PR 1) |
 | FR-013 | Rust: `missing_episodes_stay_and_return` | Pass | `missing_episodes_stay_and_return` passed (2026-12-28, PR 1) |
-| FR-014 | Rust: `failed_refresh_changes_only_the_reason`; Apple: `failureMessagesNeverContainAddress` | Pending | |
-| FR-015 | Apple: `retrievesAtMostFourAtOnce`, `stopsAndContinuesPastFailures` | Pending | |
-| FR-016 | Rust: `announced_address_table`; Apple: `followsOneMovePerRefresh` | Pending | |
-| FR-017 | `cargo test -p kora-feed --locked` `secured_addresses`; Apple: `insecureAddressesAreRetrievedSecurely` and spec 002's transport tests | Pending | |
+| FR-014 | Rust: `failed_refresh_changes_only_the_reason`; Apple: `failureMessagesNeverContainAddress` | Pass | `failed_refresh_changes_only_the_reason` (PR 1) and `failureMessagesNeverContainAddress` passed (2026-12-28, PR 2) |
+| FR-015 | Apple: `retrievesAtMostFourAtOnce`, `stopsAndContinuesPastFailures` | Pass | `retrievesAtMostFourAtOnce` and `stopsAndContinuesPastFailures` passed (2026-12-28, PR 2) |
+| FR-016 | Rust: `announced_address_table`; Apple: `followsOneMovePerRefresh` | Pass | `announced_address_table` (PR 1) and `followsOneMovePerRefresh` passed (2026-12-28, PR 2) |
+| FR-017 | `cargo test -p kora-feed --locked` `secured_addresses`; Apple: `insecureAddressesAreRetrievedSecurely` and spec 002's transport tests | Pass | `secured_addresses` (PR 1), `insecureAddressesAreRetrievedSecurely` and spec 002's `FeedPreviewServiceTests` passed (2026-12-28, PR 2) |
 | FR-018 | Apple: UI test `testImportShowsSummaryFirst`; `summaryMakesNoRequests`; Manual 2 | Pending | |
 | FR-019 | Rust: `import_adds_new_shows_only`; Apple: `importedShowsAreRead` | Pending | |
 | FR-020 | Rust: `bad_opml_changes_nothing`; Apple: `oversizedFileIsRefusedBeforeReading` | Pending | |
@@ -252,7 +252,7 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-033 | Apple: `launchMakesNoRequests`; Manual 5 | Pending | |
 | FR-034 | Apple: UI accessibility audits of every screen and state (contrast excluded until #86); Manual 6, 7, 8 | Pending | |
 | FR-035 | Manual 6 and 7, against the [actions table](contracts/screens.md#actions) | Pending | |
-| FR-036 | `cargo test -p kora-ffi --locked` `errors_carry_no_text`; Apple: source check, `feedRequestRedactsAddress` | Pending | |
+| FR-036 | `cargo test -p kora-ffi --locked` `errors_carry_no_text`; Apple: source check, `feedRequestRedactsAddress` | Pass | `errors_carry_no_text` (both `kora-ffi` suites), the Apple source check and `feedRequestRedactsAddress` passed (2026-12-28, PR 2) |
 | FR-037 | The encrypted store passes the conformance suite; storage scan | Blocked: Stage 2 (#82) | |
 | FR-038 | Reopening test over the encrypted store | Blocked: Stage 2 (#82) | |
 | FR-039 | Abrupt-stop test | Blocked: Stage 2 (#82) | |
@@ -307,6 +307,24 @@ reason; `cargo test --workspace --all-features` runs it. PR 2 must not enable th
 feature in app builds; `apple.py`'s Release check should treat it like `kora-ffi`'s
 fault sentinel.
 
+### Revision 3 (proposed 2026-12-28 by the agent, not accepted)
+
+PR 2 found that `contracts/library-boundary.md` lists `RefreshOutcome` as
+`Updated` or `Discarded`, but `kora-library`'s `complete_refresh` has a third
+result: the retrieved bytes aren't a readable feed, so the show's reason is
+recorded and nothing else changes. Neither listed form fits it: `Updated` would
+count a failure as a success, and an error would break the rule that an error
+leaves the library unchanged. PR 2's `kora-ffi` therefore adds
+`Failed { reason }` to `RefreshOutcome`, and `RefreshCoordinator` counts it as a
+failed refresh (or, for an announced address, as a move that didn't happen).
+Proposed change: add `Failed(reason)` to the contract's `RefreshOutcome` row.
+No other design change.
+
+PR 2 also compiles `MemoryStore`'s fault panic only with `kora-library`'s
+`fault-injection` feature (Revision 2), so the Release check can look for its
+message; before, the message was in every Debug library even though it could
+never fire.
+
 ## Approval
 
 <!--
@@ -320,3 +338,4 @@ fault sentinel.
 | 2026-12-28 | ADR-017 | Accepted by the maintainer, with Revision 1 (kafkade-core v0.2.1 released). Tasks and implementation not yet authorized. |
 | 2026-12-28 | Implementation | PR 1 authorized by the maintainer (`/speckit-implement` "spec 004 PR 1"). Later PRs not yet authorized. |
 | 2026-12-28 | Revision 2 | Accepted by the maintainer: `kora-library`'s opt-in `fault-injection` feature for the closed-failure conformance test. |
+| 2026-12-28 | Implementation | PR 2 authorized by the maintainer (`/speckit-implement` "spec 004 PR2"). PRs 3 and 4 not yet authorized. |

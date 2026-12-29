@@ -14,7 +14,8 @@ ALLOWED = {
     "kora-feed": {
         "feed-rs": False, "quick-xml": False, "serde": True, "url": False,
     },
-    "kora-ffi": {"kora-feed": False, "uniffi": False},
+    # The library object and its random IDs (spec 004, ADR-017).
+    "kora-ffi": {"getrandom": False, "kora-feed": False, "kora-library": False, "uniffi": False},
     # Library rules over a storage trait (spec 004, ADR-017); no I/O of any kind.
     "kora-library": {"icu_normalizer": False, "kora-feed": False},
     # The trust-design prototype (spec 003); never linked by the shipped apps.
@@ -31,6 +32,9 @@ BINDGEN = {
     ("kora-trust-lab", "uniffi-bindgen", ("bindgen",)),
 }
 LAB = "kora-trust-lab"
+# kora-library's test-only fault may reach kora-ffi's tests, never a library an
+# app links (spec 004 plan, Revision 2).
+LIBRARY_FAULT = "fault-injection"
 # Sources that must not reach files, the network or other processes (ADR-017).
 # kora-ffi's src/bin holds only UniFFI's binding generator, a build tool.
 NO_IO_SOURCES = (("crates/kora-library/src", None), ("crates/kora-ffi/src", "bin"))
@@ -95,6 +99,7 @@ def main():
                 f'{package["name"]} depends on {LAB}: the prototype must never reach '
                 'the shipped apps (spec 003, FR-023).'
             )
+    errors.extend(library_fault_in_builds(active))
     errors.extend(abort_profiles(tomllib.loads((ROOT / "Cargo.toml").read_text())))
     errors.extend(io_access())
     legacy = tomllib.loads((LEGACY / "cli/Cargo.toml").read_text())
@@ -110,7 +115,7 @@ def main():
         return 1
     print("Active boundary passed: kora-feed, kora-ffi, kora-library and kora-trust-lab "
           "only; no lab dependents, file, network or process access in kora-library or "
-          "kora-ffi, legacy paths or publishing.")
+          "kora-ffi, library fault in app builds, legacy paths or publishing.")
     return 0
 
 
@@ -129,6 +134,25 @@ def io_access():
                     f"{source.relative_to(ROOT)} uses file, network or process access; "
                     "kora-library and kora-ffi must do no I/O (ADR-017)."
                 )
+    return errors
+
+
+def library_fault_in_builds(active):
+    """kora-ffi enables kora-library's fault only as a dev-dependency."""
+    errors = []
+    for package in active:
+        if package["name"] != "kora-ffi":
+            continue
+        for dependency in package["dependencies"]:
+            if (dependency["name"] == "kora-library" and dependency.get("kind") != "dev"
+                    and LIBRARY_FAULT in dependency.get("features", [])):
+                errors.append(f"kora-ffi enables kora-library's {LIBRARY_FAULT} feature "
+                              "outside its tests; no app build may contain it.")
+        for feature, enables in package.get("features", {}).items():
+            for value in enables:
+                if value.replace("?", "") == f"kora-library/{LIBRARY_FAULT}":
+                    errors.append(f"kora-ffi's {feature!r} feature enables kora-library's "
+                                  f"{LIBRARY_FAULT}; no app build may contain it.")
     return errors
 
 

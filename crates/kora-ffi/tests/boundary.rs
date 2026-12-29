@@ -8,24 +8,44 @@ fn fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../kora-feed/tests/fixtures/feeds")
 }
 
-/// The expected canonical address and privacy flag, or the error.
-type Expected = Result<(&'static str, bool), KoraError>;
+/// The expected address to retrieve, privacy flag and whether it began as
+/// `http`, or the error.
+type Expected = Result<(&'static str, bool, bool), KoraError>;
 
-const ADDRESSES: [(&str, Expected); 9] = [
+const ADDRESSES: [(&str, Expected); 10] = [
     (
         "https://example.com/feed.xml",
-        Ok(("https://example.com/feed.xml", false)),
+        Ok(("https://example.com/feed.xml", false, false)),
     ),
     (
         "  https://example.com/feed  ",
-        Ok(("https://example.com/feed", false)),
+        Ok(("https://example.com/feed", false, false)),
     ),
     (
         "https://example.com/feed?token=abc123def456ghi789",
-        Ok(("https://example.com/feed?token=abc123def456ghi789", true)),
+        Ok((
+            "https://example.com/feed?token=abc123def456ghi789",
+            true,
+            false,
+        )),
     ),
-    ("feed://example.com/rss", Err(KoraError::AddressNotHttps)),
-    ("http://example.com/feed", Err(KoraError::AddressNotHttps)),
+    // Plain `http`, including podcast links, is tried over `https` (D7).
+    (
+        "feed://example.com/rss",
+        Ok(("https://example.com/rss", false, true)),
+    ),
+    (
+        "http://example.com/feed",
+        Ok(("https://example.com/feed", false, true)),
+    ),
+    (
+        "http://example.com/feed?token=abc123def456ghi789",
+        Ok((
+            "https://example.com/feed?token=abc123def456ghi789",
+            true,
+            true,
+        )),
+    ),
     ("   ", Err(KoraError::AddressEmpty)),
     ("not a url", Err(KoraError::AddressMalformed)),
     (
@@ -38,9 +58,10 @@ const ADDRESSES: [(&str, Expected); 9] = [
 #[test]
 fn prepare_preview_follows_the_contract_table() {
     for (input, expected) in ADDRESSES {
-        let actual =
-            prepare_preview(input.to_string()).map(|request| (request.url, request.is_private));
-        let expected = expected.map(|(url, private)| (url.to_string(), private));
+        let actual = prepare_preview(input.to_string())
+            .map(|request| (request.url, request.is_private, request.was_insecure));
+        let expected =
+            expected.map(|(url, private, insecure)| (url.to_string(), private, insecure));
         assert_eq!(actual, expected, "{input:?}");
     }
 }
@@ -108,4 +129,87 @@ fn feed_errors_map_to_their_categories() {
         read_feed_preview(Vec::new()).unwrap_err(),
         KoraError::FeedMalformed
     );
+}
+
+/// Progress, seek, stop, finish and start stay out of the bindings until the
+/// player (#79) calls them (research R6). The bindings are generated from the
+/// `#[uniffi::export]` items, so this reads those items' names.
+#[test]
+fn listening_actions_are_not_exported() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+    let mut exported = Vec::new();
+    for file in ["lib.rs", "library.rs"] {
+        let source = std::fs::read_to_string(root.join(file)).expect("source");
+        exported.extend(exported_names(&source));
+    }
+    exported.sort();
+    assert_eq!(
+        exported,
+        [
+            "add_show",
+            "begin_refresh",
+            "complete_refresh",
+            "episodes",
+            "fail_refresh",
+            "find_show",
+            "in_memory",
+            "prepare_preview",
+            "read_feed_preview",
+            "remove_show",
+            "shows",
+        ]
+    );
+    for name in &exported {
+        for forbidden in ["progress", "advance", "seek", "stop", "finish", "start"] {
+            assert!(!name.contains(forbidden), "{name} is exported");
+        }
+    }
+}
+
+/// Names of the functions a source file exports: free functions marked
+/// `#[uniffi::export]` and every `pub fn` in an exported `impl` block.
+fn exported_names(source: &str) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut lines = source.lines().map(str::trim);
+    while let Some(line) = lines.next() {
+        if line != "#[uniffi::export]" {
+            continue;
+        }
+        let Some(item) = lines.by_ref().find(|line| !line.starts_with("#[")) else {
+            break;
+        };
+        if let Some(name) = function_name(item) {
+            names.push(name);
+            continue;
+        }
+        assert!(item.starts_with("impl "), "unexpected export: {item}");
+        let mut depth = braces(item);
+        for line in lines.by_ref() {
+            if depth == 1
+                && let Some(name) = function_name(line)
+            {
+                names.push(name);
+            }
+            depth += braces(line);
+            if depth == 0 {
+                break;
+            }
+        }
+    }
+    names
+}
+
+fn function_name(line: &str) -> Option<String> {
+    let rest = line.strip_prefix("pub fn ")?;
+    Some(rest.split(['(', '<']).next()?.to_string())
+}
+
+fn braces(line: &str) -> i32 {
+    line.chars()
+        .map(|c| match c {
+            '{' => 1,
+            '}' => -1,
+            _ => 0,
+        })
+        .sum()
 }
