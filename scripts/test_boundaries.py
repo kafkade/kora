@@ -30,7 +30,7 @@ class BoundaryTests(unittest.TestCase):
             '[profile.release]\nopt-level = "s"\n'
         )
         self.metadata = {
-            "workspace_members": ["parser", "ffi", "lab"],
+            "workspace_members": ["parser", "ffi", "library", "lab"],
             "packages": [{
                 "id": "parser", "name": "kora-feed", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-feed/Cargo.toml"),
@@ -53,6 +53,14 @@ class BoundaryTests(unittest.TestCase):
                     {"kind": ["bin"], "name": "uniffi-bindgen",
                      "required-features": ["bindgen"]},
                 ],
+            }, {
+                "id": "library", "name": "kora-library", "publish": [],
+                "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-library/Cargo.toml"),
+                "dependencies": [
+                    {"name": "icu_normalizer", "optional": False},
+                    {"name": "kora-feed", "optional": False},
+                ],
+                "targets": [{"kind": ["lib"], "name": "kora_library"}],
             }, {
                 "id": "lab", "name": "kora-trust-lab", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-trust-lab/Cargo.toml"),
@@ -126,10 +134,11 @@ class BoundaryTests(unittest.TestCase):
         mutations = {
             "ffi depends on lab": (1, lambda p: p["dependencies"].append(lab_dependency)),
             "parser depends on lab": (0, lambda p: p["dependencies"].append(lab_dependency)),
-            "extra lab dependency": (2, lambda p: p["dependencies"].append(
+            "library depends on lab": (2, lambda p: p["dependencies"].append(lab_dependency)),
+            "extra lab dependency": (3, lambda p: p["dependencies"].append(
                 {"name": "openssl", "optional": False})),
-            "lab binary without feature": (2, lambda p: p["targets"][1].pop("required-features")),
-            "lab second binary": (2, lambda p: p["targets"].append(
+            "lab binary without feature": (3, lambda p: p["targets"][1].pop("required-features")),
+            "lab second binary": (3, lambda p: p["targets"].append(
                 {"kind": ["bin"], "name": "lab-tool", "required-features": ["bindgen"]})),
         }
         for name, (index, mutate) in mutations.items():
@@ -139,6 +148,107 @@ class BoundaryTests(unittest.TestCase):
                 code, output = self.check(metadata)
                 self.assertEqual(code, 1, output)
                 self.assertTrue(output)
+
+    def test_success_names_the_four_packages(self):
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        for name in ("kora-feed", "kora-ffi", "kora-library", "kora-trust-lab"):
+            self.assertIn(name, output)
+
+    def test_library_dependencies_are_exactly_approved(self):
+        mutations = {
+            "extra dependency": lambda p: p["dependencies"].append(
+                {"name": "rand", "optional": False}),
+            "network dependency": lambda p: p["dependencies"].append(
+                {"name": "reqwest", "optional": False}),
+            "optional normalizer": lambda p: p["dependencies"].__setitem__(
+                0, {"name": "icu_normalizer", "optional": True}),
+            "missing normalizer": lambda p: p["dependencies"].pop(0),
+            "binary": lambda p: p["targets"].append({"kind": ["bin"], "name": "tool"}),
+            "publishing": lambda p: p.update(publish=None),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata["packages"][2])
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertIn("kora-library", output)
+
+    def write_source(self, relative, text):
+        path = self.root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+
+    def test_file_network_and_process_access_is_rejected(self):
+        sources = [
+            "use std::fs;\n",
+            "fn f() { let _ = std::fs::read(\"x\"); }\n",
+            "use ::std::net::TcpStream;\n",
+            "use std::process::Command;\n",
+            "use std::{collections::HashMap, fs};\n",
+            "use std::{\n    io,\n    net::UdpSocket,\n};\n",
+            "fn f() { reqwest::blocking::get(\"x\"); }\n",
+            "use ureq::Agent;\n",
+            "use hyper::Client;\n",
+            # Platform-specific sockets and descriptors.
+            "use std::os::unix::net::UnixStream;\n",
+            "fn f() { std::os::windows::net::thing(); }\n",
+            "use std::os::fd::OwnedFd;\n",
+            "use std::os::{unix::net::UnixListener};\n",
+            # Nested groups: the whole statement counts, not just the first group.
+            "use std::{io::{Read}, fs};\n",
+            "use std::{io::{self, Read}, sync::{Arc}, process::Command};\n",
+            # Renaming std hides every later path.
+            "use std as s;\n",
+            "use ::std as s;\n",
+            "extern crate std as s;\n",
+            # A `//` inside a string literal doesn't start a comment.
+            "fn f() { let u = \"https://x\"; std::fs::read(u); }\n",
+            "fn f() { let u = r\"https://x\"; std::fs::read(u); }\n",
+            "fn f() { let u = r#\"https://\"x\"#; std::fs::read(u); }\n",
+            "fn f() { let u = \"a\\\"//\"; std::net::TcpStream::connect(u); }\n",
+            "fn f() { let c = '\"'; std::fs::read(\"x\"); }\n",
+            "/* closed */ use std::fs;\n",
+        ]
+        for crate in ("kora-library", "kora-ffi"):
+            for source in sources:
+                with self.subTest(crate=crate, source=source):
+                    relative = f"crates/{crate}/src/inner/access.rs"
+                    self.write_source(relative, source)
+                    code, output = self.check()
+                    self.assertEqual(code, 1, output)
+                    self.assertIn(relative, output)
+
+    def test_allowed_sources_pass(self):
+        sources = {
+            "crates/kora-library/src/lib.rs":
+                "// Never std::fs or std::net here.\nuse std::sync::RwLock;\n"
+                "use std::{collections::HashMap, fmt};\n",
+            "crates/kora-ffi/src/lib.rs": "use std::sync::Mutex;\n",
+            # Comments and string contents are not access.
+            "crates/kora-library/src/comments.rs":
+                "let u = \"https://x\"; // std::fs::read(u)\n"
+                "/// Never uses std::net.\n"
+                "/* std::process::Command\n   std::fs */\n"
+                "/* outer /* nested std::fs */ still std::net */\n"
+                "const NOTE: &str = \"std::fs and std::os::unix::net\";\n"
+                "const RAW: &str = r#\"use std as s; \"std::fs\"\"#;\n"
+                "fn f<'a>(x: &'a str) -> &'a str { x } // std::process\n"
+                "const C: char = '\\'';\n"
+                "use std::os::raw::c_char;\n"
+                "use std::{io::{self, Read}, sync::{Arc, Mutex}};\n"
+                "use standard::fs;\n",
+            # UniFFI's binding generator is a build tool that reads and writes files.
+            "crates/kora-ffi/src/bin/uniffi-bindgen.rs": "use std::fs;\nuse std::process;\n",
+            # Tests and other packages are outside the rule.
+            "crates/kora-library/tests/fixtures.rs": "use std::fs;\n",
+            "crates/kora-feed/src/lib.rs": "use std::fmt;\n",
+        }
+        for relative, text in sources.items():
+            self.write_source(relative, text)
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
 
     def test_panic_abort_is_rejected(self):
         for profile in ('[profile.release]\npanic = "abort"\n',

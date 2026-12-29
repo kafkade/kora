@@ -1,0 +1,322 @@
+# Implementation Plan: Podcast library, Up Next and resume
+
+**Branch**: `004-podcast-library` | **Date**: 2026-12-25 | **Spec**: [spec.md](spec.md)
+
+**Input**: Feature specification from `specs/004-podcast-library/spec.md`
+(accepted 2026-12-25, decisions D1-D11 as option A)
+
+## Summary
+
+Build the library in memory now, so that encrypted saving can be added without
+changing its rules or screens:
+
+- **Rules**: a new Rust crate, `kora-library`, owns shows, episodes, refresh, Up Next,
+  played state, resume and search. It reaches data only through a storage trait. Its
+  one implementation keeps everything in memory.
+- **Boundary**: `kora-ffi` gains one stateful object, `Library`. Spec 002 allowed only
+  stateless exports, so this needs a new decision, ADR-017.
+- **Apps**: the preview becomes "Add a show". Library, show, import, export, Up Next
+  and search screens follow, with a permanent note that nothing is saved.
+- **Checks**: guards against any way to save, and a scan of the app's storage after
+  the UI tests.
+
+Stage 1 is four pull requests. Stage 2, saving, is only outlined here, because the
+shared storage it needs doesn't exist yet.
+
+## Technical Context
+
+**Language/Version**: Rust 1.100.1 (pinned, edition 2024); Swift 6 language mode;
+Xcode 26.0 or later; Python 3.11+ for scripts. All unchanged.
+
+**Primary Dependencies**: New direct dependencies: `icu_normalizer` 2 in
+`kora-library`, `getrandom` 0.4 in `kora-ffi`. Both are already in `Cargo.lock`
+through other packages. No Swift packages.
+
+**Storage**: In memory only. `LibraryStore` is the boundary
+([contract](contracts/storage.md)).
+
+**Testing**: `cargo test`, including a store conformance suite and 10,000 generated
+sequences; Swift Testing for `KoraKit` on Mac and simulator; XCUITest on iPhone; a
+storage scan; manual checks in [quickstart.md](quickstart.md)
+
+**Target Platform**: iPhone on iOS 17.0+, Mac on macOS 14.0+, Apple Silicon.
+Unchanged. The Rust crates still build on Linux.
+
+**Project Type**: Native mobile and desktop apps over a shared Rust library
+
+**Performance Goals**: None set. SC-007 records a baseline with 200 shows and 50,000
+episodes.
+
+**Constraints**: No saving, no network at launch, `https` only, no logging of
+addresses, titles or activity, no playback controls.
+
+**Scale/Scope**: 1 new crate, 1 object with about 20 methods, about 7 screens or
+sheets on each app, 4 pull requests
+
+## Constitution Check
+
+*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+
+| Principle | Check | Pre-research | Post-design |
+| --- | --- | --- | --- |
+| I. AGENTS.md: Non-negotiable boundaries | Rust owns rules and state; Swift owns screens, network and files. `kora-feed` stays pure. No plaintext library. OPML is the explicit exception. Private addresses are credentials. The trust lab and legacy never reach the apps. | Pass | Pass: [ADR-017](../../docs/adr/017-library-core-and-storage-boundary.md), [R9](research.md#r9-import-and-export-files), [R11](research.md#r11-proving-nothing-is-written) |
+| I. AGENTS.md: Changes and checks | Typed boundary, table-driven tests, documented checks, existing CI jobs | Pass | Pass: the new checks run inside existing commands and jobs |
+| I. AGENTS.md: Git Policy | Agents stage and propose commits; the maintainer commits and merges | Pass | Pass: the feature lives on `004-podcast-library` |
+| II. Product truth and scope | R-02, R-03, R-06, N-03; parts of R-10, N-01, N-02, N-04. Artwork and automatic refresh stay out. | Pass | Pass: neither is assumed to be in the alpha (#107, #108) |
+| III. Approval gates | Spec accepted 2026-12-25; plan, ADR-017, tasks and implementation separately | Pass | Pass |
+| IV. Evidence over claims | Every FR and SC has a named check. Stage 2 rows are Blocked. | Pass | Pass |
+| V. Git and tracker boundaries | Issues only when asked | Pass | Pass: the maintainer asked for the gaps found as issues; #105 to #108 were created |
+| VI. Specs are not releases | `Unreleased` changelog entries only | Pass | Pass |
+
+**Policy changes that approving this plan approves** (none is a violation, so
+Complexity Tracking is empty):
+
+1. `scripts/check-boundaries.py`: a fourth active package, `kora-library`, with direct
+   dependencies `kora-feed` and `icu_normalizer`; `kora-library` and `getrandom` added
+   to `kora-ffi`; a new rule rejecting file, network and process access in
+   `kora-library` and `kora-ffi`.
+2. `scripts/apple.py`: the export check covers methods and constructors; the source
+   check rejects saved preferences and state; the Release check covers the test
+   support; `test` ends with a storage scan.
+3. The Mac app's sandbox gains read and write access to files the user selects.
+4. Spec 002's rules that change: exports hold no state (one object now does), and the
+   preview refuses `http` (it now tries `https`, D7).
+5. Wording in AGENTS.md, PRODUCT.md and `docs/release-alpha.md` about what is active,
+   reviewed with the pull request that changes it.
+
+## Project Structure
+
+### Documentation (this feature)
+
+```text
+specs/004-podcast-library/
+├── spec.md
+├── plan.md                  # this file
+├── research.md              # Phase 0
+├── data-model.md            # Phase 1
+├── quickstart.md            # Phase 1
+├── contracts/
+│   ├── library-rules.md     # what each action does
+│   ├── storage.md           # the storage boundary
+│   ├── library-boundary.md  # Rust ↔ Swift interface
+│   └── screens.md           # places, actions, wording, files
+├── checklists/requirements.md
+└── tasks.md                 # /speckit-tasks, not created here
+docs/adr/017-library-core-and-storage-boundary.md   # Proposed with this plan
+```
+
+### Source Code (repository root)
+
+```text
+Cargo.toml                         # members += crates/kora-library
+crates/kora-feed/src/address.rs    # + secured(); equivalence_key() public
+crates/kora-library/
+├── Cargo.toml                     # publish = false
+├── README.md
+├── src/
+│   ├── lib.rs                     # Library: actions and queries
+│   ├── model.rs                   # shows, episodes, listening state, items
+│   ├── change.rs                  # ADR-013 operations, counters, batches
+│   ├── store.rs                   # LibraryStore, errors
+│   ├── memory.rs                  # MemoryStore
+│   ├── refresh.rs                 # requests, matching, moves
+│   ├── queue.rs                   # fractional indexes
+│   ├── listening.rs               # progress, played, finishing
+│   ├── search.rs                  # folding and search
+│   └── subscriptions.rs           # import and export
+└── tests/                         # rules, refresh, store conformance, sequences
+crates/kora-ffi/
+├── src/lib.rs                     # errors, preview functions
+├── src/library.rs                 # Library object, records, ID source
+└── tests/
+apple/
+├── KoraKit/Sources/KoraKit/       # LibraryService, LibraryModel, RefreshCoordinator,
+│                                  # messages, Debug-only UITestSupport
+├── KoraKit/Tests/KoraKitTests/
+├── Shared/                        # Library, Show, AddShow, Import, Export, UpNext,
+│                                  # Search, notice, rows, initials tile
+├── Kora/KoraApp.swift             # tabs (PR 4)
+├── KoraMac/                       # sidebar, menus, no window restoration; entitlement
+└── KoraUITests/                   # journeys, accessibility, sentinels.txt
+scripts/                           # policy changes above, with tests
+```
+
+**Structure Decision**: One new crate keeps the rules apart from UniFFI and the
+parser. The Apple layout from spec 002 is unchanged.
+
+### Delivery (D11 A)
+
+| PR | Content | Done when |
+| --- | --- | --- |
+| 1 | `kora-library` with every Stage 1 rule, the store and its suite, guard changes, ADR-017 | Rust checks pass. No app change |
+| 2 | `Library` object; add, browse, remove, refresh; the notice; `http` handling; storage scan; test support | Stories 1 and 2 pass on both apps |
+| 3 | Import and export; the notice's export link | Story 3 passes. #77 is ready for the maintainer to close |
+| 4 | Tabs and sidebar entry for Up Next, played state, progress display, search | Stories 4 to 6 pass. Stage 1 done; #78 stays open |
+| 5 | Saving (Stage 2) | Planned later, in a revision |
+
+**Stage 2 can be planned when** #82 resumes on `kafkade-core`'s shared vault format
+([ADR-016](../../docs/adr/016-shared-vault-format.md); released as v0.2.1 on 2026-12-29), #104's remaining
+document updates are done (the licence change itself landed in #111), identities across devices are settled
+([#105](https://github.com/kafkade/kora/issues/105)), and the app switcher picture is
+decided ([#106](https://github.com/kafkade/kora/issues/106)). It adds an encrypted
+`LibraryStore` that passes the same suite, removes the notice, and runs SC-009 to
+SC-011.
+
+Issues for work this spec leaves out:
+[#107](https://github.com/kafkade/kora/issues/107) (artwork) and
+[#108](https://github.com/kafkade/kora/issues/108) (automatic refresh).
+
+## Complexity Tracking
+
+No violations. The policy changes above are explicit approvals, not exceptions to a
+principle.
+
+## Architecture decisions
+
+- [ADR-017](../../docs/adr/017-library-core-and-storage-boundary.md) (Proposed): the
+  library rules live in `kora-library` over one storage trait, exposed as one stateful
+  object whose changes are planned first and committed whole.
+- ADR-009 and ADR-013 are used as they are. #105 may amend them before Stage 2.
+
+## Data, security, and recovery design *(mandatory)*
+
+- **Migrations and compatibility**: Nothing is saved, so nothing migrates. Stage 2
+  introduces the first saved format with its own version. `kora-feed` only gains
+  functions. The preview's `AddressNotHttps` error is removed along with its only
+  user.
+- **Failure and interruption handling**:
+
+  | Interruption | State left behind |
+  | --- | --- |
+  | Fault while planning a change | Unchanged library; the next call works |
+  | Fault while committing | Library reported unavailable; reopening starts empty (Stage 1) |
+  | Retrieval fails, or is stopped | Show unchanged, with a reason if it failed; can be retried |
+  | Import stopped | Shows stay, some not read yet |
+  | Show removed during its refresh | Result discarded |
+  | Export cancelled or failed | No file kept by kora |
+  | App closed or ended by the system | Library forgotten, as the notice says |
+
+- **Security boundaries**:
+  - Feed addresses cross to Swift only to be retrieved, already wrapped so they can't
+    be printed, or in an export the listener asked for.
+  - Errors and failure reasons are categories. No text from a feed, file or server is
+    in them.
+  - The network rules of spec 002 stay: `https` only, no cookies, cache or saved
+    credentials, bounded size, time and redirects.
+  - The Mac app can read or write only files the listener picks.
+  - Private feeds are left out of an export unless chosen, after a warning.
+- **Unchanged guarantees**: no telemetry or account; no network request at launch;
+  `kora-feed` does no I/O; the trust lab and legacy code stay out of the apps; no
+  publishing; **CI Pass** and existing job names.
+
+## Verification *(mandatory)*
+
+Test names are planned; `/speckit-tasks` fixes them. "Rust" is
+`cargo test -p kora-library --locked`; "Apple" is `python3 scripts/apple.py test`;
+"Manual n" is a step in [quickstart.md](quickstart.md).
+
+| Criterion | Command or procedure | Result | Evidence |
+| --- | --- | --- | --- |
+| FR-001 | Apple: UI test `testAddShowFromPreview`; Manual 1 | Pending | |
+| FR-002 | Rust: `equivalent_and_previous_addresses_are_one_show` | Pass | `cargo test -p kora-library --locked`: `equivalent_and_previous_addresses_are_one_show` passed (2026-12-28, PR 1) |
+| FR-003 | Rust: `ids_come_from_the_caller`; `cargo test -p kora-ffi --locked` `preview_allocates_nothing` | Pending | |
+| FR-004 | Rust: `refresh_never_touches_listening_state` | Pass | `refresh_never_touches_listening_state` passed (2026-12-28, PR 1) |
+| FR-005 | Rust: `shows_and_episodes_are_ordered`; Apple: `episodeStatusIsWritten` | Pending | |
+| FR-006 | Rust: `removing_a_show_removes_everything`; Apple: UI test `testRemoveShowAsksFirst` | Pending | |
+| FR-007 | Rust: `late_refresh_cannot_restore_a_show`; generated sequences | Pass | `late_refresh_cannot_restore_a_show` and `generated_sequences_match_the_model` passed (2026-12-28, PR 1) |
+| FR-008 | Apple: UI test `testNoticeIsShown` on Library, Up Next, add and import; Manual 1 | Pending | |
+| FR-009 | Apple: source check and storage scan; Manual 9 | Pending | |
+| FR-010 | `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts` | Pending | |
+| FR-011 | Apple: `refreshesOneShowOrAll`, `nothingRefreshesUnasked` | Pending | |
+| FR-012 | Rust: `refresh_fixtures_keep_identity_and_state` | Pass | `refresh_fixtures_keep_identity_and_state` passed over all 10 pairs in `crates/kora-feed/tests/fixtures/refresh/` (2026-12-28, PR 1) |
+| FR-013 | Rust: `missing_episodes_stay_and_return` | Pass | `missing_episodes_stay_and_return` passed (2026-12-28, PR 1) |
+| FR-014 | Rust: `failed_refresh_changes_only_the_reason`; Apple: `failureMessagesNeverContainAddress` | Pending | |
+| FR-015 | Apple: `retrievesAtMostFourAtOnce`, `stopsAndContinuesPastFailures` | Pending | |
+| FR-016 | Rust: `announced_address_table`; Apple: `followsOneMovePerRefresh` | Pending | |
+| FR-017 | `cargo test -p kora-feed --locked` `secured_addresses`; Apple: `insecureAddressesAreRetrievedSecurely` and spec 002's transport tests | Pending | |
+| FR-018 | Apple: UI test `testImportShowsSummaryFirst`; `summaryMakesNoRequests`; Manual 2 | Pending | |
+| FR-019 | Rust: `import_adds_new_shows_only`; Apple: `importedShowsAreRead` | Pending | |
+| FR-020 | Rust: `bad_opml_changes_nothing`; Apple: `oversizedFileIsRefusedBeforeReading` | Pending | |
+| FR-021 | Rust: `export_uses_current_titles_and_addresses`; Manual 2 | Pending | |
+| FR-022 | Rust: `private_shows_are_left_out_by_default`; Apple: UI test `testPrivateExportChoice`; Manual 3 | Pending | |
+| FR-023 | Apple: `temporaryFilesAreRemoved`, storage scan; Manual 9 | Pending | |
+| FR-024 | Rust: `queue_actions_table`; Apple: UI test `testBuildAndReorderUpNext` | Pending | |
+| FR-025 | Rust: `refresh_and_import_leave_up_next_alone`; generated sequences | Pending | |
+| FR-026 | Rust: `played_actions_table`; Apple: UI test `testMarkPlayedAndUnplayed` | Pending | |
+| FR-027 | Rust: `progress_and_seek_table` | Pass | `progress_and_seek_table` passed (2026-12-28, PR 1) |
+| FR-028 | Rust: `finishing_rule_table` | Pass | `finishing_rule_table` passed (2026-12-28, PR 1) |
+| FR-029 | Rust: `starting_a_played_episode_begins_again` | Pass | `starting_a_played_episode_begins_again` passed (2026-12-28, PR 1) |
+| FR-030 | Review: no playback type or call in `kora-library`, `kora-ffi` or `apple/` | Pending | |
+| FR-031 | Rust: `actions_produce_adr_013_operations` | Pass | `actions_produce_adr_013_operations` passed (2026-12-28, PR 1) |
+| FR-032 | Rust: `search_folds_case_and_accents`; Apple: `searchMakesNoRequests`; Manual 4 | Pending | |
+| FR-033 | Apple: `launchMakesNoRequests`; Manual 5 | Pending | |
+| FR-034 | Apple: UI accessibility audits of every screen and state (contrast excluded until #86); Manual 6, 7, 8 | Pending | |
+| FR-035 | Manual 6 and 7, against the [actions table](contracts/screens.md#actions) | Pending | |
+| FR-036 | `cargo test -p kora-ffi --locked` `errors_carry_no_text`; Apple: source check, `feedRequestRedactsAddress` | Pending | |
+| FR-037 | The encrypted store passes the conformance suite; storage scan | Blocked: Stage 2 (#82) | |
+| FR-038 | Reopening test over the encrypted store | Blocked: Stage 2 (#82) | |
+| FR-039 | Abrupt-stop test | Blocked: Stage 2 (#82) | |
+| FR-040 | Wrong-key, locked and damaged library tests | Blocked: Stage 2 (#82) | |
+| FR-041 | #105 closed, with its ADR accepted, before PR 5 | Blocked: Stage 2 (#82) | |
+| SC-001 | Rust: `refresh_fixtures_keep_identity_and_state`, `unchanged_feed_writes_nothing` | Pass | `refresh_fixtures_keep_identity_and_state` and `unchanged_feed_writes_nothing` passed (2026-12-28, PR 1) |
+| SC-002 | Rust: `pocket_casts_round_trip`; Manual 2 | Pending | |
+| SC-003 | Apple: storage scan after the scripted UI session; Manual 9 | Pending | |
+| SC-004 | Rust: `generated_sequences_match_the_model` (10,000 seeds) | Pass | `generated_sequences_match_the_model` passed: 10,000 seeds, every tenth up to 200 actions and the rest up to 50, compared after every action (2026-12-28, PR 1) |
+| SC-005 | Apple: `requestsGoOnlyToTheShowsInvolved`; Manual 5 | Pending | |
+| SC-006 | Apple: UI accessibility audits; Manual 6 and 7 | Pending | |
+| SC-007 | Manual 10 | Pending | |
+| SC-008 | Manual 1, with a person new to kora | Pending | |
+| SC-009 | Offline reopening on both apps | Blocked: Stage 2 (#82) | |
+| SC-010 | At least 1,000 abrupt stops | Blocked: Stage 2 (#82) | |
+| SC-011 | Storage scan including journals and temporary files | Blocked: Stage 2 (#82) | |
+
+## Revisions
+
+<!-- Append approved changes to the plan here instead of rewriting it. -->
+
+### Reconciliation before acceptance (2026-12-28, agent; not an approval)
+
+`main` moved on after this plan was drafted. Changed to match, with no change to
+the design:
+
+1. The library decision is now **ADR-017**
+   (`docs/adr/017-library-core-and-storage-boundary.md`): `main` accepted a
+   different ADR-016, the shared kafkade vault format, on 2026-12-26.
+2. Stage 2's prerequisites name the shared vault format (ADR-016) and say what is
+   left of #104: its licence item landed in #111 and its release-contract item in
+   spec 005; the other document updates are still open.
+3. The branch is `004-podcast-library`, and the constitution row checks the Git
+   Policy that replaced "Git and remote policy" (#112). The spec's branch line was
+   updated to match; nothing else in the accepted spec changed.
+
+Before implementing, merge `main` into `004-podcast-library`. `docs/adr/README.md`
+will conflict: keep both the ADR-016 (shared vault format) and ADR-017 rows.
+
+### Revision 1 (accepted 2026-12-28)
+
+The maintainer reported that `kafkade-core` has a release (v0.2.1), so Stage 2's
+prerequisite now names it; #82 must still resume. No change to Stage 1.
+
+### Revision 2 (accepted 2026-12-28)
+
+`kora-library` gains an opt-in `fault-injection` feature, as `kora-ffi` already has.
+It adds `MemoryStore::fault_next_commit()`, so the store conformance suite can fault
+a store inside its own commit and prove guarantee 6 (closed failure) for each store,
+not for a wrapper around it. Without the feature, that one test is ignored with its
+reason; `cargo test --workspace --all-features` runs it. PR 2 must not enable the
+feature in app builds; `apple.py`'s Release check should treat it like `kora-ffi`'s
+fault sentinel.
+
+## Approval
+
+<!--
+  Only the maintainer approves. Implementation needs its own explicit
+  authorization, recorded as a separate row.
+-->
+
+| Date | Gate | Decision |
+| --- | --- | --- |
+| 2026-12-28 | Plan | Accepted by the maintainer, as reconciled on 2026-12-28 (see Revisions). ADR-017 stays Proposed until accepted separately. Tasks and implementation not yet authorized. |
+| 2026-12-28 | ADR-017 | Accepted by the maintainer, with Revision 1 (kafkade-core v0.2.1 released). Tasks and implementation not yet authorized. |
+| 2026-12-28 | Implementation | PR 1 authorized by the maintainer (`/speckit-implement` "spec 004 PR 1"). Later PRs not yet authorized. |
+| 2026-12-28 | Revision 2 | Accepted by the maintainer: `kora-library`'s opt-in `fault-injection` feature for the closed-failure conformance test. |
