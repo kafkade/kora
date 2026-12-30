@@ -156,6 +156,7 @@ crates/kora-store/
 │   ├── launch.rs                   # plan_launch (table A), LaunchFacts, LaunchStep
 │   ├── inspection.rs               # table B over kafkade_store::inspect
 │   ├── pointer.rs                  # the pointer's bytes
+│   ├── codec.rs                    # row codec: addresses, codes, chapters
 │   ├── keys.rs                     # ids and keys from kafkade-crypt
 │   └── tests/                      # cfg(test): conformance (with the store's own fault),
 │                                   # shared checks, refusal builders
@@ -170,7 +171,7 @@ apple/
 ├── KoraMac/KoraMac.entitlements    # + keychain-access-groups
 ├── KoraKit/Package.swift           # + KafkadeKit 0.3.0, Security, CoreFoundation
 ├── KoraKit/Package.resolved        # tracked
-├── KoraKit/Sources/KoraKit/        # LaunchLock, LibraryVault, FolderProtection, LibraryItems,
+├── KoraKit/Sources/KoraKit/        # LibraryLock, LibraryVault, FolderProtection, LibraryItems,
 │                                   # startup in LibraryModel, messages, UI test fixture
 ├── KoraKit/Tests/KoraKitTests/     # LibraryVaultTests, messages, secrecy
 ├── Shared/                         # StartupView, RefusalView, GetHelpView, KoraCover,
@@ -189,7 +190,7 @@ and from UniFFI; the Apple layout from specs 002 and 004 is unchanged.
 | --- | --- | --- |
 | 0 | The maintainer merges `main` (with #121) into this branch | `kora-library` and the `Library` object exist here |
 | 1 | `kora-store`: schema, `EncryptedStore` with `MemoryStore` parity, the inspect-first create and open (table B), launch decisions (table A, fail closed), pointer, keys; the suite moved into `kora-library`'s `conformance` module; refusal and launch tables; concurrency of first launch (lock file, in Rust tests); C1 to C4 in Rust with kora-owned points and outcome oracles; `kora-store`'s own diagnostics tests; guard, Cargo and deny changes; spec 004's revision; ADR-018; `pilot-report.md` | Rust checks pass on Linux and macOS; the SC-002 evidence command totals at least 1,000 qualifying stops on each. No `kora-ffi` or app change |
-| 2 | `kora-ffi`: the exports, the `Store` enum, its diagnostics tests, and `kora-store` in its allow-list with a regression test; `KoraKit`: `LaunchLock`, `LibraryVault`, `FolderProtection`, startup states, messages, Get help, notices, `KoraSheet` and cover; KafkadeKit; entitlements; Release checks on linked inputs; `kafkade-scan` as plumbing. The apps still start in memory | `apple.py test` passes; `KoraKit`'s launch and refusal tests pass; no app saves yet |
+| 2 | `kora-ffi`: the exports, the `Store` enum, its diagnostics tests, and `kora-store` in its allow-list with a regression test; `KoraKit`: `LibraryLock`, `LibraryVault`, `FolderProtection`, startup states, messages, Get help, notices, `KoraSheet` and cover; KafkadeKit; entitlements; Release checks on linked inputs; `kafkade-scan` as plumbing. The apps still start in memory | `apple.py test` passes; `KoraKit`'s launch and refusal tests pass; no app saves yet |
 | 3 | The apps open the encrypted library; `in_memory()` removed and `memory-backend` test-only, with `kora-ffi` and `KoraKit` tests moved to encrypted fixtures; spec 004's notice replaced (FR-005); saving-app UI tests (reopen, refusal, interruption and scan); docs and threat model; device evidence; changelog | **Merge**: only after #105 closes with its ADR accepted (FR-017). **Evidence**: each item Pass or Blocked with its gate (quickstart § Evidence gates). **Distribution**: none (R-12); saving builds only on the maintainer's devices with the maintainer's own test data until kafkade-core's Phase 4 (Q3), confirmed by the maintainer on PR 3's checklist |
 
 Spec 004's PRs 3 and 4 merge on their own schedule; this spec's app evidence for
@@ -212,7 +213,7 @@ and open ([below](#revision-2-proposed-2026-12-29-not-yet-accepted)).
 | Q6 | A known key for the app container scan | **Decided 2026-12-29 (maintainer):** yes, as proposed | [R8](research.md#r8-the-shared-checks-and-their-cost) |
 | Q7 | `deny.toml` asks that kafkade-core's version check cover kora before kora depends on it | **Decided 2026-12-29 (maintainer):** confirmed; kafkade-core's version check covers kora | [R2](research.md#r2-taking-kafkade-core-v022) |
 | Q8 | Disk full during a commit closes the store until the next launch | **Decided 2026-12-29 (maintainer):** accepted for alpha | [storage](contracts/storage.md) |
-| Q9 | What on this device proves a first creation is unfinished, so a pointer restored from a backup can't pass for one | **Open (Revision 2).** Recommended: B, the library's folder itself, made before the key is saved and excluded from backups; the separate marker file goes | [R49](research.md#r49-the-local-record-of-an-unfinished-creation-q9) |
+| Q9 | What on this device proves a first creation is unfinished, so a pointer restored from a backup can't pass for one | **B** (maintainer, 2026-12-29, with Revision 2): the library's folder itself, made before the key is saved and excluded from backups; the separate marker file goes | [R49](research.md#r49-the-local-record-of-an-unfinished-creation-q9) |
 
 ## Complexity Tracking
 
@@ -629,7 +630,7 @@ the reasoning; every v0.3.0 claim was checked against the `v0.3.0` tag's source
 | 4 | R1: 2, 5 | SC-003 | A refusal is decided before kora writes; a failure while creating or after upkeep begins changes only what the plan lists | Kept | Made |
 | 5 | R1: 2 | FR-008 | A write-ahead-log library joins the exception if its test shows a change | Dropped: settled by L21 and L27 (R51) | Not made |
 | 6 | R1: 3–5; R2 | FR-004 | The one exception for reusing a saved key | Changed: restated on the vault format's rule with Q1 (R48) | Made, as proposed |
-| 7 | R1: 4, 5 | FR-008 (L11, L17) | A library with a newer key check is refused, though the shared format allows opening it | Kept: `KeyCheckState::Unsupported` is unchanged in v0.3.0 | Not made; for approval |
+| 7 | R1: 4, 5 | FR-008 (L11, L17) | A library with a newer key check is refused, though the shared format allows opening it | Kept: `KeyCheckState::Unsupported` is unchanged in v0.3.0 | Made on acceptance (FR-008) |
 | 8 | R2 | Input, FR-001, FR-016, Assumptions, Current behavior | The release named is v0.3.0 | New | Made, as proposed |
 
 Exact text of the changes Revision 2 makes in spec.md:
@@ -707,3 +708,4 @@ be regenerated with `/speckit-tasks` after the maintainer accepts Revision 2.
 | Date | Gate | Decision |
 | --- | --- | --- |
 | 2026-12-29 | Plan | Accepted by the maintainer: Q1–Q8 answered, then `/speckit-tasks` requested. ADR-018 stays Proposed until accepted separately. Implementation not yet authorized. |
+| 2026-12-29 | Revision 2 | Accepted by the maintainer with the recommendations: Q9 B (the library's folder is the record of an unfinished creation; no marker file), spec changes as listed in § Revision 2, then `/speckit-tasks` requested. Revision 1's rounds 1–5 are accepted as superseded or kept by Revision 2's status table. ADR-018 stays Proposed. Implementation not yet authorized. |

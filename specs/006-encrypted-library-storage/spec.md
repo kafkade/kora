@@ -6,10 +6,10 @@
 
 **Status**: Accepted
 
-**Pending revision**: plan Revision 2 (proposed 2026-12-29; not yet accepted)
-proposes the changes to the Input line, FR-001, FR-004, FR-008, FR-016, the
-Assumptions and Current behavior below, for kafkade-core v0.3.0; the text before
-them is in [plan.md § Revision 2](plan.md#revision-2-proposed-2026-12-29-not-yet-accepted).
+**Revised**: plan Revision 2 (accepted 2026-12-29) changed the Input line,
+FR-001, FR-004, FR-008, FR-016, the Assumptions and Current behavior below, for
+kafkade-core v0.3.0; the text before them is in
+[plan.md § Revision 2](plan.md#revision-2-proposed-2026-12-29-not-yet-accepted).
 
 **Input**: User description: "#82 — feat(vault): encrypt private on-device library
 state and credentials", as kora's Phase 1 pilot of kafkade-core (kafkade-core#26),
@@ -212,7 +212,10 @@ app switcher.
   shared code can't yet avoid: a library that needs an unfinished write rolled back
   before kora can tell it is newer or not kora's is refused after that
   rollback, which loses no saved data, and its message says
-  the rollback happened (reported upstream, FR-018).
+  the rollback happened (reported upstream, FR-018). kora also refuses a library
+  whose key check is newer than it knows (row L11), though the format allows
+  opening it, and leaves that key check alone: without a key check kora can read,
+  it can't confirm the key before writing.
 - **FR-009**: kora MUST NEVER create, reset or replace a library because one can't be
   opened, and MUST offer only the actions chosen in D3.
 - **FR-010**: A library made by a newer kora MUST be refused by an older one with its
@@ -415,3 +418,4 @@ shared store refuses or sets in-memory temporary storage.
 | --- | --- | --- |
 | 2026-12-29 | Spec | Accepted by the maintainer with the recommendations: D1 A, D2 A, D3 A; D4 A, handled by kafkade-core v0.2.2. Planning not yet authorized. |
 | 2026-12-29 | Revision | FR-004 clarified (plan Q1): an interrupted first creation may finish with the key item it saved, under the stated conditions. Chosen by the maintainer as the option that leaves no unused secret behind. |
+| 2026-12-29 | Revision | Accepted by the maintainer with plan Revision 2: proposed spec changes 1–4 and 6–8 as listed in plan.md § Revision 2 (change 5 dropped), on kafkade-core v0.3.0, with Q9 B. |
