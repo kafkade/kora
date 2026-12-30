@@ -1,9 +1,10 @@
 //! The `Library` object: kora's one stateful export
 //! ([contracts/library-boundary.md], [ADR-017]).
 //!
-//! It wraps `kora-library` over the in-memory store, so the library is
-//! forgotten when the app closes. Every constructor and method returns
-//! `Result`. IDs cross as 16 bytes; any other length is `NotFound`. No record
+//! It wraps `kora-library` over [`Store`]: the encrypted library on the device
+//! (`kora-store`, spec 006) or, until the apps open it (spec 006 PR 3), the
+//! in-memory store, which is forgotten when the app closes. Every constructor
+//! and method returns `Result`. IDs cross as 16 bytes; any other length is `NotFound`. No record
 //! holds an audio address, match keys, a publisher ID or a feed address, except
 //! `RefreshRequest.url`, which Swift wraps at once in a redacting type.
 //!
@@ -13,14 +14,18 @@
 //! [contracts/library-boundary.md]: https://github.com/kafkade/kora/blob/main/specs/004-podcast-library/contracts/library-boundary.md
 //! [ADR-017]: https://github.com/kafkade/kora/blob/main/docs/adr/017-library-core-and-storage-boundary.md
 
+use std::path::Path;
 use std::sync::Arc;
 
 use kora_feed::address::FeedAddress;
-use kora_library::model::{self, FailureReason, ShowId, Status};
+use kora_library::change::Batch;
+use kora_library::model::{self, EpisodeId, FailureReason, QueueEntry, Show, ShowId, Status};
 use kora_library::refresh::{self, RequestKind};
-use kora_library::store::ShowRecord;
+use kora_library::store::{EpisodeRecord, LibraryStore, SearchHits, ShowRecord, StoreError};
 use kora_library::{EpisodeView, MemoryStore};
+use kora_store::EncryptedStore;
 
+use crate::launch::{OpenFailure, OpenNotices};
 use crate::{KoraError, enter};
 
 /// Where new IDs come from. The real source draws 16 random bytes from the
@@ -35,10 +40,84 @@ fn random_id() -> Option<[u8; 16]> {
     Some(bytes)
 }
 
-/// The listener's library. In memory only: nothing is saved.
+/// Where the library keeps its data (contracts/library-boundary.md § The
+/// `Library` object's store).
+pub enum Store {
+    /// The encrypted library on the device.
+    Encrypted(EncryptedStore),
+    /// In memory only: forgotten when the app closes.
+    Memory(Box<MemoryStore>),
+}
+
+impl LibraryStore for Store {
+    fn shows(&self) -> Result<Vec<ShowRecord>, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.shows(),
+            Store::Memory(store) => store.shows(),
+        }
+    }
+
+    fn show(&self, id: ShowId) -> Result<Option<Show>, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.show(id),
+            Store::Memory(store) => store.show(id),
+        }
+    }
+
+    fn show_by_address(&self, address: &FeedAddress) -> Result<Option<Show>, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.show_by_address(address),
+            Store::Memory(store) => store.show_by_address(address),
+        }
+    }
+
+    fn episodes(&self, show: ShowId) -> Result<Vec<EpisodeRecord>, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.episodes(show),
+            Store::Memory(store) => store.episodes(show),
+        }
+    }
+
+    fn episode(&self, id: EpisodeId) -> Result<Option<EpisodeRecord>, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.episode(id),
+            Store::Memory(store) => store.episode(id),
+        }
+    }
+
+    fn queue(&self) -> Result<Vec<QueueEntry>, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.queue(),
+            Store::Memory(store) => store.queue(),
+        }
+    }
+
+    fn search(&self, folded_text: &str, limit: usize) -> Result<SearchHits, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.search(folded_text, limit),
+            Store::Memory(store) => store.search(folded_text, limit),
+        }
+    }
+
+    fn counter(&self) -> Result<u64, StoreError> {
+        match self {
+            Store::Encrypted(store) => store.counter(),
+            Store::Memory(store) => store.counter(),
+        }
+    }
+
+    fn commit(&self, batch: Batch) -> Result<(), StoreError> {
+        match self {
+            Store::Encrypted(store) => store.commit(batch),
+            Store::Memory(store) => store.commit(batch),
+        }
+    }
+}
+
+/// The listener's library.
 #[derive(uniffi::Object)]
 pub struct Library {
-    inner: kora_library::Library<MemoryStore>,
+    inner: kora_library::Library<Store>,
     ids: IdSource,
 }
 
@@ -152,11 +231,41 @@ pub enum RefreshOutcome {
 
 #[uniffi::export]
 impl Library {
-    /// An empty library, kept in memory only.
+    /// An empty library, kept in memory only. Removed when the apps open the
+    /// encrypted library (spec 006 PR 3).
     #[uniffi::constructor]
     pub fn in_memory() -> Result<Arc<Self>, KoraError> {
         enter();
         Ok(Library::with_id_source(random_id))
+    }
+
+    /// Make the library in `folder`, which holds none of its files, with the
+    /// 32-byte `key` (contracts/launch.md create step 4). Every failure is
+    /// `CreationFailed`; the next launch decides again from the disk.
+    #[uniffi::constructor]
+    pub fn create(folder: String, key: Vec<u8>) -> Result<Arc<Self>, OpenFailure> {
+        enter();
+        let key = kora_store::database_key(key).map_err(OpenFailure::creation_failed)?;
+        let store = EncryptedStore::create(Path::new(&folder), &key)?;
+        Ok(Library::over(Store::Encrypted(store), random_id))
+    }
+
+    /// Open the library in `folder` with the 32-byte `key`: classify it, then
+    /// maintain it (contracts/launch.md "Open").
+    #[uniffi::constructor]
+    pub fn open(folder: String, key: Vec<u8>) -> Result<Arc<Self>, OpenFailure> {
+        enter();
+        Library::open_with_ids(&folder, key, random_id)
+    }
+
+    /// What opening did that the listener is told once; then cleared. Always
+    /// empty for a library in memory.
+    pub fn notices(&self) -> Result<OpenNotices, KoraError> {
+        enter();
+        Ok(match self.inner.store() {
+            Store::Encrypted(store) => store.notices().into(),
+            Store::Memory(_) => OpenNotices::default(),
+        })
     }
 
     /// The show that has or had an address equivalent to `address`.
@@ -260,19 +369,40 @@ impl Library {
 
 /// Rust-only helpers, not part of the bindings.
 impl Library {
-    /// A library whose new IDs come from `ids` (tests).
+    /// A library in memory whose new IDs come from `ids` (tests).
     #[doc(hidden)]
     pub fn with_id_source(ids: IdSource) -> Arc<Self> {
-        Arc::new(Library {
-            inner: kora_library::Library::new(MemoryStore::new()),
-            ids,
-        })
+        Library::over(Store::Memory(Box::new(MemoryStore::new())), ids)
     }
 
-    /// The store underneath, so tests can inject a fault into its commit.
+    /// Open the encrypted library in `folder`, as `open` does, with new IDs
+    /// from `ids` (tests). Never exported.
     #[doc(hidden)]
-    pub fn memory_store(&self) -> &MemoryStore {
-        self.inner.store()
+    pub fn open_with_ids(
+        folder: &str,
+        key: Vec<u8>,
+        ids: IdSource,
+    ) -> Result<Arc<Self>, OpenFailure> {
+        let key = kora_store::database_key(key).map_err(OpenFailure::refused)?;
+        let store = EncryptedStore::open(Path::new(folder), &key)?;
+        Ok(Library::over(Store::Encrypted(store), ids))
+    }
+
+    /// The in-memory store underneath, so tests can inject a fault into its
+    /// commit; `None` for the encrypted library.
+    #[doc(hidden)]
+    pub fn memory_store(&self) -> Option<&MemoryStore> {
+        match self.inner.store() {
+            Store::Memory(store) => Some(store),
+            Store::Encrypted(_) => None,
+        }
+    }
+
+    fn over(store: Store, ids: IdSource) -> Arc<Self> {
+        Arc::new(Library {
+            inner: kora_library::Library::new(store),
+            ids,
+        })
     }
 
     fn show_item(&self, record: ShowRecord) -> Result<ShowItem, KoraError> {

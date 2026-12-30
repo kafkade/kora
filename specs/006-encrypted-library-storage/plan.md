@@ -287,7 +287,7 @@ Test names are planned; `/speckit-tasks` fixes them. "Store" is
 | Criterion | Command or procedure | Result | Evidence |
 | --- | --- | --- | --- |
 | FR-001 | `python3 scripts/check-boundaries.py`; review: no crypto, key derivation or Keychain code in kora; Store `provider_is_commoncrypto` (macOS); Apple Release check on resolved features, native link inputs and both final apps (no OpenSSL); `Cargo.lock` and `Package.resolved` at `v0.3.0` | Pending | |
-| FR-002 | Store: `conformance` over `EncryptedStore` (all seven); `parity` tests against `MemoryStore` including `repeated_show_write_uses_the_last`; `cargo test -p kora-library --all-features --locked` unchanged results | Pass on macOS (2026-12-29, PR 1); Linux pending the Validate job in CI | macOS 27.3, Apple Silicon, Rust 1.100.1: `cargo test -p kora-store --locked` passed, 72 tests (`tests::conformance::encrypted_store::*` all 7, `--test parity` 3); `cargo test -p kora-library --all-features --locked` passed, 44 tests, the same list and results as before the suite moved, in both `--no-default-features` and `--all-features` (T007); `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo fmt --all -- --check` passed |
+| FR-002 | Store: `conformance` over `EncryptedStore` (all seven); `parity` tests against `MemoryStore` including `repeated_show_write_uses_the_last`; `cargo test -p kora-library --all-features --locked` unchanged results | Pass on macOS (2026-12-29, PR 1) and Linux (CI's Validate (ubuntu-24.04) job on #122's merge, `f474494`, run 52683631530) | macOS 27.3, Apple Silicon, Rust 1.100.1: `cargo test -p kora-store --locked` passed, 72 tests (`tests::conformance::encrypted_store::*` all 7, `--test parity` 3); `cargo test -p kora-library --all-features --locked` passed, 44 tests, the same list and results as before the suite moved, in both `--no-default-features` and `--all-features` (T007); `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo fmt --all -- --check` passed |
 | FR-003 | Store: `reopening_keeps_everything`, generated sequences reopened; Manual 1, 2 | Blocked: PR 3, gates (spec 004 PRs 3–4, #79), device | |
 | FR-004 | Store: `launch` tests (rows A4, A5, A11–A22, `fail_closed`, `restored_creating`, `leftovers_never_decide`), `inspection_table` (B3, B4), `concurrent_first_launch`, `shared_checks::creation` (incl. `leftover_does_not_block_key_reuse`), `failure_phases` (each `CreateError`); Apple: `LibraryVaultTests.createsOnlyWhenNothingExists`, `finalizationFailureClosesBeforeHandOff`, `LibraryLockTests` (two processes); Manual 5 | Pending | |
 | FR-005 | Apple: UI test `testLibraryLivesOnThisDevice`; source check that spec 004's notice text is gone; Manual 4 | Blocked: PR 3, after #105 | |
@@ -297,7 +297,7 @@ Test names are planned; `/speckit-tasks` fixes them. "Store" is
 | FR-009 | Store: `launch` tests (no refusal row writes); Apple: `refusalOffersOnlyTryAgainAndHelp`; Release check: no in-memory constructor or `MemoryStore` linked (PR 3) | Pending | |
 | FR-010 | Store: `newer_library_is_refused` (standing `Newer`, newer pointer), `newer_key_check_is_refused` (L11, B15), `key_check_newer_during_repair` (L17), `refused_after_rollback` | Pending | |
 | FR-011 | Store: `c1_*`, `c2_*`, `shared_checks::{changes, creation, opening}`; Apple: `kafkade-scan` after a non-empty `library.db` is seen | Pending | |
-| FR-012 | Store: `c2_no_key_in_files_or_text` with content and path sentinels; `cargo test -p kora-ffi --locked` `errors_carry_no_text`; Apple: `messagesCarryNoContent`, source check | Pending | |
+| FR-012 | Store: `c2_no_key_in_files_or_text` with content and path sentinels; `cargo test -p kora-ffi --locked` `errors_carry_no_text`; Apple: `messagesCarryNoContent`, source check | Pass (2026-12-30, PR 2) | macOS 27.3, Apple Silicon: `cargo test -p kora-store --locked --lib tests::scans` passed (PR 1); `cargo test -p kora-ffi --locked --test diagnostics` 3 passed (`errors_carry_no_text` over every `KoraError` and `OpenFailure`, `launch_values_carry_no_ids_or_names`, `a_failed_open_reports_no_path`); `swift test` `DiagnosticsTests` 2 passed (`messagesCarryNoContent`, `aRefusedOpenCarriesNoPath`); `apple.py`'s source check forbids logging. Review (T086): no logging outside `kora-store`'s test code; every upstream and Foundation error is reduced to a category where it is caught; KoraKit opens the lock, the pointer and folders, never a library file |
 | FR-013 | Apple: `FolderProtectionTests` (fail closed: empty or rootless inspection, Mac exclusion, Simulator recorded apart), `LibraryVaultTests.protectionRunsWithoutAConnection`; Manual 7 | Blocked: device (Manual 7) | |
 | FR-014 | Apple: `LibraryItemsTests.itemIsDeviceOnlyAfterFirstUnlock`; review: no `replacing: true`, no synchronizable item; signed Mac path | Blocked: signed Mac path until the team ID (Q4) | |
 | FR-015 | Apple: UI test `testAppSwitcherShowsCover` (root, each sheet, remove alert); source check for `KoraSheet`; Manual 9 | Blocked: device (Manual 9) | |
@@ -717,6 +717,26 @@ pointer; a stop between the pointer's rename and its folder sync can't be told
 apart from a finished rename by a process stop, so `shared_checks::creation`
 checks the before-rename case (A16) and the after-rename case (A11) separately.
 
+### Revision 4 (proposed 2026-12-30 by the agent during PR 2; not accepted)
+
+PR 2 found these places where the design, as written, couldn't be built
+exactly, or left a detail open. Each was built the smallest way that keeps the
+design's intent; none changes a decision, a table row or a requirement.
+
+| # | Found | Built | Proposed change |
+| --- | --- | --- | --- |
+| 1 | Swift needs a library folder's name from its id, but kora never spells names outside Rust | The export `library_folder_name(id)`, over `kora-store`'s | Add it to contracts/library-boundary.md § Rust exports |
+| 2 | The L28 case in `LibraryLockTests` expects the second process to find SQLite's lock held while the first has the library open, but kafkade-store keeps no SQLite lock on an idle connection, and the boundary exports no way to hold a write | `bypassingTheLockNeverDamagesAWritingHolder`: while a probe writes, opening from a second process that bypasses kora's lock, and reading protection there, opens or is refused as `Busy` or `Failed`, never a damage category, and the library reopens intact. L28 itself stays covered in Rust (`--test busy`) | Reword contracts/shared-checks.md § Two processes and T078's L28 case; pilot report P20 |
+| 3 | Two processes can't share `KeychainDouble` | `KoraKitProbe` keeps its key items as files (`O_EXCL` saves); `KORA_PROBE_LOCK_TIMEOUT` shortens the lock's wait so the Busy cases don't take 11 seconds | Note it in contracts/library-boundary.md `KoraKitProbe`; pilot report P21 |
+| 4 | `repairNoticeIsShown` needs a library opened with a repaired journal, which Swift can't make | `LibraryModel.open(with:)` takes a `LibraryOpening` (which `LibraryVault` is); the test hands over a real encrypted library with the notices | None beyond noting it in T056 |
+| 5 | Cargo reports a build script's `linked_libs` only when the script runs, so an unchanged build reports none | `apple.py build` records each target's link inputs in `target/apple-ffi/link-inputs.json`, kept until a build reports new ones; the Release check reads them | Note it in T085 |
+| 6 | Xcode's generated Info.plist can't take a custom key | `apple/Config/Info.plist` holds `KoraKeychainAccessGroup`, merged through `INFOPLIST_FILE` | Note it in T038 |
+| 7 | KafkadeProtection's `coverWhenInactive` would need the apps to take kafkade-core as a second package | `KoraKit.coveredWhenInactive`, a wrapper the apps use through `KoraSheet` and `koraCovered()`; one pin in `apple/KoraKit/Package.resolved` | Note it in contracts/library-boundary.md `KoraSheet`, `KoraCover` |
+| 8 | T080 needs kora's scene inactive while its screen can still be queried | `CoverTests` pulls down Notification Center, which makes the scene inactive as the app switcher does | Note it in T080 |
+| 9 | The UI test fixture needs a known key, but the vault makes its own | `UITestFixture.reset` seeds an unfinished creation (pointer `creating`, the folder and the made-up key item), so the vault finishes it with that key by row A18; the apps don't start through it until PR 3 | Note it in data-model.md `UI test fixture` |
+| 10 | kafkade-scan takes only markers of 12 or more ASCII letters or digits, so spec 004's `sentinels.txt` (`KORA-UITEST`, `kora-ui-test.invalid`) can't be its `--markers` | `apple/KoraUITests/markers.txt` holds `KORAUITESTCONTENT`, which every synthetic episode's GUID now carries (not shown, so the screens and their accessibility audits are unchanged); `trust_scan.py` keeps reading `sentinels.txt` | contracts/shared-checks.md § In the apps names `markers.txt` |
+| 11 | `kora-store`'s test-only commit fault compiled its panic, with kora-library's fault message, into every build, so `apple.py`'s Release check found that message in both apps | The panic is compiled only in `kora-store`'s tests | None |
+
 ## Approval
 
 <!--
@@ -731,3 +751,4 @@ checks the before-rename case (A16) and the after-rename case (A11) separately.
 | 2026-12-29 | ADR-018 | Accepted by the maintainer. Implementation not yet authorized. |
 | 2026-12-29 | Implementation | PR 1 authorized by the maintainer (`/speckit-implement spec 006 PR 1`). |
 | 2026-12-29 | Revision 3 | Accepted by the maintainer: items 1–5 as built in PR 1. |
+| 2026-12-30 | Implementation | PR 2 authorized by the maintainer ("continue with the remaining work for spec 006"). PR 3 waits for #105. |

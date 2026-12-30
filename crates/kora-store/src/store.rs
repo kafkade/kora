@@ -680,9 +680,13 @@ fn commit(conn: &mut Connection, batch: Batch, fault: bool) -> Result<(), Fault>
         tx.prepare_cached("DELETE FROM show WHERE id = ?1")?
             .execute([id.as_bytes()])?;
     }
+    // Tests only: no app build carries the fault (spec 004 plan, Revision 2).
+    #[cfg(test)]
     if fault {
         panic!("injected fault while committing");
     }
+    #[cfg(not(test))]
+    let _ = fault;
 
     for show in &batch.write_shows {
         tx.prepare_cached("DELETE FROM feed_key WHERE show = ?1")?

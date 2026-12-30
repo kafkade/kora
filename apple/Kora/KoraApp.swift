@@ -14,6 +14,7 @@ struct KoraApp: App {
                     }
             }
             .libraryPresentations()
+            .koraCovered()
             .environment(model)
         }
     }

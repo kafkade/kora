@@ -65,6 +65,34 @@ LIBRARY_FAULT_MARKER = b"injected fault while committing"
 # looks for them in the app's container afterwards (spec 004 SC-003).
 SENTINELS = APPLE / "KoraUITests/sentinels.txt"
 TRUST_SCAN = ROOT / "scripts/trust_scan.py"
+# The Debug UI test fixture's made-up key, which kafkade-scan looks for in the
+# app's container (spec 006 contracts/shared-checks.md § In the apps).
+SECRETS = APPLE / "KoraUITests/secrets.txt"
+# kafkade-scan's markers: it takes only 12 or more ASCII letters or digits.
+MARKERS = APPLE / "KoraUITests/markers.txt"
+# kafkade-core's container scanner, from the tag the workspace takes.
+KAFKADE_CORE = "https://github.com/kafkade/kafkade-core"
+KAFKADE_SCAN_ROOT = TOOLS / "kafkade-scan"
+KAFKADE_SCAN = KAFKADE_SCAN_ROOT / "bin/kafkade-scan"
+# Every sheet in apple/Shared goes through KoraSheet, which covers it on
+# iPhone while kora isn't active (spec 006 FR-015).
+SHARED = APPLE / "Shared"
+KORA_SHEET = "KoraSheet.swift"
+RAW_PRESENTATIONS = [
+    ("sheet", re.compile(r"(?<![\w])sheet\(")),
+    ("fullScreenCover", re.compile(r"(?<![\w])fullScreenCover\(")),
+]
+# What a build of kora-ffi may not resolve (spec 006 research R19): OpenSSL,
+# the in-memory backend, and, in Release, the UI test write rendezvous.
+FORBIDDEN_FEATURES = ("bundled-sqlcipher-vendored-openssl", "memory-backend")
+RELEASE_ONLY_FORBIDDEN_FEATURES = ("write-rendezvous",)
+FORBIDDEN_CRATES = ("openssl-sys", "openssl-src", "kafkade-testkit")
+LINK_INPUTS = FFI_OUT / "link-inputs.json"
+# Names no final app may contain: OpenSSL, kafkade's test code, and the
+# Debug UI test fixture.
+FORBIDDEN_SYMBOLS = (b"OPENSSL_init", b"EVP_CIPHER_CTX_new", b"KeychainDouble",
+                     b"kafkade_testkit", b"--kora-ui-test-reset", b"kora-uitest",
+                     b"kora.library.uitest")
 
 XCODEGEN_VERSION = "2.49.1"
 XCODEGEN_URL = (
@@ -195,6 +223,89 @@ def forbidden_swift(source: str) -> list:
 
 def forbidden_storage(source: str) -> list:
     return [name for name, pattern in FORBIDDEN_STORAGE if pattern.search(source)]
+
+
+def raw_presentations(source: str) -> list:
+    """Sheets and full-screen covers presented without KoraSheet."""
+    return [name for name, pattern in RAW_PRESENTATIONS if pattern.search(source)]
+
+
+def raw_presentation_problems(shared: Path) -> list:
+    problems = []
+    for path in sorted(shared.rglob("*.swift")):
+        if path.name == KORA_SHEET:
+            continue
+        for name in raw_presentations(path.read_text(errors="replace")):
+            problems.append(f"{path.relative_to(shared).as_posix()}: {name}")
+    return problems
+
+
+def kafkade_tag(cargo_toml: str):
+    """The kafkade-core tag the workspace takes kafkade-testkit from."""
+    match = re.search(r'^kafkade-testkit\s*=\s*\{[^}\n]*\btag\s*=\s*"([^"]+)"', cargo_toml,
+                      re.M)
+    return match.group(1) if match else None
+
+
+def marker_problems(text: str) -> list:
+    """Markers kafkade-scan would reject: it takes 12 or more ASCII letters or digits."""
+    return [line for line in secret_lines(text) if not re.fullmatch(r"[A-Za-z0-9]{12,}", line)]
+
+
+def secret_lines(text: str) -> list:
+    """kafkade-scan's secrets: lines that aren't blank or comments."""
+    return [line.strip() for line in text.splitlines()
+            if line.strip() and not line.strip().startswith("#")]
+
+
+def feature_problems(tree: str, release: bool) -> list:
+    """Forbidden features and crates in `cargo tree -e normal,build,features`."""
+    forbidden = FORBIDDEN_FEATURES + (RELEASE_ONLY_FORBIDDEN_FEATURES if release else ())
+    problems = [f"feature {feature}" for feature in forbidden
+                if re.search(rf'feature "{re.escape(feature)}"', tree)]
+    problems += [f"crate {crate}" for crate in FORBIDDEN_CRATES
+                 if re.search(rf"(?:^|[\s─])({re.escape(crate)}) v\d", tree, re.M)]
+    return problems
+
+
+def linked_libraries(messages: str) -> list:
+    """`linked_libs` of every build script in `cargo build --message-format=json`."""
+    libraries = []
+    for line in messages.splitlines():
+        try:
+            message = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(message, dict) and message.get("reason") == "build-script-executed":
+            libraries += message.get("linked_libs", [])
+    return libraries
+
+
+def link_problems(libraries: list) -> list:
+    """SQLCipher must link Apple's Security framework, never OpenSSL."""
+    problems = []
+    if "framework=Security" not in libraries:
+        problems.append("no link input names the Security framework")
+    for library in libraries:
+        name = library.split("=", 1)[-1]
+        if name.removeprefix("lib") in ("ssl", "crypto"):
+            problems.append(f"links {library}")
+    return problems
+
+
+def package_problems(package_swift: str) -> list:
+    """KoraKitProbe is never a product, and KafkadeTestSupport reaches tests only."""
+    problems = []
+    products = re.search(r"products:\s*\[(.*?)\],\s*\n", package_swift, re.S)
+    if products is None or "KoraKitProbe" in products.group(1):
+        problems.append("KoraKitProbe is a product")
+    if "KafkadeTestSupport" in package_swift.split(".testTarget(")[0]:
+        problems.append("KafkadeTestSupport reaches a target that isn't a test")
+    return problems
+
+
+def symbol_problems(data: bytes) -> list:
+    return [marker.decode() for marker in FORBIDDEN_SYMBOLS if marker in data]
 
 
 def bundle_contains(root: Path, marker: bytes) -> bool:
@@ -375,15 +486,24 @@ def build_rust() -> None:
     run(["rustup", "target", "add", RUST_TARGETS["ios-simulator"], RUST_TARGETS["ios-device"]])
     env = dict(os.environ, MACOSX_DEPLOYMENT_TARGET=MIN_OS["macos"],
                IPHONEOS_DEPLOYMENT_TARGET=MIN_OS["ios"])
+    inputs = {}
     for variant, (flags, profile) in VARIANTS.items():
         for platform_dir, triple in RUST_TARGETS.items():
             step(f"Building kora-ffi ({variant}, {platform_dir})")
-            run(["cargo", "build", "--locked", "--quiet", "-p", "kora-ffi", "--target", triple,
-                 *flags], env=env)
+            messages = run(["cargo", "build", "--locked", "--quiet", "--message-format=json",
+                            "-p", "kora-ffi", "--target", triple, *flags], env=env, capture=True)
+            inputs[f"{variant}/{platform_dir}"] = linked_libraries(messages)
             destination = FFI_OUT / variant / platform_dir
             destination.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(TARGET / triple / profile / "libkora_ffi.a",
                             destination / "libkora_ffi.a")
+    # Cargo reports a build script's link inputs only when it runs, so an
+    # unchanged build keeps the last ones it reported.
+    recorded = json.loads(LINK_INPUTS.read_text()) if LINK_INPUTS.is_file() else {}
+    for key, libraries in inputs.items():
+        if libraries or key not in recorded:
+            recorded[key] = libraries
+    LINK_INPUTS.write_text(json.dumps(recorded, indent=1, sort_keys=True) + "\n")
 
 
 def generate_bindings() -> None:
@@ -518,6 +638,10 @@ def check_sources() -> None:
         raise Failure("nothing from the library may be kept on the device: no preferences, "
                       "saved state, user activities, system search or storage frameworks "
                       "(spec 004 FR-009):\n  " + "\n  ".join(problems))
+    problems = raw_presentation_problems(SHARED)
+    if problems:
+        raise Failure("present sheets with .koraSheet, which covers them on iPhone while kora "
+                      "isn't active (spec 006 FR-015):\n  " + "\n  ".join(problems))
 
 
 def simulator() -> str:
@@ -615,6 +739,26 @@ def storage_scan(device: str, identifier: str) -> None:
     if result.returncode:
         raise Failure("the storage scan found library content in the app's container "
                       "(spec 004 FR-009, SC-003); see the paths above.")
+    # Plumbing in spec 006 PR 2: the apps still keep their library in memory.
+    step("kafkade-scan of the iPhone app's container")
+    scanner = install_kafkade_scan()
+    result = subprocess.run([str(scanner), "--markers", str(MARKERS), "--secrets",
+                             str(SECRETS), container])
+    if result.returncode == 2:
+        raise Failure("kafkade-scan rejected its markers, secrets or arguments; see above.")
+    if result.returncode:
+        raise Failure("kafkade-scan found library content or the fixture's key in the app's "
+                      "container (spec 006 FR-011, SC-004); see its findings above.")
+
+
+def install_kafkade_scan() -> Path:
+    """kafkade-core's scanner from the tag the workspace takes, installed once."""
+    tag = kafkade_tag((ROOT / "Cargo.toml").read_text())
+    if tag is None:
+        raise Failure("Cargo.toml takes kafkade-testkit from no kafkade-core tag.")
+    run(["cargo", "install", "--locked", "--quiet", "--git", KAFKADE_CORE, "--tag", tag,
+         "--root", KAFKADE_SCAN_ROOT, "kafkade-testkit", "--bin", "kafkade-scan"])
+    return KAFKADE_SCAN
 
 
 def release_checks(identifier: str) -> None:
@@ -678,9 +822,36 @@ def release_checks(identifier: str) -> None:
         if expected not in found or newer:
             problems.append(f"release {platform_dir} library minimum OS {sorted(found)}: "
                             f"expected {expected} and nothing newer")
+    problems += link_checks()
+    for os_name, (binary, _info) in app_paths().items():
+        if binary.is_file():
+            for marker in symbol_problems(binary.read_bytes()):
+                problems.append(f"the Release {os_name} app contains {marker!r}")
     if problems:
         raise Failure("Release checks failed:\n  - " + "\n  - ".join(problems))
     print("Release checks passed.")
+
+
+def link_checks() -> list:
+    """What each Apple build of kora-ffi resolves and links (spec 006 research R19)."""
+    problems = [f"apple/KoraKit/Package.swift: {problem}"
+                for problem in package_problems((KORAKIT / "Package.swift").read_text())]
+    recorded = json.loads(LINK_INPUTS.read_text()) if LINK_INPUTS.is_file() else {}
+    for variant, (flags, _profile) in VARIANTS.items():
+        features = [flag for flag in flags if flag != "--release"]
+        for platform_dir, triple in RUST_TARGETS.items():
+            tree = run(["cargo", "tree", "--locked", "-p", "kora-ffi", "--target", triple,
+                        "-e", "normal,build,features", *features], capture=True)
+            for problem in feature_problems(tree, release=variant == "release"):
+                problems.append(f"kora-ffi ({variant}, {platform_dir}) resolves {problem}")
+            libraries = recorded.get(f"{variant}/{platform_dir}")
+            if libraries is None:
+                problems.append(f"no link inputs recorded for {variant}/{platform_dir}: "
+                                "run python3 scripts/apple.py build")
+                continue
+            for problem in link_problems(libraries):
+                problems.append(f"kora-ffi ({variant}, {platform_dir}): {problem}")
+    return problems
 
 
 def command_test(args) -> None:

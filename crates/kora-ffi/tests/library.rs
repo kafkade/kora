@@ -1,12 +1,18 @@
-//! The `Library` object: specs/004-podcast-library/contracts/library-boundary.md.
+//! The `Library` object: specs/004-podcast-library/contracts/library-boundary.md,
+//! and spec 006's encrypted constructors (contracts/library-boundary.md).
+
+mod common;
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use kora_ffi::launch::{OpenFailure, Refusal};
 use kora_ffi::library::{
     EpisodeStatus, LastRefresh, Library, RefreshFailure, RefreshKind, RefreshOutcome,
 };
 use kora_ffi::{KoraError, prepare_preview, read_feed_preview};
+
+use common::{KEY, TempFolder, snapshot};
 
 const ADDRESS: &str = "https://example.com/feed.xml";
 
@@ -28,6 +34,14 @@ fn library() -> std::sync::Arc<Library> {
     Library::in_memory().expect("library")
 }
 
+/// A new encrypted library in a new temporary folder, closed again, so tests
+/// can open it with their own id source.
+fn made() -> TempFolder {
+    let folder = TempFolder::new();
+    drop(Library::create(folder.string(), KEY.to_vec()).expect("create"));
+    folder
+}
+
 #[test]
 fn preview_allocates_nothing() {
     static DRAWN: AtomicUsize = AtomicUsize::new(0);
@@ -35,7 +49,8 @@ fn preview_allocates_nothing() {
         let n = DRAWN.fetch_add(1, Ordering::SeqCst) as u8;
         Some([n.wrapping_add(1); 16])
     }
-    let library = Library::with_id_source(counting);
+    let folder = made();
+    let library = Library::open_with_ids(&folder.string(), KEY.to_vec(), counting).expect("open");
     let request = prepare_preview(ADDRESS.to_string()).expect("request");
     let preview = read_feed_preview(mixed()).expect("preview");
     assert_eq!(preview.episodes.len(), 2);
@@ -165,7 +180,8 @@ fn bad_input_changes_nothing() {
 
 #[test]
 fn missing_randomness_changes_nothing() {
-    let library = Library::with_id_source(|| None);
+    let folder = made();
+    let library = Library::open_with_ids(&folder.string(), KEY.to_vec(), || None).expect("open");
     assert_eq!(
         library.add_show(ADDRESS.to_string(), mixed()).unwrap_err(),
         KoraError::RandomnessUnavailable
@@ -177,7 +193,10 @@ fn missing_randomness_changes_nothing() {
 fn a_fault_while_committing_closes_the_library() {
     let library = library();
     library.add_show(ADDRESS.to_string(), mixed()).expect("add");
-    library.memory_store().fault_next_commit();
+    library
+        .memory_store()
+        .expect("in memory")
+        .fault_next_commit();
     let faulted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         library.add_show("https://example.com/other.xml".to_string(), mixed())
     }));
@@ -384,4 +403,79 @@ fn errors_carry_no_text() {
             assert!(!rendered.contains(fragment), "{rendered:?}");
         }
     }
+}
+
+#[test]
+fn encrypted_library_keeps_its_shows() {
+    let folder = TempFolder::new();
+    let library = Library::create(folder.string(), KEY.to_vec()).expect("create");
+    assert_eq!(library.notices().expect("notices"), Default::default());
+    let added = library.add_show(ADDRESS.to_string(), mixed()).expect("add");
+    drop(library);
+
+    let reopened = Library::open(folder.string(), KEY.to_vec()).expect("open");
+    let shows = reopened.shows().expect("shows");
+    assert_eq!(shows.len(), 1);
+    assert_eq!(shows[0].id, added.show);
+    assert_eq!(reopened.episodes(added.show).expect("episodes").len(), 2);
+    assert!(reopened.memory_store().is_none());
+}
+
+#[test]
+fn each_open_failure_phase() {
+    // Refused: the wrong key, nothing changed.
+    let folder = made();
+    let before = snapshot(folder.path());
+    assert!(matches!(
+        Library::open(folder.string(), [0x11; 32].to_vec()).map(drop),
+        Err(OpenFailure::Refused {
+            category: Refusal::WrongKey | Refusal::WrongKeyOrDamaged,
+            rolled_back: false,
+        })
+    ));
+    assert_eq!(snapshot(folder.path()), before);
+
+    // Creation failed: library files are already there.
+    assert_eq!(
+        Library::create(folder.string(), KEY.to_vec()).map(drop),
+        Err(OpenFailure::CreationFailed {
+            category: Refusal::AlreadyExists
+        })
+    );
+    assert_eq!(snapshot(folder.path()), before);
+
+    // Refused: no library at the path.
+    let empty = TempFolder::new();
+    assert_eq!(
+        Library::open(empty.string(), KEY.to_vec()).map(drop),
+        Err(OpenFailure::Refused {
+            category: Refusal::LibraryMissing,
+            rolled_back: false,
+        })
+    );
+    assert!(snapshot(empty.path()).is_empty());
+}
+
+#[test]
+fn a_wrong_length_key_is_unreadable() {
+    let folder = made();
+    let before = snapshot(folder.path());
+    for key in [Vec::new(), vec![0x6b; 31], vec![0x6b; 33]] {
+        assert_eq!(
+            Library::open(folder.string(), key.clone()).map(drop),
+            Err(OpenFailure::Refused {
+                category: Refusal::KeyUnreadable,
+                rolled_back: false,
+            })
+        );
+        let fresh = TempFolder::new();
+        assert_eq!(
+            Library::create(fresh.string(), key).map(drop),
+            Err(OpenFailure::CreationFailed {
+                category: Refusal::KeyUnreadable
+            })
+        );
+        assert!(snapshot(fresh.path()).is_empty());
+    }
+    assert_eq!(snapshot(folder.path()), before);
 }

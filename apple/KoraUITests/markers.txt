@@ -1,0 +1,7 @@
+# kafkade-scan's markers (spec 006 contracts/shared-checks.md § In the apps):
+# text the UI tests put in the library, which `python3 scripts/apple.py test`
+# looks for in the iPhone app's container. kafkade-scan takes only 12 or more
+# ASCII letters or digits per line, so spec 004's sentinels.txt, which
+# trust_scan.py still reads, can't be used as written. Every synthetic episode's
+# GUID holds this one (apple/KoraKit/Sources/KoraKit/UITestSupport.swift).
+KORAUITESTCONTENT

@@ -86,3 +86,84 @@ import Testing
         }
     }
 }
+
+/// Stands in for `LibraryVault`: hands over a real encrypted library with the
+/// given notices.
+private final class StubOpening: LibraryOpening, @unchecked Sendable {
+    let root = TemporaryRoot()
+    let notices: [StartupNotice]
+    private(set) var dismissed = 0
+
+    init(notices: [StartupNotice]) {
+        self.notices = notices
+    }
+
+    func open() async -> VaultOutcome {
+        try? FileManager.default.createDirectory(at: root.url, withIntermediateDirectories: true)
+        guard let library = try? Library.create(folder: root.url.path,
+                                                key: Data(repeating: 9, count: 32))
+        else { return .failed(StartupFailure(phase: .creationFailed, category: .failed)) }
+        return .opened(library, notices)
+    }
+
+    func dismissStartedAgain() async -> Bool {
+        dismissed += 1
+        return true
+    }
+}
+
+@MainActor
+@Suite struct LibraryModelStartupTests {
+    @Test func repairNoticeIsShown() async throws {
+        let model = LibraryModel(opening: { FeedServer() })
+        #expect(model.startup.phase == .opening)
+        let opening = StubOpening(notices: [.journalRepaired, .keyCheckRepaired, .startedAgain])
+        await model.open(with: opening)
+        #expect(model.startup.phase == .open)
+        #expect(model.startup.notices == [.journalRepaired, .keyCheckRepaired, .startedAgain])
+        #expect(model.failure == nil)
+
+        // Each shows once: dismissed, it is gone.
+        await model.dismiss(.journalRepaired)
+        await model.dismiss(.journalRepaired)
+        #expect(model.startup.notices == [.keyCheckRepaired, .startedAgain])
+        #expect(opening.dismissed == 0)
+        await model.dismiss(.startedAgain)
+        #expect(opening.dismissed == 1)
+        await model.dismiss(.keyCheckRepaired)
+        #expect(model.startup.notices.isEmpty)
+
+        // The library works.
+        _ = try await model.add(address: "https://example.com/feed.xml",
+                                feed: try fixture("rss_mixed.xml")).get()
+        #expect(model.shows.map(\.title) == ["Mixed Example Show"])
+    }
+
+    @Test func aFailureNeverShowsAnEmptyLibrary() async {
+        final class Failing: LibraryOpening, @unchecked Sendable {
+            var attempts = 0
+            let category: Refusal
+            init(_ category: Refusal) { self.category = category }
+            func open() async -> VaultOutcome {
+                attempts += 1
+                return .failed(StartupFailure(phase: .refused, category: category))
+            }
+            func dismissStartedAgain() async -> Bool { false }
+        }
+        let model = LibraryModel(opening: { FeedServer() })
+        let missing = Failing(.keyMissing)
+        await model.open(with: missing)
+        #expect(model.startup.phase == .failed(StartupFailure(phase: .refused,
+                                                              category: .keyMissing)))
+        #expect(await model.add(address: "https://example.com/feed.xml", feed: Data()).failure
+            == .unavailable)
+        // KeyMissing offers no Try again.
+        await model.tryAgain()
+        #expect(missing.attempts == 1)
+
+        let busy = Failing(.busy)
+        await model.open(with: busy)
+        await model.tryAgain()
+        #expect(busy.attempts == 2)
+    }
+}

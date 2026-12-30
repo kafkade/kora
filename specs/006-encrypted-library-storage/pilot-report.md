@@ -38,3 +38,10 @@ Candidates for kafkade-core#25; T097 confirms them with PR 3's evidence.
 | P17 | SQLite's progress handler counts instructions per statement, so a handler set to fire every N instructions never fires for short statements, and an interruption check finds no tick | kora's test builds fire the handler on every instruction |
 | P18 | `Inspection`, `Present`, `Header` and `Database` are `#[non_exhaustive]`, so an app can't build one to test its own decision table without real files | kora tests table B with real libraries made with made-up keys, which the plan asked for anyway |
 | P19 | A rollback restores a library's pages with new IVs, so a library refused after its rollback can't be compared byte for byte with its committed state | kora's test reads the restored header and schema through SQLite instead |
+
+## Found while implementing PR 2
+
+| # | Case | What kora did instead |
+| --- | --- | --- |
+| P20 | While another process writes to a library, `inspect` or `open` from a process that bypasses the app's lock sometimes reports a category other than `Busy` (kora sees `Failed`), from SQLite's error during the read. kafkade-store doesn't hold an exclusive lock on an idle connection, so an app's own lock is what keeps a second process out (P11) | kora never opens the library outside its lock. Its two-process test accepts `Busy` or `Failed` there, never a damage category, and checks the holder's library reopens intact |
+| P21 | `KafkadeTestSupport`'s `KeychainDouble` lives in one process, so two processes can't share it for a launch test | kora's test-only `KoraKitProbe` keeps its key items as files, saved with `O_EXCL` |

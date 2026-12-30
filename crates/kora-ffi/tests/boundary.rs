@@ -138,7 +138,7 @@ fn feed_errors_map_to_their_categories() {
 fn listening_actions_are_not_exported() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let mut exported = Vec::new();
-    for file in ["lib.rs", "library.rs"] {
+    for file in ["lib.rs", "launch.rs", "library.rs"] {
         let source = std::fs::read_to_string(root.join(file)).expect("source");
         exported.extend(exported_names(&source));
     }
@@ -149,12 +149,21 @@ fn listening_actions_are_not_exported() {
             "add_show",
             "begin_refresh",
             "complete_refresh",
+            "create",
             "episodes",
             "fail_refresh",
             "find_show",
             "in_memory",
+            "library_folder_name",
+            "new_database_key",
+            "new_library_id",
+            "notices",
+            "open",
+            "plan_launch",
+            "pointer_bytes",
             "prepare_preview",
             "read_feed_preview",
+            "read_pointer",
             "remove_show",
             "shows",
         ]

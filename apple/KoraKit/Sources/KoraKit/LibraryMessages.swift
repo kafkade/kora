@@ -1,3 +1,5 @@
+import Foundation
+
 /// Why a library action failed. Messages are fixed text per category: they never
 /// include an address, a title or text from a feed or the system (FR-036).
 public enum LibraryFailure: Error, Equatable, Hashable, Sendable {
@@ -153,4 +155,157 @@ extension PreviewFailure {
         case .unsupported: self = .notAFeed
         }
     }
+}
+
+// MARK: Opening the library (spec 006 contracts/refusals.md)
+
+/// A failure's words: a heading from its phase and a message from its
+/// category. Neither holds a path, file name, key, id, title, address or count.
+public struct StartupMessage: Equatable, Sendable {
+    public let title: String
+    public let body: String
+    /// Try again is offered only where trying again can change the result.
+    public let offersTryAgain: Bool
+    /// Get help is always offered; nothing else ever is (D3 A).
+    public var offersGetHelp: Bool { true }
+}
+
+extension LibraryMessages {
+    /// What a failure to open or make the library says.
+    public static func startup(_ failure: StartupFailure) -> StartupMessage {
+        let wording = refusal(failure.category)
+        var body = wording.statement
+        if failure.rolledBack {
+            body += " " + rolledBack
+        } else if failure.phase == .refused, let unchanged = wording.unchanged {
+            body += " " + unchanged
+        }
+        return StartupMessage(title: title(failure.phase), body: body,
+                              offersTryAgain: offersTryAgain(failure))
+    }
+
+    /// Whether Try again can change the result for this failure.
+    public static func offersTryAgain(_ failure: StartupFailure) -> Bool {
+        refusal(failure.category).tryAgain
+    }
+
+    /// Each phase's heading (contracts/refusals.md § Rules, Three phases).
+    static func title(_ phase: StartupFailure.Phase) -> String {
+        switch phase {
+        case .refused: "kora didn't open your library"
+        case .creationFailed: "kora couldn't finish making your library"
+        case .maintenanceFailed: "kora opened your library but couldn't finish preparing it"
+        }
+    }
+
+    /// Replaces any "nothing was changed" when the database first rolled back an
+    /// unfinished save (table B row B11).
+    static let rolledBack =
+        "kora first finished rolling back an unfinished save, which loses nothing that was saved."
+
+    /// A category's statement, the clause that says nothing changed (shown only
+    /// for a refusal with no rollback), and whether Try again is offered.
+    static func refusal(_ category: Refusal)
+        -> (statement: String, unchanged: String?, tryAgain: Bool)
+    {
+        switch category {
+        case .unsafeDatabaseCode:
+            ("This copy of kora can't open its library safely, so it hasn't tried.", nil, false)
+        case .libraryMissing:
+            ("kora's library isn't on this device, but signs of it are. kora won't start a new "
+                + "library in its place.", nil, true)
+        case .notEncrypted:
+            ("kora's library file isn't encrypted, so it isn't one kora made.",
+             "kora left it as it is.", false)
+        case .wrongKey:
+            ("kora's key doesn't match its library.", "Nothing was changed.", true)
+        case .damaged:
+            ("kora's library looks damaged.", "kora left it as it is, so nothing more is lost.",
+             false)
+        case .wrongKeyOrDamaged:
+            ("kora's library doesn't open: either its key doesn't match or the file is damaged.",
+             "Nothing was changed.", true)
+        case .needsRepair:
+            ("kora stopped while saving, and can't safely finish the repair.",
+             "Nothing was changed.", true)
+        case .busy:
+            ("Another copy of kora is using the library. Close it, then try again.", nil, true)
+        case .alreadyExists:
+            ("kora found library files where it expected none, and left them alone.", nil, false)
+        case .cantWrite:
+            ("kora can open its library but can't save to it. Check the free space on this "
+                + "device, then try again.", nil, true)
+        case .failed:
+            ("kora couldn't open its library. Nothing was deleted or replaced.", nil, true)
+        case .pointerUnreadable:
+            ("kora can't read the note that says which library is yours, so it hasn't opened or "
+                + "made one.", nil, false)
+        case .newerKora:
+            ("This library was saved by a newer version of kora. Update kora to open it.", nil,
+             false)
+        case .libraryWithoutPointer:
+            ("kora found library files but not the note that says which is yours, so it hasn't "
+                + "opened or made one.", nil, false)
+        case .unexpectedFiles:
+            ("kora found files it doesn't recognise beside its library, and left them alone.",
+             nil, false)
+        case .notProtected:
+            ("kora couldn't confirm its library's files are protected on this device, so it "
+                + "hasn't opened them.", nil, true)
+        case .keyUnreadable:
+            ("kora couldn't read its key from this device's keychain.", "Nothing was changed.",
+             true)
+        case .keyMissing:
+            ("kora's library is here, but its key isn't on this device. kora won't start a new "
+                + "library in its place.", nil, false)
+        case .notKoraLibrary:
+            ("kora's library file belongs to something else.", "kora left it as it is.", false)
+        case .keyExists:
+            ("kora found a key it didn't expect, and left it alone.", nil, false)
+        case .keyNotSaved:
+            ("kora couldn't keep a key for a new library on this device, so it didn't make one.",
+             nil, true)
+        case .noRandomness:
+            ("kora couldn't make a new key on this device just now.", nil, true)
+        case .noAccessGroup:
+            ("This copy of kora is missing a setting it needs to keep its key.",
+             "Nothing was changed.", false)
+        }
+    }
+
+    /// While the key can't be read yet (row A9).
+    public static var waitingForUnlock: String {
+        #if os(macOS)
+        "kora can't read its key yet. Try again after you sign in."
+        #else
+        "Unlock your iPhone to open your library."
+        #endif
+    }
+
+    /// A notice, shown once after the library opens.
+    public static func notice(_ notice: StartupNotice) -> String {
+        switch notice {
+        case .journalRepaired:
+            "kora stopped while saving last time. It finished the repair safely; anything saved "
+                + "before then is here."
+        case .keyCheckRepaired:
+            "kora repaired a small file it uses to check its key. Your library is unchanged."
+        case .startedAgain:
+            "This device had a kora library before, but neither it nor its key is here now, as "
+                + "after setting up a new device from a backup. kora has started a new, empty "
+                + "library."
+        }
+    }
+
+    /// Get help (Q5): what kora has and hasn't done, and where to read more.
+    /// It doesn't claim the library is present or unchanged.
+    public static let getHelpTitle = "Get help"
+    public static let getHelp = [
+        "kora hasn't deleted or replaced anything while trying to open your library.",
+        "Deleting kora removes what kora keeps on this device.",
+        "kora's wiki explains what each message means and what you can do.",
+    ]
+    public static let getHelpLinkTitle = "Open kora's wiki"
+    public static let getHelpLinkNote = "Nothing is sent unless you follow the link."
+    public static let getHelpURL = URL(string: "https://kora.kafkade.com")!
 }

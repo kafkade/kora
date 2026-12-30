@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   couldn't be refreshed with their reasons and a retry. A show follows its
   feed's announced new address once that address works. Nothing is saved yet
   (spec 004).
+- On iPhone, the app switcher shows kora's name instead of your library while
+  kora isn't in use, over every sheet too, and the confirmation to remove a
+  show, which names it, closes (spec 006).
 - A written threat model for kora's privacy promise: what is protected, from
   whom, and where protection stops, including what sharing reveals (spec 003).
   The design behind it is proven in a development-only prototype; the apps

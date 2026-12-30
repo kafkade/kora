@@ -3,17 +3,23 @@ import Foundation
 /// The only owner of the shared core's `Library` (contracts/library-boundary.md).
 /// An actor, so calls run one at a time, in order, off the main thread. Every
 /// call returns a typed failure with a fixed message; nothing here can trap.
-/// The library lives in memory: it is forgotten when kora closes.
 public actor LibraryService {
     private let library: Library
 
-    /// An empty library. Makes no network request.
+    /// An empty library in memory, forgotten when kora closes. Makes no
+    /// network request. Removed when the apps open the encrypted library
+    /// (spec 006 PR 3).
     public init() throws(LibraryFailure) {
         do {
             library = try Library.inMemory()
         } catch {
             throw LibraryFailure(boundaryError: error)
         }
+    }
+
+    /// A library `LibraryVault` opened (spec 006).
+    public init(library: Library) {
+        self.library = library
     }
 
     /// The show that has or had an address equivalent to `address`.

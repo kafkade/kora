@@ -43,6 +43,10 @@ targets:
         PRODUCT_MODULE_NAME: Kora
         PRODUCT_BUNDLE_IDENTIFIER: $(KORA_BUNDLE_ID)
         GENERATE_INFOPLIST_FILE: true
+        # Adds KoraKeychainAccessGroup, the database key item's access group
+        # (spec 006 data-model.md `Database key item.access_group`).
+        INFOPLIST_FILE: Config/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Kora/Kora.entitlements
         INFOPLIST_KEY_CFBundleDisplayName: kora
         INFOPLIST_KEY_UILaunchScreen_Generation: true
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
@@ -75,6 +79,7 @@ targets:
         PRODUCT_MODULE_NAME: KoraMac
         PRODUCT_BUNDLE_IDENTIFIER: $(KORA_BUNDLE_ID)
         GENERATE_INFOPLIST_FILE: true
+        INFOPLIST_FILE: Config/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: kora
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         CODE_SIGN_ENTITLEMENTS: KoraMac/KoraMac.entitlements
