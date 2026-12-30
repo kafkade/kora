@@ -752,3 +752,4 @@ design's intent; none changes a decision, a table row or a requirement.
 | 2026-12-29 | Implementation | PR 1 authorized by the maintainer (`/speckit-implement spec 006 PR 1`). |
 | 2026-12-29 | Revision 3 | Accepted by the maintainer: items 1–5 as built in PR 1. |
 | 2026-12-30 | Implementation | PR 2 authorized by the maintainer ("continue with the remaining work for spec 006"). PR 3 waits for #105. |
+| 2026-12-30 | Revision 4 | Accepted by the maintainer: items 1–11 as built in PR 2. |
