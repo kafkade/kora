@@ -220,3 +220,53 @@ mod canonical {
         }
     }
 }
+
+mod secured {
+    use super::address;
+
+    #[test]
+    fn secured_addresses() {
+        for (input, expected) in [
+            (
+                "http://feeds.example.com/show.xml",
+                "https://feeds.example.com/show.xml",
+            ),
+            (
+                "http://feeds.example.com:80/show.xml",
+                "https://feeds.example.com/show.xml",
+            ),
+            (
+                "feed://feeds.example.com/show.xml",
+                "https://feeds.example.com/show.xml",
+            ),
+            (
+                "itpc://feeds.example.com/show.xml?format=rss",
+                "https://feeds.example.com/show.xml?format=rss",
+            ),
+            (
+                "pcast://feeds.example.com/show.xml",
+                "https://feeds.example.com/show.xml",
+            ),
+            (
+                "feed:http://feeds.example.com/show.xml",
+                "https://feeds.example.com/show.xml",
+            ),
+            (
+                "http://listener:secret@feeds.example.com:8080/rss",
+                "https://listener:secret@feeds.example.com:8080/rss",
+            ),
+            (
+                "https://feeds.example.com/show.xml",
+                "https://feeds.example.com/show.xml",
+            ),
+        ] {
+            let original = address(input);
+            let secured = original.secured();
+            assert_eq!(secured.expose_canonical(), expected, "{input:?}");
+            assert!(secured.equivalent(&original), "{input:?}");
+            assert_eq!(secured.equivalence_key(), original.equivalence_key());
+            assert_eq!(secured.is_private(), original.is_private(), "{input:?}");
+            assert_eq!(secured.secured(), secured, "{input:?}");
+        }
+    }
+}

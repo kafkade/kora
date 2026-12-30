@@ -52,6 +52,13 @@ def scan(root: Path, sentinels: list) -> list:
     return findings
 
 
+def count_files(root: Path) -> int:
+    """The regular files `scan` reads, so a report shows it read something."""
+    return sum(1 for directory, _, files in os.walk(root, followlinks=False)
+               for name in files
+               if not Path(directory, name).is_symlink() and Path(directory, name).is_file())
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("directory", type=Path)
@@ -66,7 +73,8 @@ def main(argv=None) -> int:
         parser.error(f"not a directory: {args.directory}")
     for path, index, encoding in findings:
         print(f"{path.relative_to(args.directory)}: sentinel {index + 1} ({encoding})")
-    print(f"{len(findings)} match(es) for {len(sentinels)} sentinel(s).")
+    print(f"Scanned {count_files(args.directory)} file(s) in {args.directory}: "
+          f"{len(findings)} match(es) for {len(sentinels)} sentinel(s).")
     return 1 if findings else 0
 
 

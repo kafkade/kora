@@ -3,8 +3,9 @@
 ## Status and evidence
 
 This is the release contract, not a claim that the features exist. **No Apple
-alpha is available.** The active code is the shared parsers, a Swift/Rust
-boundary and app shells that preview a show and save nothing. All gates below are pending until their linked [roadmap issues](../ROADMAP.md)
+alpha is available.** The active code is the shared parsers, the library
+rules, a Swift/Rust boundary and apps that keep a library in memory only and
+save nothing. All gates below are pending until their linked [roadmap issues](../ROADMAP.md)
 contain reproducible evidence reviewed by the maintainer.
 
 Evidence means exact commands/results, app and OS versions, relevant device runs,
@@ -36,8 +37,10 @@ entity decoding, duplicates, malformed input, unsupported content and visible
 errors. Credential-bearing URLs require explicit handling; no silent export.
 The shared parser now reads and writes real OPML layouts and passes a sanitized
 Pocket Casts fixture ([spec 001](../specs/001-feed-portability/spec.md)). The apps
-can preview a show by its address (spec 002) but cannot add or import
-subscriptions yet, so the gate stays pending until those journeys exist.
+can add a show by its address, trying a plain `http` address over `https` only
+([spec 004](../specs/004-podcast-library/spec.md) PR 2), but cannot import or
+export subscriptions yet, and the library is forgotten when kora closes, so the
+gate stays pending.
 
 ### R-03
 
@@ -45,6 +48,10 @@ subscriptions yet, so the gate stays pending until those journeys exist.
 library. Separate source metadata from user state; define stable show/episode IDs,
 refresh reconciliation and removal behavior. Changing enclosure URLs must not
 duplicate episodes or erase edits. The provisional parser is not this schema.
+Spec 004 Stage 1 builds the rules: the apps add, browse, refresh and remove
+shows with stable kora-allocated IDs, matching episodes on refresh. Search in the
+apps and saving are still missing: the library lives in memory and is forgotten when
+kora closes, so the gate stays pending until Stage 2 (#82).
 
 ### R-04
 

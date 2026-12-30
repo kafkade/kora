@@ -7,12 +7,15 @@ Read [PRODUCT.md](PRODUCT.md), [the alpha contract](docs/release-alpha.md) and
 kora is now a native iPhone/macOS podcast app in alpha development, not a
 multi-source terminal player. Keep the name lowercase.
 
-Active code today: `crates/kora-feed` (parsing), `crates/kora-ffi` (the UniFFI
-boundary) and the iPhone and Mac app shells in `apple/`, which preview a show
-but save nothing. `crates/kora-trust-lab` and `apple/TrustLab` are the spec 003
-trust-design prototype: development-only, never linked by the apps. Durable domain models, the library, playback, encrypted
-storage and iCloud sync are planned, not implemented. Do not report them as
-working because a document, shell or parser test exists.
+Active code today: `crates/kora-feed` (parsing), `crates/kora-library` (the
+library rules over an in-memory store, spec 004), `crates/kora-ffi` (the UniFFI
+boundary) and the iPhone and Mac apps in `apple/`, which add, browse, refresh
+and remove shows in a library held in memory only: it is forgotten when kora
+closes, and nothing is saved. `crates/kora-trust-lab` and `apple/TrustLab` are
+the spec 003 trust-design prototype: development-only, never linked by the
+apps. Saving the library, playback, encrypted storage and iCloud sync are
+planned, not implemented. Do not report them as working because a document,
+shell or parser test exists.
 
 ## Non-negotiable boundaries
 

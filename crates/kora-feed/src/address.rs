@@ -86,7 +86,22 @@ impl FeedAddress {
         &self.canonical
     }
 
-    pub(crate) fn equivalence_key(&self) -> &str {
+    /// The same address with `https`, which is what kora retrieves. An `https`
+    /// address is returned unchanged; the result is always equivalent to the
+    /// original.
+    pub fn secured(&self) -> FeedAddress {
+        let Ok(mut url) = Url::parse(&self.canonical) else {
+            return self.clone();
+        };
+        if url.scheme() == "https" || url.set_scheme("https").is_err() {
+            return self.clone();
+        }
+        FeedAddress::parse(url.as_str()).unwrap_or_else(|_| self.clone())
+    }
+
+    /// The form two equivalent addresses share. It may contain a credential:
+    /// use it only to compare or index addresses, and don't log it.
+    pub fn equivalence_key(&self) -> &str {
         &self.equivalence_key
     }
 }

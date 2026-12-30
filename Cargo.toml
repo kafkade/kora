@@ -1,4 +1,12 @@
 [workspace]
-members = ["crates/kora-feed", "crates/kora-ffi", "crates/kora-trust-lab"]
+members = ["crates/kora-feed", "crates/kora-ffi", "crates/kora-library", "crates/kora-store", "crates/kora-trust-lab"]
 exclude = ["legacy/cli"]
 resolver = "3"
+
+# kafkade's shared vault packages, by release tag only (ADR-016, ADR-018).
+# Every kafkade-* crate comes from the same tag; kafkade-testkit is a
+# dev-dependency only.
+[workspace.dependencies]
+kafkade-crypt = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.3.0", version = "0.3.0" }
+kafkade-store = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.3.0", version = "0.3.0" }
+kafkade-testkit = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.3.0", version = "0.3.0" }

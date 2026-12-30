@@ -6,6 +6,8 @@ public enum PreviewFailure: Error, Equatable, Hashable, Sendable {
     case offline
     case timedOut
     case cannotReachServer
+    /// An address that began as `http` couldn't be reached over `https` (D7).
+    case insecureServer
     case serverError(Int)
     case tooLarge
     case notAFeed
@@ -17,7 +19,6 @@ public enum PreviewFailure: Error, Equatable, Hashable, Sendable {
         case malformed
         case unsupportedScheme
         case missingHost
-        case notHttps
     }
 
     public var message: String {
@@ -27,17 +28,17 @@ public enum PreviewFailure: Error, Equatable, Hashable, Sendable {
         case .invalidAddress(.malformed):
             "This isn't a valid web address."
         case .invalidAddress(.unsupportedScheme):
-            "kora can only read web addresses that start with https://."
+            "kora can only read web addresses that start with https:// or http://."
         case .invalidAddress(.missingHost):
             "This address is missing the name of its server."
-        case .invalidAddress(.notHttps):
-            "Enter a feed address that starts with https://. kora only previews secure addresses."
         case .offline:
             "You're offline. Connect to the internet and try again."
         case .timedOut:
             "The server took too long to respond."
         case .cannotReachServer:
             "kora couldn't reach this feed's server."
+        case .insecureServer:
+            LibraryMessages.insecureServer
         case let .serverError(status):
             "The server returned an error (status \(status))."
         case .tooLarge:
@@ -59,9 +60,12 @@ extension PreviewFailure {
         case .AddressMalformed: self = .invalidAddress(.malformed)
         case .AddressUnsupportedScheme: self = .invalidAddress(.unsupportedScheme)
         case .AddressMissingHost: self = .invalidAddress(.missingHost)
-        case .AddressNotHttps: self = .invalidAddress(.notHttps)
         case .FeedMalformed, .FeedEncoding: self = .malformed
         case .FeedUnsupported: self = .notAFeed
+        // Library and file errors never come from a preview.
+        case .NotFound, .LibraryUnavailable, .RandomnessUnavailable, .OpmlNotXml,
+             .OpmlTruncated, .OpmlNotOpml, .OpmlEncoding, .OpmlTooLarge:
+            self = .internalFault
         }
     }
 
