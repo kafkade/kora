@@ -222,7 +222,7 @@ principle.
 
 ## Architecture decisions
 
-- [ADR-018](../../docs/adr/018-encrypted-library-store.md) (Proposed): the
+- [ADR-018](../../docs/adr/018-encrypted-library-store.md) (Accepted 2026-12-29): the
   encrypted store is a new crate, `kora-store`, over kafkade-core v0.3.0 by tag;
   SQLCipher on CommonCrypto in the apps and the system OpenSSL only for Linux
   tests; Rust decides launch steps and Swift moves bytes; one library per device,
@@ -709,3 +709,4 @@ be regenerated with `/speckit-tasks` after the maintainer accepts Revision 2.
 | --- | --- | --- |
 | 2026-12-29 | Plan | Accepted by the maintainer: Q1–Q8 answered, then `/speckit-tasks` requested. ADR-018 stays Proposed until accepted separately. Implementation not yet authorized. |
 | 2026-12-29 | Revision 2 | Accepted by the maintainer with the recommendations: Q9 B (the library's folder is the record of an unfinished creation; no marker file), spec changes as listed in § Revision 2, then `/speckit-tasks` requested. Revision 1's rounds 1–5 are accepted as superseded or kept by Revision 2's status table. ADR-018 stays Proposed. Implementation not yet authorized. |
+| 2026-12-29 | ADR-018 | Accepted by the maintainer. Implementation not yet authorized. |

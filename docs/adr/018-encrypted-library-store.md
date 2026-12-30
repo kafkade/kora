@@ -2,12 +2,11 @@
 
 ## Status
 
-Proposed 2026-12-29 with the
-[spec 006 plan](../../specs/006-encrypted-library-storage/plan.md), and revised
-with the plan's Revision 1 and its rounds 2 to 5 (proposed after an
-independent review), and with Revision 2 (proposed 2026-12-29; not yet
-accepted), which moves it to kafkade-core v0.3.0. Builds on
-[ADR-016](016-shared-vault-format.md) and
+Accepted 2026-12-29 by the maintainer, with the
+[spec 006 plan](../../specs/006-encrypted-library-storage/plan.md) and its
+Revision 2, which moves it to kafkade-core v0.3.0; proposed 2026-12-29 and
+revised after an independent review (the plan's Revision 1, rounds 1 to 5).
+Builds on [ADR-016](016-shared-vault-format.md) and
 [ADR-017](017-library-core-and-storage-boundary.md) (accepted on `main`).
 
 ## Context
@@ -59,7 +58,7 @@ the app must already know.
   library's files, as the vault format allows. The record is the pointer marked
   `creating` and the library's folder, which is made before the key is saved and
   which device backups exclude, so a restored pointer can't pass for one
-  (proposed; open question Q9 in the plan).
+  (the plan's Q9, decided B).
 - **Classify before writing**: opening inspects the library first and refuses a
   newer or foreign one before it writes, except where SQLite must first roll back
   an unfinished write, which kafkade-core v0.3.0 still can't classify without
