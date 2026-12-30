@@ -12,6 +12,6 @@ serde = ["dep:serde"]
 
 [dependencies]
 feed-rs = "3"
-quick-xml = { version = "0.42", features = ["encoding"] }
+quick-xml = { version = "0.43", features = ["encoding"] }
 serde = { version = "1", features = ["derive"], optional = true }
 url = "2"
