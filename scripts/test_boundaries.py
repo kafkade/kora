@@ -30,7 +30,7 @@ class BoundaryTests(unittest.TestCase):
             '[profile.release]\nopt-level = "s"\n'
         )
         self.metadata = {
-            "workspace_members": ["parser", "ffi", "library", "lab"],
+            "workspace_members": ["parser", "ffi", "library", "lab", "store"],
             "packages": [{
                 "id": "parser", "name": "kora-feed", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-feed/Cargo.toml"),
@@ -64,9 +64,14 @@ class BoundaryTests(unittest.TestCase):
                 "id": "library", "name": "kora-library", "publish": [],
                 "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-library/Cargo.toml"),
                 "dependencies": [
-                    {"name": "icu_normalizer", "optional": False},
-                    {"name": "kora-feed", "optional": False},
+                    {"name": "icu_normalizer", "optional": False, "kind": None,
+                     "features": []},
+                    {"name": "kora-feed", "optional": False, "kind": None, "features": []},
+                    # Its own tests take the conformance module from itself (spec 006 R37).
+                    {"name": "kora-library", "optional": False, "kind": "dev",
+                     "features": ["conformance"]},
                 ],
+                "features": {"conformance": [], "fault-injection": []},
                 "targets": [{"kind": ["lib"], "name": "kora_library"}],
             }, {
                 "id": "lab", "name": "kora-trust-lab", "publish": [],
@@ -81,6 +86,26 @@ class BoundaryTests(unittest.TestCase):
                     {"kind": ["bin"], "name": "uniffi-bindgen",
                      "required-features": ["bindgen"]},
                 ],
+            }, {
+                "id": "store", "name": "kora-store", "publish": [],
+                "manifest_path": str(BOUNDARIES.ROOT / "crates/kora-store/Cargo.toml"),
+                "dependencies": [
+                    {"name": "kafkade-crypt", "optional": False, "kind": None, "features": []},
+                    {"name": "kafkade-store", "optional": False, "kind": None,
+                     "features": ["sqlcipher"]},
+                    {"name": "kora-feed", "optional": False, "kind": None, "features": []},
+                    {"name": "kora-library", "optional": False, "kind": None, "features": []},
+                    {"name": "rusqlite", "optional": False, "kind": None,
+                     "features": ["bundled-sqlcipher"]},
+                    {"name": "kafkade-testkit", "optional": False, "kind": "dev",
+                     "features": []},
+                    {"name": "kora-library", "optional": False, "kind": "dev",
+                     "features": ["conformance"]},
+                    {"name": "rusqlite", "optional": False, "kind": "dev",
+                     "features": ["hooks"]},
+                ],
+                "features": {},
+                "targets": [{"kind": ["lib"], "name": "kora_store"}],
             }],
         }
 
@@ -156,11 +181,109 @@ class BoundaryTests(unittest.TestCase):
                 self.assertEqual(code, 1, output)
                 self.assertTrue(output)
 
-    def test_success_names_the_four_packages(self):
+    def test_success_names_the_five_packages(self):
         code, output = self.check()
         self.assertEqual(code, 0, output)
-        for name in ("kora-feed", "kora-ffi", "kora-library", "kora-trust-lab"):
+        for name in ("kora-feed", "kora-ffi", "kora-library", "kora-store", "kora-trust-lab"):
             self.assertIn(name, output)
+
+    def test_store_dependencies_are_exactly_approved(self):
+        def drop(name):
+            return lambda p: p.update(dependencies=[
+                d for d in p["dependencies"] if d["name"] != name])
+        mutations = {
+            "missing kafkade-store": drop("kafkade-store"),
+            "missing testkit": drop("kafkade-testkit"),
+            "optional rusqlite": lambda p: p["dependencies"][4].update(optional=True),
+            "extra dependency": lambda p: p["dependencies"].append(
+                {"name": "tempfile", "optional": False, "kind": "dev", "features": []}),
+            "network dependency": lambda p: p["dependencies"].append(
+                {"name": "reqwest", "optional": False, "kind": None, "features": []}),
+            "lab dependency": lambda p: p["dependencies"].append(
+                {"name": "kora-trust-lab", "optional": False, "kind": None, "features": []}),
+            "binary": lambda p: p["targets"].append({"kind": ["bin"], "name": "tool"}),
+            "publishing": lambda p: p.update(publish=None),
+        }
+        for name, mutate in mutations.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata["packages"][4])
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertIn("kora-store", output)
+
+    def test_test_only_dependencies_stay_in_tests(self):
+        mutations = {
+            "testkit as a normal dependency": (4, lambda p: p["dependencies"][5].update(
+                kind=None)),
+            "testkit as a build dependency": (4, lambda p: p["dependencies"][5].update(
+                kind="build")),
+            "conformance in a normal dependency": (4, lambda p: p["dependencies"][3].update(
+                features=["conformance"])),
+            "conformance forwarded by a feature": (4, lambda p: p["features"].update(
+                {"testing": ["kora-library/conformance"]})),
+            "conformance forwarded weakly": (1, lambda p: p["features"].update(
+                {"testing": ["kora-library?/conformance"]})),
+            "conformance in the ffi build": (1, lambda p: p["dependencies"][2].update(
+                features=["conformance"])),
+            "conformance on by default": (2, lambda p: p["features"].update(
+                {"default": ["conformance"]})),
+        }
+        for name, (index, mutate) in mutations.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata["packages"][index])
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertTrue("kafkade-testkit" in output or "conformance" in output,
+                                output)
+
+    def test_library_may_take_its_own_conformance_in_tests(self):
+        metadata = copy.deepcopy(self.metadata)
+        dependencies = metadata["packages"][2]["dependencies"]
+        self.assertIn({"name": "kora-library", "optional": False, "kind": "dev",
+                       "features": ["conformance"]}, dependencies)
+        code, output = self.check(metadata)
+        self.assertEqual(code, 0, output)
+
+    def test_write_rendezvous_only_through_ffi_fault_injection(self):
+        ffi_store = {"name": "kora-store", "optional": False, "kind": None, "features": []}
+
+        def ffi_with_store(features=None, store_features=()):
+            def mutate(metadata):
+                ffi = metadata["packages"][1]
+                ffi["dependencies"].append(dict(ffi_store, features=list(store_features)))
+                ffi["features"].update(features or {})
+            return mutate
+
+        rejected = {
+            "dependency feature": ffi_with_store(store_features=["write-rendezvous"]),
+            "other ffi feature": ffi_with_store({"testing": ["kora-store/write-rendezvous"]}),
+            "default feature": ffi_with_store({"default": ["kora-store/write-rendezvous"]}),
+            "store default": lambda m: m["packages"][4]["features"].update(
+                {"default": ["write-rendezvous"], "write-rendezvous": []}),
+            "store forwards it": lambda m: m["packages"][4]["features"].update(
+                {"debug": ["write-rendezvous"], "write-rendezvous": []}),
+            "dev dependency": lambda m: m["packages"][4]["dependencies"].append(
+                {"name": "kora-store", "optional": False, "kind": "dev",
+                 "features": ["write-rendezvous"]}),
+        }
+        for name, mutate in rejected.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata)
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertIn("write-rendezvous", output)
+
+        allowed = copy.deepcopy(self.metadata)
+        allowed["packages"][4]["features"]["write-rendezvous"] = []
+        ffi_with_store({"fault-injection": ["kora-store/write-rendezvous"]})(allowed)
+        # PR 2 approves kora-store as kora-ffi's dependency; the rule itself is checked here.
+        with patch.dict(BOUNDARIES.ALLOWED, {"kora-ffi": dict(
+                BOUNDARIES.ALLOWED["kora-ffi"], **{"kora-store": False})}):
+            code, output = self.check(allowed)
+        self.assertEqual(code, 0, output)
 
     def test_library_dependencies_are_exactly_approved(self):
         mutations = {
@@ -255,7 +378,7 @@ class BoundaryTests(unittest.TestCase):
             "fn f() { let c = '\"'; std::fs::read(\"x\"); }\n",
             "/* closed */ use std::fs;\n",
         ]
-        for crate in ("kora-library", "kora-ffi"):
+        for crate in ("kora-library", "kora-ffi", "kora-store"):
             for source in sources:
                 with self.subTest(crate=crate, source=source):
                     relative = f"crates/{crate}/src/inner/access.rs"
@@ -291,6 +414,55 @@ class BoundaryTests(unittest.TestCase):
         }
         for relative, text in sources.items():
             self.write_source(relative, text)
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_store_test_folder_may_reach_files(self):
+        self.write_source("crates/kora-store/src/tests/folders.rs",
+                          "use std::fs;\nuse std::process::Command;\n")
+        self.write_source("crates/kora-store/src/lib.rs",
+                          "#[cfg(test)]\nmod tests;\nuse std::sync::Mutex;\n")
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+        for relative in ("crates/kora-store/src/testsupport.rs",
+                         "crates/kora-store/src/inner/tests/access.rs"):
+            with self.subTest(relative=relative):
+                self.write_source(relative, "use std::fs;\n")
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn(relative, output)
+                (self.root / relative).unlink()
+
+    def test_temp_store_is_never_changed_by_the_store(self):
+        for source in ('conn.execute_batch("PRAGMA temp_store = FILE;")?;\n',
+                       'conn.pragma_update(None, "temp_store", 1)?;\n',
+                       "const TEMP: &str = r#\"PRAGMA TEMP_STORE=0\"#;\n"):
+            with self.subTest(source=source):
+                relative = "crates/kora-store/src/store.rs"
+                self.write_source(relative, source)
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn("temp_store", output)
+        allowed = {
+            "crates/kora-store/src/store.rs": "// kafkade-store keeps temp_store in memory.\n",
+            "crates/kora-store/src/tests/engine.rs":
+                'conn.query_row("PRAGMA temp_store", [], |row| row.get(0))?;\n',
+            "crates/kora-library/src/notes.rs": 'const N: &str = "temp_store";\n',
+        }
+        for relative, text in allowed.items():
+            self.write_source(relative, text)
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_temp_store_is_never_changed_by_a_migration_step(self):
+        relative = "crates/kora-store/migrations/002_step.sql"
+        for text in ("PRAGMA temp_store = FILE;\n", "pragma TEMP_STORE=1;\n"):
+            with self.subTest(text=text):
+                self.write_source(relative, text)
+                code, output = self.check()
+                self.assertEqual(code, 1, output)
+                self.assertIn(relative, output)
+        self.write_source(relative, "-- kafkade-store keeps temp_store in memory.\nCREATE TABLE t (x);\n")
         code, output = self.check()
         self.assertEqual(code, 0, output)
 

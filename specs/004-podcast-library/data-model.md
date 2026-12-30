@@ -83,6 +83,11 @@ their listening state and their Up Next entries in one commit, after an
 `Unsubscribe` operation. In Stage 1 nothing remains. In Stage 2 only the marker
 ADR-013 needs remains. Adding the feed again creates new IDs.
 
+> **Revision (spec 006, D1 A)**: Stage 2 became spec 006, which doesn't store the
+> unsubscribe marker or the operation log: nothing reads them before sync, so they
+> move to #83, as a later migration step
+> ([spec 006 research R4](../006-encrypted-library-storage/research.md#r4-koras-schema-and-the-seven-guarantees)).
+
 ## Change and batch
 
 | Type | Fields | Rules |

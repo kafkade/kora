@@ -215,6 +215,11 @@ known titles with different capitals and accents, and compare the results.
 
 ### User Story 7 - Keep the library (Priority: P1, blocked by #82)
 
+> **Moved to spec 006** (decision D1 A, 2026-12-29): this story, FR-037 to FR-041
+> and SC-009 to SC-011 are specified and verified in
+> [spec 006](../006-encrypted-library-storage/spec.md); FR-041 continues as its
+> FR-017. The text below is kept as it was accepted.
+
 The library survives closing kora, restarting the device and losing the connection.
 Everything is stored encrypted, and a crash never damages or empties it.
 
@@ -384,6 +389,9 @@ known titles and addresses.
 
 #### Saving (Story 7, Stage 2)
 
+These requirements moved to [spec 006](../006-encrypted-library-storage/spec.md)
+(D1 A); FR-041 is its FR-017.
+
 - **FR-037**: The library MUST be saved only through the approved encrypted storage
   from #82, with no unencrypted fallback.
 - **FR-038**: Shows, episodes, matching details, Up Next, played state and positions
@@ -443,6 +451,8 @@ known titles and addresses.
   what happens to it when the app closes.
 
 #### Stage 2
+
+These criteria moved to [spec 006](../006-encrypted-library-storage/spec.md) (D1 A).
 
 - **SC-009**: After closing and reopening offline, 100% of shows, episodes, queue
   order, played states and positions are intact on both apps.

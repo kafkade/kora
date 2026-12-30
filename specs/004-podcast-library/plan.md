@@ -325,6 +325,26 @@ PR 2 also compiles `MemoryStore`'s fault panic only with `kora-library`'s
 message; before, the message was in every Debug library even though it could
 never fire.
 
+### Revision 4 (from spec 006 decision D1 A, 2026-12-29)
+
+Spec 006 (encrypted library storage, #82), accepted by the maintainer with D1 A,
+replaces this spec's Stage 2. Story 7, FR-037 to FR-041 and SC-009 to SC-011 are
+specified, planned and verified there
+([spec 006](../006-encrypted-library-storage/spec.md)); this plan's Stage 2
+Verification rows (SC-009 to SC-011) are recorded in spec 006's plan instead.
+FR-041, settling D10's identity question before any build saves, continues as
+spec 006's FR-017, which gates its PR 3 on #105.
+
+Two follow-ons, so neither spec drops them:
+
+- The unsubscribe marker and the operation log that this spec's data model
+  planned for Stage 2 aren't stored by spec 006; they move to sync (#83), as a
+  later migration step ([spec 006 research R4](../006-encrypted-library-storage/research.md#r4-koras-schema-and-the-seven-guarantees)).
+- Spec 006 replaces FR-008's "nothing is saved" notice with one that says where
+  the library is kept. Whichever of this spec's PR 3 (OPML import and export) and
+  spec 006's PR 3 merges second adds the export sentence to that notice, with its
+  test ([spec 006 research R19](../006-encrypted-library-storage/research.md#r19-backends-release-checks-and-evidence-gates-c2-f11-f9-b1-f10)).
+
 ## Approval
 
 <!--

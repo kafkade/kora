@@ -1,6 +1,6 @@
 //! The storage boundary ([contracts/storage.md]): the only way library data is
 //! read or changed. Every implementation must pass the conformance suite in
-//! `tests/store_conformance.rs`.
+//! [`crate::conformance`] (the `conformance` feature, for tests only).
 //!
 //! [contracts/storage.md]: https://github.com/kafkade/kora/blob/main/specs/004-podcast-library/contracts/storage.md
 

@@ -287,7 +287,7 @@ Test names are planned; `/speckit-tasks` fixes them. "Store" is
 | Criterion | Command or procedure | Result | Evidence |
 | --- | --- | --- | --- |
 | FR-001 | `python3 scripts/check-boundaries.py`; review: no crypto, key derivation or Keychain code in kora; Store `provider_is_commoncrypto` (macOS); Apple Release check on resolved features, native link inputs and both final apps (no OpenSSL); `Cargo.lock` and `Package.resolved` at `v0.3.0` | Pending | |
-| FR-002 | Store: `conformance` over `EncryptedStore` (all seven); `parity` tests against `MemoryStore` including `repeated_show_write_uses_the_last`; `cargo test -p kora-library --all-features --locked` unchanged results | Pending | |
+| FR-002 | Store: `conformance` over `EncryptedStore` (all seven); `parity` tests against `MemoryStore` including `repeated_show_write_uses_the_last`; `cargo test -p kora-library --all-features --locked` unchanged results | Pass on macOS (2026-12-29, PR 1); Linux pending the Validate job in CI | macOS 27.3, Apple Silicon, Rust 1.100.1: `cargo test -p kora-store --locked` passed, 72 tests (`tests::conformance::encrypted_store::*` all 7, `--test parity` 3); `cargo test -p kora-library --all-features --locked` passed, 44 tests, the same list and results as before the suite moved, in both `--no-default-features` and `--all-features` (T007); `cargo clippy --workspace --all-targets --all-features --locked -- -D warnings` and `cargo fmt --all -- --check` passed |
 | FR-003 | Store: `reopening_keeps_everything`, generated sequences reopened; Manual 1, 2 | Blocked: PR 3, gates (spec 004 PRs 3–4, #79), device | |
 | FR-004 | Store: `launch` tests (rows A4, A5, A11–A22, `fail_closed`, `restored_creating`, `leftovers_never_decide`), `inspection_table` (B3, B4), `concurrent_first_launch`, `shared_checks::creation` (incl. `leftover_does_not_block_key_reuse`), `failure_phases` (each `CreateError`); Apple: `LibraryVaultTests.createsOnlyWhenNothingExists`, `finalizationFailureClosesBeforeHandOff`, `LibraryLockTests` (two processes); Manual 5 | Pending | |
 | FR-005 | Apple: UI test `testLibraryLivesOnThisDevice`; source check that spec 004's notice text is gone; Manual 4 | Blocked: PR 3, after #105 | |
@@ -305,7 +305,7 @@ Test names are planned; `/speckit-tasks` fixes them. "Store" is
 | FR-017 | Merge record: #105 closed with its ADR accepted before PR 3 merges | Blocked: #105 open | |
 | FR-018 | `pilot-report.md` lists P1 to P15, each with its status in v0.3.0 ([R53](research.md#r53-the-pilot-report-against-v030)), and any later cases; posted to kafkade-core#25 by the maintainer | Pending | |
 | SC-001 | Store: `reopening_keeps_everything`; Manual 1, 2 on iPhone and Mac (both restarts) | Blocked: PR 3, gates and device | |
-| SC-002 | `KAFKADE_TESTKIT_RUNS=128 cargo test -p kora-store --locked --lib shared_checks::changes -- --show-output` on macOS and on Linux; the printed `points` and `runs` of qualifying tests sum to ≥ 1,000 each | Pending | |
+| SC-002 | `KAFKADE_TESTKIT_RUNS=128 cargo test -p kora-store --locked --lib shared_checks::changes -- --show-output` on macOS and on Linux; the printed `points` and `runs` of qualifying tests sum to ≥ 1,000 each | Pass on macOS (2026-12-29, PR 1); Linux pending: run the command once in CI's Validate job (or on Linux) and record its total here | macOS 27.3, Apple Silicon: 11 qualifying tests passed, each `points=4 runs=128`, so 44 points + 1,408 runs = **1,452 stops**, in 31.6 s. Ordinary CI (32 runs per test): 44 + 352 = 396 stops, 6.5 s on the same Mac. Stop points are named `kora.before-commit` and so on (pilot report P16) |
 | SC-003 | Store: `refusal_table`, `inspection_table` and `launch` byte-for-byte comparisons of folder, pointer and key item; `refused_after_rollback` and `not_started_hot_journal` as the exception; creation and maintenance failures checked against their listed changes | Pending | |
 | SC-004 | Store: `c1_*`, `shared_checks::*` scans; Apple: `kafkade-scan` and `trust_scan.py` after the scripted and interrupted UI sessions | Pending | |
 | SC-005 | Manual 7 on an iPhone device, the Simulator (recorded apart) and the Mac | Blocked: device (Manual 7) | |
@@ -698,6 +698,25 @@ and T083 name `v0.2.2`; others name the marker, `resume_creation`,
 `IncompleteLibrary` and Revision 1's launch rows). It isn't edited here and must
 be regenerated with `/speckit-tasks` after the maintainer accepts Revision 2.
 
+### Revision 3 (proposed 2026-12-29 by the agent during PR 1; not accepted)
+
+PR 1 found four places where the design, as written, couldn't be built exactly.
+Each was built the smallest way that keeps the design's intent; none changes a
+decision, a table row or a requirement.
+
+| # | Found | Built | Proposed change |
+| --- | --- | --- | --- |
+| 1 | `kafkade_testkit::interrupt::point` accepts only letters, digits, spaces, `-`, `_` and `.`; the contracts' `kora:before-commit` and other `kora:` names panic in a child | The points are `kora.before-commit`, `kora.after-commit`, `kora.before-open`, `kora.after-open`, `kora.before-create`, `kora.after-create`, `kora.before-pointer`, `kora.pointer-creating`, `kora.folder-made`, `kora.key-saved` and `kora.pointer-created` | contracts/shared-checks.md and tasks T050, T051 name the points with `.`; pilot report P16 |
+| 2 | Table A's rows A15 and A21 decide whether the new pointer carries the startup notice (A15 sets it, A21 keeps the old pointer's), but data-model.md `LaunchStep` has no field for it, so Swift would have to tell the rows apart | `LaunchStep.started_again`: the notice the pointer this step writes carries, for every step | Add `LaunchStep.started_again` to data-model.md and contracts/library-boundary.md |
+| 3 | contracts/launch.md maintain step 1 says any `open` result other than `Opened` is `maintenance_failed`, `Failed`, while T067 maps `Busy` from `open` to `Busy` for the one retry | The maintain phase maps `open`'s result like every other (`Busy` stays `Busy`, a full disk is `CantWrite`), still `maintenance_failed` | Align launch.md maintain step 1 with T067 |
+| 4 | Running spec 004's generated sequences over another store and comparing after reopening needs the runner, which was a test file, generic over the store | The `conformance` module's runner is generic (`run_seed` returns the library and the model's snapshot; `run_seeds` spreads seeds over threads); the suite, model and generator are unchanged, and `kora-library`'s test lists and results are identical before and after (T007) | None beyond noting it in T007 |
+
+Also noted, no change proposed: `LaunchStep.remove_empty_folder` is a flag (the
+folder is the pointer's id's); `read_pointer` takes no bytes for a missing
+pointer; a stop between the pointer's rename and its folder sync can't be told
+apart from a finished rename by a process stop, so `shared_checks::creation`
+checks the before-rename case (A16) and the after-rename case (A11) separately.
+
 ## Approval
 
 <!--
@@ -710,3 +729,5 @@ be regenerated with `/speckit-tasks` after the maintainer accepts Revision 2.
 | 2026-12-29 | Plan | Accepted by the maintainer: Q1–Q8 answered, then `/speckit-tasks` requested. ADR-018 stays Proposed until accepted separately. Implementation not yet authorized. |
 | 2026-12-29 | Revision 2 | Accepted by the maintainer with the recommendations: Q9 B (the library's folder is the record of an unfinished creation; no marker file), spec changes as listed in § Revision 2, then `/speckit-tasks` requested. Revision 1's rounds 1–5 are accepted as superseded or kept by Revision 2's status table. ADR-018 stays Proposed. Implementation not yet authorized. |
 | 2026-12-29 | ADR-018 | Accepted by the maintainer. Implementation not yet authorized. |
+| 2026-12-29 | Implementation | PR 1 authorized by the maintainer (`/speckit-implement spec 006 PR 1`). |
+| 2026-12-29 | Revision 3 | Accepted by the maintainer: items 1–5 as built in PR 1. |

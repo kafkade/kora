@@ -1,0 +1,24 @@
+[package]
+name = "kora-store"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "kora's encrypted library store on kafkade-store, its launch decisions and its pointer"
+license = "AGPL-3.0-only"
+
+[dependencies]
+kafkade-crypt = { workspace = true }
+# Every file operation is kafkade-store's; kora-store opens no file itself.
+kafkade-store = { workspace = true, features = ["sqlcipher"] }
+kora-feed = { path = "../kora-feed" }
+kora-library = { path = "../kora-library" }
+# SQLCipher 4.21.0 on CommonCrypto on Apple targets and the system OpenSSL
+# elsewhere (Linux tests only), as the trust lab already locks (research R3).
+rusqlite = { version = "0.44", features = ["bundled-sqlcipher"] }
+
+[dev-dependencies]
+kafkade-testkit = { workspace = true }
+# The same suite MemoryStore passes (spec 004's storage contract).
+kora-library = { path = "../kora-library", features = ["conformance"] }
+# Ticks for the interruption checks, from SQLite's progress handler.
+rusqlite = { version = "0.44", features = ["hooks"] }

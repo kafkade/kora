@@ -66,15 +66,16 @@ allow = ["MPL-2.0"]
 name = "target-lexicon"
 allow = ["Apache-2.0 WITH LLVM-exception"]
 
-# kora-trust-lab only (spec 003 prototype, never shipped). SQLCipher's bundled
-# source carries SQLite's public-domain blessing and libtomcrypt's WTFPL; both
-# are permissive. Judged for kora, not copied from a sibling (research R11).
+# kora-trust-lab (spec 003 prototype, never shipped) and kora-store (spec 006,
+# the encrypted library). SQLCipher's bundled source carries SQLite's
+# public-domain blessing and libtomcrypt's WTFPL; both are permissive. Judged
+# for kora, not copied from a sibling (spec 003 research R11).
 [[licenses.exceptions]]
 name = "sqlcipher-src"
 allow = ["blessing", "WTFPL"]
 
-# Hash function used by hashbrown through rusqlite's hashlink; zlib is a
-# permissive licence.
+# Hash function used by hashbrown through rusqlite's hashlink, in
+# kora-trust-lab and kora-store; zlib is a permissive licence.
 [[licenses.exceptions]]
 name = "foldhash"
 allow = ["Zlib"]
@@ -89,8 +90,9 @@ allow-wildcard-paths = true
 unknown-registry = "deny"
 unknown-git = "deny"
 # The one approved Git source: kafkade's shared vault packages, by release tag
-# only. Nothing uses it yet. Advisory checks can't see crates installed from Git,
-# so kafkade-core's planned version check must exist before kora depends on it.
-# Remove this once those crates come from crates.io.
+# only (kora-store, from v0.3.0; ADR-018). Advisory checks can't see crates
+# installed from Git, so kafkade-core's version check covers kora instead
+# (confirmed by the maintainer, spec 006 plan Q7). Remove this once those crates
+# come from crates.io.
 required-git-spec = "tag"
 allow-git = ["https://github.com/kafkade/kafkade-core"]
