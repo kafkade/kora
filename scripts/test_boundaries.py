@@ -49,6 +49,8 @@ class BoundaryTests(unittest.TestCase):
                     {"name": "kora-feed", "optional": False, "kind": None, "features": []},
                     {"name": "kora-library", "optional": False, "kind": None,
                      "features": []},
+                    # The encrypted library (spec 006 PR 2).
+                    {"name": "kora-store", "optional": False, "kind": None, "features": []},
                     {"name": "uniffi", "optional": False, "kind": None, "features": []},
                     # Tests alone prove a closed failure with the store's fault.
                     {"name": "kora-library", "optional": False, "kind": "dev",
@@ -247,12 +249,12 @@ class BoundaryTests(unittest.TestCase):
         self.assertEqual(code, 0, output)
 
     def test_write_rendezvous_only_through_ffi_fault_injection(self):
-        ffi_store = {"name": "kora-store", "optional": False, "kind": None, "features": []}
-
         def ffi_with_store(features=None, store_features=()):
             def mutate(metadata):
                 ffi = metadata["packages"][1]
-                ffi["dependencies"].append(dict(ffi_store, features=list(store_features)))
+                for dependency in ffi["dependencies"]:
+                    if dependency["name"] == "kora-store":
+                        dependency["features"] = list(store_features)
                 ffi["features"].update(features or {})
             return mutate
 
@@ -279,10 +281,7 @@ class BoundaryTests(unittest.TestCase):
         allowed = copy.deepcopy(self.metadata)
         allowed["packages"][4]["features"]["write-rendezvous"] = []
         ffi_with_store({"fault-injection": ["kora-store/write-rendezvous"]})(allowed)
-        # PR 2 approves kora-store as kora-ffi's dependency; the rule itself is checked here.
-        with patch.dict(BOUNDARIES.ALLOWED, {"kora-ffi": dict(
-                BOUNDARIES.ALLOWED["kora-ffi"], **{"kora-store": False})}):
-            code, output = self.check(allowed)
+        code, output = self.check(allowed)
         self.assertEqual(code, 0, output)
 
     def test_library_dependencies_are_exactly_approved(self):
@@ -312,6 +311,7 @@ class BoundaryTests(unittest.TestCase):
         mutations = {
             "missing getrandom": drop("getrandom"),
             "missing kora-library": drop("kora-library"),
+            "missing kora-store": drop("kora-store"),
             "optional getrandom": lambda p: p["dependencies"][0].update(optional=True),
             "extra dependency": lambda p: p["dependencies"].append(
                 {"name": "rand", "optional": False, "kind": None, "features": []}),

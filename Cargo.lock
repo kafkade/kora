@@ -1273,6 +1273,7 @@ dependencies = [
  "getrandom",
  "kora-feed",
  "kora-library",
+ "kora-store",
  "uniffi",
 ]
 

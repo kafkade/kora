@@ -14,8 +14,12 @@ ALLOWED = {
     "kora-feed": {
         "feed-rs": False, "quick-xml": False, "serde": True, "url": False,
     },
-    # The library object and its random IDs (spec 004, ADR-017).
-    "kora-ffi": {"getrandom": False, "kora-feed": False, "kora-library": False, "uniffi": False},
+    # The library object and its random IDs (spec 004, ADR-017), and the
+    # encrypted library on the device (spec 006, ADR-018).
+    "kora-ffi": {
+        "getrandom": False, "kora-feed": False, "kora-library": False, "kora-store": False,
+        "uniffi": False,
+    },
     # Library rules over a storage trait (spec 004, ADR-017); no I/O of any kind.
     # Its own tests take its conformance module through a dev-dependency on
     # itself (spec 006 research R37).

@@ -112,6 +112,27 @@ open func count(
         # The trust lab is held to the top-level rule only (spec 003).
         self.assertEqual(APPLE.nonthrowing_exports(swift, objects=False), [])
 
+    def test_launch_exports_must_throw(self):
+        # As UniFFI 0.33 writes spec 006's launch exports and constructors.
+        swift = """
+public static func create(folder: String, key: Data)throws  -> Library  {
+public static func open(folder: String, key: Data)throws  -> Library  {
+open func notices()throws  -> OpenNotices  {
+public func planLaunch(facts: LaunchFacts)throws  -> LaunchStep  {
+public func readPointer(bytes: Data?)throws  -> PointerRead  {
+public func pointerBytes(libraryId: Data, state: PointerState, startedAgain: Bool)throws  -> Data  {
+public func newLibraryId()throws  -> Data  {
+public func newDatabaseKey()throws  -> Data  {
+public func libraryFolderName(libraryId: Data)throws  -> String  {
+"""
+        self.assertEqual(APPLE.nonthrowing_exports(swift), [])
+        unsafe = swift.replace(")throws  -> Library", ")  -> Library").replace(
+            ")throws  -> OpenNotices", ")  -> OpenNotices").replace(
+            ")throws  -> LaunchStep", ")  -> LaunchStep").replace(
+            "newDatabaseKey()throws", "newDatabaseKey()")
+        self.assertEqual(APPLE.nonthrowing_exports(unsafe),
+                         ["create", "open", "notices", "planLaunch", "newDatabaseKey"])
+
 
 class SwiftSourceTests(unittest.TestCase):
     def test_forbidden(self):
@@ -278,3 +299,134 @@ class ChecksumTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CoverSourceTests(unittest.TestCase):
+    """spec 006 FR-015: every sheet in apple/Shared goes through KoraSheet."""
+
+    def test_raw_presentations(self):
+        cases = {
+            ".sheet(isPresented: $showing) { View() }": ["sheet"],
+            ".sheet(item: $item) { _ in View() }": ["sheet"],
+            "    sheet(isPresented: isPresented) {": ["sheet"],
+            ".fullScreenCover(isPresented: $x) { View() }": ["fullScreenCover"],
+            ".koraSheet(isPresented: $showing) { View() }": [],
+            "let sheetCount = 1": [],
+            "// a sheet (refresh failures)": [],
+        }
+        for source, expected in cases.items():
+            with self.subTest(source=source):
+                self.assertEqual(APPLE.raw_presentations(source), expected)
+
+    def test_only_kora_sheet_may_present(self):
+        with tempfile.TemporaryDirectory() as directory:
+            shared = Path(directory)
+            (shared / "KoraSheet.swift").write_text("sheet(isPresented: p) { c() }\n")
+            (shared / "Other.swift").write_text(".sheet(isPresented: $a) { V() }\n")
+            (shared / "Fine.swift").write_text(".koraSheet(isPresented: $a) { V() }\n")
+            self.assertEqual(APPLE.raw_presentation_problems(shared), ["Other.swift: sheet"])
+
+
+class KafkadeScanTests(unittest.TestCase):
+    def test_tag_comes_from_the_workspace(self):
+        cargo = ('[workspace.dependencies]\n'
+                 'kafkade-crypt = { git = "https://github.com/kafkade/kafkade-core", '
+                 'tag = "v0.3.0", version = "0.3.0" }\n'
+                 'kafkade-testkit = { git = "https://github.com/kafkade/kafkade-core", '
+                 'tag = "v0.3.0", version = "0.3.0" }\n')
+        self.assertEqual(APPLE.kafkade_tag(cargo), "v0.3.0")
+        self.assertIsNone(APPLE.kafkade_tag("[workspace]\n"))
+        self.assertEqual(APPLE.kafkade_tag((APPLE.ROOT / "Cargo.toml").read_text()), "v0.3.0")
+
+    def test_markers_suit_kafkade_scan(self):
+        self.assertEqual(APPLE.marker_problems("# c\nKORAUITESTCONTENT\n"), [])
+        self.assertEqual(APPLE.marker_problems("KORA-UITEST\nshort1\n"),
+                         ["KORA-UITEST", "short1"])
+        self.assertEqual(APPLE.marker_problems(APPLE.MARKERS.read_text()), [])
+        swift = APPLE.UI_TEST_SUPPORT.read_text()
+        for marker in APPLE.secret_lines(APPLE.MARKERS.read_text()):
+            self.assertIn(marker, swift)
+
+    def test_fixture_key_is_in_step(self):
+        secrets = APPLE.secret_lines("# a comment\n\n0aff\n")
+        self.assertEqual(secrets, ["0aff"])
+        swift = APPLE.UI_TEST_SUPPORT.read_text()
+        for secret in APPLE.secret_lines(APPLE.SECRETS.read_text()):
+            self.assertEqual(len(secret), 64)
+            key = bytes.fromhex(secret)
+            # UITestFixture.key is built from a byte range.
+            self.assertIn(f"(0x{key[0]:02x}..<0x{key[-1] + 1:02x})", swift)
+
+
+class ReleaseLinkTests(unittest.TestCase):
+    """spec 006 research R19: what a build of kora-ffi resolves and links."""
+
+    def test_forbidden_features_and_crates(self):
+        clean = ('kora-ffi v0.1.0\n'
+                 '├── rusqlite feature "bundled-sqlcipher"\n'
+                 '│   └── libsqlite3-sys v0.36.0\n'
+                 '├── kora-store feature "default"\n')
+        self.assertEqual(APPLE.feature_problems(clean, release=True), [])
+        cases = {
+            'rusqlite feature "bundled-sqlcipher-vendored-openssl"':
+                ["feature bundled-sqlcipher-vendored-openssl"],
+            'kora-ffi feature "memory-backend"': ["feature memory-backend"],
+            '│   └── openssl-sys v0.9.111': ["crate openssl-sys"],
+            '│   └── openssl-src v300.5.0+3.5.0': ["crate openssl-src"],
+            '├── kafkade-testkit v0.3.0 (https://github.com/kafkade/kafkade-core)':
+                ["crate kafkade-testkit"],
+        }
+        for line, expected in cases.items():
+            with self.subTest(line=line):
+                self.assertEqual(APPLE.feature_problems(clean + line + "\n", release=False),
+                                 expected)
+        rendezvous = clean + 'kora-store feature "write-rendezvous"\n'
+        self.assertEqual(APPLE.feature_problems(rendezvous, release=False), [])
+        self.assertEqual(APPLE.feature_problems(rendezvous, release=True),
+                         ["feature write-rendezvous"])
+
+    def test_link_inputs(self):
+        self.assertEqual(APPLE.link_problems(["framework=Security", "c++"]), [])
+        self.assertEqual(APPLE.link_problems(["c++"]),
+                         ["no link input names the Security framework"])
+        for library in ("ssl", "crypto", "dylib=ssl", "static=crypto", "static=libcrypto"):
+            with self.subTest(library=library):
+                self.assertEqual(APPLE.link_problems(["framework=Security", library]),
+                                 [f"links {library}"])
+
+    def test_linked_libraries_from_cargo_messages(self):
+        messages = "\n".join([
+            '{"reason":"compiler-artifact","target":{"name":"x"}}',
+            '{"reason":"build-script-executed","package_id":"a","linked_libs":'
+            '["framework=Security","framework=CoreFoundation"],"linked_paths":[]}',
+            'not json',
+            '{"reason":"build-script-executed","package_id":"b","linked_libs":["c++"]}',
+        ])
+        self.assertEqual(APPLE.linked_libraries(messages),
+                         ["framework=Security", "framework=CoreFoundation", "c++"])
+
+    def test_package_wiring(self):
+        good = (APPLE.KORAKIT / "Package.swift").read_text()
+        self.assertEqual(APPLE.package_problems(good), [])
+        probe_product = good.replace(
+            'products: [.library(name: "KoraKit", targets: ["KoraKit"])],',
+            'products: [.library(name: "KoraKit", targets: ["KoraKit"]),\n'
+            '               .executable(name: "KoraKitProbe", targets: ["KoraKitProbe"])],')
+        self.assertEqual(APPLE.package_problems(probe_product),
+                         ["KoraKitProbe is a product"])
+        support = good.replace(
+            '.product(name: "KafkadeProtection", package: "kafkade-core"),\n            ],\n'
+            '            linkerSettings',
+            '.product(name: "KafkadeProtection", package: "kafkade-core"),\n'
+            '                .product(name: "KafkadeTestSupport", package: "kafkade-core"),\n'
+            '            ],\n            linkerSettings', 1)
+        self.assertNotEqual(support, good)
+        self.assertEqual(APPLE.package_problems(support),
+                         ["KafkadeTestSupport reaches a target that isn't a test"])
+
+    def test_forbidden_symbols(self):
+        self.assertEqual(APPLE.symbol_problems(b"kora binary with CCCrypt"), [])
+        for marker in APPLE.FORBIDDEN_SYMBOLS:
+            with self.subTest(marker=marker):
+                found = APPLE.symbol_problems(b"prefix " + marker + b" suffix")
+                self.assertEqual(len(found), 1)

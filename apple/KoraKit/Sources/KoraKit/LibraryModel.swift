@@ -1,10 +1,30 @@
 import Foundation
 import Observation
+#if os(iOS)
+import UIKit
+#endif
+
+/// Where opening the library has got to (spec 006 data-model.md `StartupState`).
+public struct StartupState: Equatable, Sendable {
+    public enum Phase: Equatable, Sendable {
+        case opening
+        /// The key can't be read until the device is unlocked (row A9).
+        case waitingForUnlock
+        /// No library: only Try again, where offered, or closing kora (D3 A).
+        case failed(StartupFailure)
+        case open
+    }
+
+    public var phase: Phase
+    /// The notices to show, once each.
+    public var notices: [StartupNotice]
+}
 
 /// What the library screens observe (contracts/library-boundary.md `KoraKit`).
 /// It holds copies of what the shared core returned and reloads them after
-/// each change. Nothing here is saved: the library is forgotten when kora
-/// closes, as the notice says (FR-008).
+/// each change. A library in memory is forgotten when kora closes, as the
+/// notice says (spec 004 FR-008); one `LibraryVault` opened is kept encrypted
+/// on the device (spec 006).
 @MainActor
 @Observable
 public final class LibraryModel {
@@ -30,25 +50,101 @@ public final class LibraryModel {
     public private(set) var progress: Progress?
     /// Shows that failed in the last refresh of several shows.
     public private(set) var failedShows: [ShowID] = []
+    /// Opening the library, and the notices to show once it is open.
+    public private(set) var startup = StartupState(phase: .open, notices: [])
 
-    @ObservationIgnored private let service: LibraryService?
-    @ObservationIgnored private let coordinator: RefreshCoordinator?
+    @ObservationIgnored private var service: LibraryService?
+    @ObservationIgnored private var coordinator: RefreshCoordinator?
+    @ObservationIgnored private let makeTransport: @MainActor () -> any FeedTransport
     @ObservationIgnored private let adjustEpisodes: @MainActor ([EpisodeItem]) -> [EpisodeItem]
     @ObservationIgnored private var tasks: [UUID: Task<Void, Never>] = [:]
+    @ObservationIgnored private var vault: (any LibraryOpening)?
+    @ObservationIgnored private var unlockWatch: Task<Void, Never>?
 
     /// `makeTransport` is called on the first refresh, never at launch (FR-033).
     init(service: LibraryService?,
          makeTransport: @escaping @MainActor () -> any FeedTransport,
          adjustEpisodes: @escaping @MainActor ([EpisodeItem]) -> [EpisodeItem] = { $0 }) {
         self.service = service
+        self.makeTransport = makeTransport
         self.adjustEpisodes = adjustEpisodes
         coordinator = service.map { RefreshCoordinator(service: $0, makeTransport: makeTransport) }
         if service == nil { failure = .unavailable }
     }
 
+    /// A model whose library `open(with:)` will open (spec 006).
+    init(opening makeTransport: @escaping @MainActor () -> any FeedTransport,
+         adjustEpisodes: @escaping @MainActor ([EpisodeItem]) -> [EpisodeItem] = { $0 }) {
+        service = nil
+        coordinator = nil
+        self.makeTransport = makeTransport
+        self.adjustEpisodes = adjustEpisodes
+        startup = StartupState(phase: .opening, notices: [])
+    }
+
     /// A new, empty library in memory.
     public convenience init(makeTransport: @escaping @MainActor () -> any FeedTransport) {
         self.init(service: try? LibraryService(), makeTransport: makeTransport)
+    }
+
+    /// Opens the library through `vault`, at launch and on Try again. Every
+    /// attempt starts again from the lock and the facts; a failure never leads
+    /// to an empty library (spec 006 contracts/launch.md).
+    public func open(with vault: any LibraryOpening) async {
+        self.vault = vault
+        unlockWatch?.cancel()
+        unlockWatch = nil
+        startup.phase = .opening
+        switch await vault.open() {
+        case let .opened(library, notices):
+            let service = LibraryService(library: library)
+            self.service = service
+            coordinator = RefreshCoordinator(service: service, makeTransport: makeTransport)
+            failure = nil
+            startup = StartupState(phase: .open, notices: notices)
+            await reload()
+        case .waitingForUnlock:
+            startup.phase = .waitingForUnlock
+            watchForUnlock()
+        case let .failed(failure):
+            startup.phase = .failed(failure)
+        }
+    }
+
+    /// Try again, from a failure that offers it or while waiting for unlock.
+    public func tryAgain() async {
+        guard let vault else { return }
+        switch startup.phase {
+        case .waitingForUnlock: break
+        case let .failed(failure) where LibraryMessages.offersTryAgain(failure): break
+        default: return
+        }
+        await open(with: vault)
+    }
+
+    /// The listener dismissed a notice. Dismissing that kora started again
+    /// removes it from the pointer, so it isn't shown again.
+    public func dismiss(_ notice: StartupNotice) async {
+        guard startup.notices.contains(notice) else { return }
+        startup.notices.removeAll { $0 == notice }
+        if notice == .startedAgain, let vault {
+            await vault.dismissStartedAgain()
+        }
+    }
+
+    /// Decides again when the system says protected data is available (row A9).
+    private func watchForUnlock() {
+        #if os(iOS)
+        unlockWatch = Task { [weak self] in
+            let available = NotificationCenter.default.notifications(
+                named: UIApplication.protectedDataDidBecomeAvailableNotification)
+            for await _ in available {
+                guard let self, !Task.isCancelled else { return }
+                if self.startup.phase == .waitingForUnlock { await self.tryAgain() }
+                return
+            }
+        }
+        #endif
     }
 
     public func show(_ id: ShowID) -> ShowItem? {

@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import KafkadeKeychain
 
 /// Debug-only support for the UI tests (research R12). Launched with
 /// `UITestSupport.launchArgument`, kora replaces the network with synthetic
@@ -9,7 +10,9 @@ import Foundation
 ///
 /// Every title and address here starts with `KORA-UITEST` or uses the host
 /// `kora-ui-test.invalid`, so the storage scan can look for them
-/// (`apple/KoraUITests/sentinels.txt`).
+/// (`apple/KoraUITests/sentinels.txt`). Every episode's GUID holds
+/// `KORAUITESTCONTENT`, the marker kafkade-scan looks for
+/// (`apple/KoraUITests/markers.txt`).
 public struct UITestSupport: Sendable {
     public static let launchArgument = "--kora-ui-test-support"
     /// The episode that gets a position.
@@ -103,7 +106,7 @@ final class SyntheticTransport: FeedTransport, @unchecked Sendable {
             let length = duration.map { "<itunes:duration>\($0)</itunes:duration>" } ?? ""
             return """
                 <item><title>KORA-UITEST \(show) \(title)</title>
-                <guid>kora-ui-test-\(show)-\(title)</guid><pubDate>\(date)</pubDate>\(length)
+                <guid>kora-ui-test-\(show)-\(title)-KORAUITESTCONTENT</guid><pubDate>\(date)</pubDate>\(length)
                 <enclosure url="https://kora-ui-test.invalid/\(show)/\(title).mp3" \
                 type="audio/mpeg" length="1"/></item>
                 """
@@ -116,6 +119,74 @@ final class SyntheticTransport: FeedTransport, @unchecked Sendable {
             \(items.joined(separator: "\n"))
             </channel></rss>
             """.utf8)
+    }
+}
+/// The Debug UI test fixture (spec 006 data-model.md `UI test fixture`, Q6):
+/// its own folder and Keychain service, apart from the apps', a made-up id and
+/// a made-up key the container scan looks for (`apple/KoraUITests/secrets.txt`).
+/// It is reset only when a test launches kora with `resetArgument`, and only
+/// after checking both namespaces; relaunches keep it.
+public enum UITestFixture {
+    public static let resetArgument = "--kora-ui-test-reset"
+    static let folder = "kora-uitest"
+    static let service = LibraryItems.uiTestService
+    static let libraryID = Data(repeating: 0x4b, count: 16)
+    /// In step with `apple/KoraUITests/secrets.txt`.
+    static let key = Data((0x40..<0x60).map { UInt8($0) })
+
+    static var location: LibraryLocation? { .applicationSupport(folder: folder) }
+
+    /// The fixture's vault, with the system Keychain under the fixture's service.
+    static func vault(accessGroup: String?) -> LibraryVault? {
+        guard let location else { return nil }
+        return LibraryVault(location: location, keychain: SystemKeychain(),
+                            accessGroup: accessGroup, service: service)
+    }
+
+    /// Empties the fixture, then seeds an unfinished creation with its made-up
+    /// id and key, so the vault finishes creating it with that key (row A18).
+    /// Refuses unless the folder and service are the fixture's.
+    @discardableResult
+    static func reset(at location: LibraryLocation? = location,
+                      keychain: any KeychainStore = SystemKeychain(),
+                      accessGroup: String?) -> Bool
+    {
+        guard let accessGroup, let location, location.root.lastPathComponent == folder,
+              service != LibraryItems.service,
+              let item = LibraryItems.databaseKey(library: libraryID, service: service,
+                                                  accessGroup: accessGroup),
+              let folderURL = location.folder(libraryID),
+              let pointer = try? pointerBytes(libraryId: libraryID, state: .creating,
+                                              startedAgain: false)
+        else { return false }
+        try? FileManager.default.removeItem(at: location.root)
+        guard keychain.delete(item) == .deleted else { return false }
+        do {
+            try FileManager.default.createDirectory(at: folderURL,
+                                                    withIntermediateDirectories: true)
+            try pointer.write(to: location.pointer)
+        } catch {
+            return false
+        }
+        return keychain.save(key, as: item, replacing: false) == .saved
+    }
+
+    /// Removes the fixture's key item, for the refusal checks (row A12).
+    @discardableResult
+    static func removeKeyItem(keychain: any KeychainStore = SystemKeychain(),
+                              accessGroup: String?) -> Bool
+    {
+        guard let accessGroup,
+              let item = LibraryItems.databaseKey(library: libraryID, service: service,
+                                                  accessGroup: accessGroup)
+        else { return false }
+        return keychain.delete(item) == .deleted
+    }
+
+    /// The fixture folder's protection, read back, for the manual checks.
+    static func protectionReadBack() -> Protection {
+        guard let folder = location?.folder(libraryID) else { return .unreadable }
+        return FolderProtection().check(folder)
     }
 }
 #endif

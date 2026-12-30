@@ -10,6 +10,7 @@ struct LibraryView: View {
         let library = app.library
         List {
             Section {
+                NoticeBanner()
                 SavedNotice()
                 if library.failure != nil {
                     Text(LibraryMessages.unavailable)
@@ -76,6 +77,7 @@ struct LibrarySidebar: View {
         }
         .safeAreaInset(edge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
+                NoticeBanner()
                 RefreshStatus()
                 if library.failure != nil {
                     Text(LibraryMessages.unavailable)
@@ -186,7 +188,7 @@ struct RefreshStatus: View {
             Button(LibraryMessages.failedCount(library.failedShowItems.count)) {
                 showingFailures = true
             }
-            .sheet(isPresented: $showingFailures) {
+            .koraSheet(isPresented: $showingFailures) {
                 NavigationStack {
                     FailedRefreshes()
                 }
@@ -249,11 +251,12 @@ extension ShowItem {
 /// The add sheet and the removal confirmation, shared by both apps.
 struct LibraryPresentations: ViewModifier {
     @Environment(AppModel.self) private var app
+    @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         @Bindable var app = app
         content
-            .sheet(isPresented: $app.showingAddShow) {
+            .koraSheet(isPresented: $app.showingAddShow) {
                 NavigationStack {
                     AddShowView()
                 }
@@ -267,6 +270,13 @@ struct LibraryPresentations: ViewModifier {
             } message: { _ in
                 Text(LibraryMessages.removeMessage)
             }
+            #if os(iOS)
+            // The alert names a show, and no cover can sit above an alert:
+            // it goes when the scene stops being active (FR-015).
+            .onChange(of: scenePhase) { _, phase in
+                if phase != .active { app.confirmingRemoval = nil }
+            }
+            #endif
     }
 
     private var removing: Binding<Bool> {

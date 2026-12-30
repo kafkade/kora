@@ -4,9 +4,11 @@
 //! turns a Rust panic into a Swift error for throwing calls (ADR-010). The free
 //! functions hold no state between calls; the one stateful export, the
 //! [`library::Library`] object, plans each change before committing it, so a
-//! fault can't leave half a change behind (ADR-017). A silent panic hook keeps
+//! fault can't leave half a change behind (ADR-017). [`launch`] decides how the
+//! encrypted library is found, made and opened (spec 006, ADR-018). A silent panic hook keeps
 //! panic text, which may quote input, out of standard error.
 
+pub mod launch;
 pub mod library;
 
 use std::sync::Once;
