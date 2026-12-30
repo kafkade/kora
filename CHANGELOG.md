@@ -19,12 +19,32 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   later with Apple Silicon (spec 002, ADR-010).
 - A tested, panic-safe boundary between the shared Rust core and the apps, and
   Apple build and test checks that gate every change in CI.
+- A library on iPhone and Mac: add a show from its preview, without retrieving
+  it again, and browse its description and episodes, newest first, each with
+  its state in words. An address already in the library, or one a show used
+  before, opens that show instead of adding it twice. **Nothing is saved yet:**
+  the library is forgotten when kora closes, and a notice on Library and where
+  shows are added says so (spec 004).
+- Remove a show, after a confirmation that says what is lost: its episodes, Up
+  Next entries, played state and positions. Nothing is saved yet (spec 004).
+- Refresh one show or every show, only when you ask: new episodes appear,
+  existing ones keep their identity and state, and episodes the feed dropped
+  stay, marked "No longer in the feed". Refreshing every show reads at most four
+  feeds at once, shows its progress, can be stopped, and lists the shows that
+  couldn't be refreshed with their reasons and a retry. A show follows its
+  feed's announced new address once that address works. Nothing is saved yet
+  (spec 004).
 - A written threat model for kora's privacy promise: what is protected, from
   whom, and where protection stops, including what sharing reveals (spec 003).
   The design behind it is proven in a development-only prototype; the apps
   don't store, encrypt or sync a library yet.
 
 ### Changed
+
+- A plain `http` feed address, including `feed://` and similar links, is now
+  tried over `https` instead of refused; kora never retrieves a feed over
+  `http`. If the secure address can't be reached, kora says the server may not
+  offer a secure connection. Nothing is saved yet (spec 004, D7).
 
 <!-- Maintainer: change the date below to the day this pull request merges, if it isn't 2026-12-26. -->
 - kora is now licensed AGPL-3.0-only, from 2026-12-26, following kafkade's

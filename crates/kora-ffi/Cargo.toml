@@ -22,5 +22,13 @@ path = "src/bin/uniffi-bindgen.rs"
 required-features = ["bindgen"]
 
 [dependencies]
+# New show and episode IDs: 16 random bytes each (spec 004 research R4).
+getrandom = "0.4"
 kora-feed = { path = "../kora-feed" }
+# Never with its `fault-injection` feature: no app build may contain it
+# (spec 004 plan, Revision 2). Only the tests below enable it.
+kora-library = { path = "../kora-library" }
 uniffi = "0.33.0"
+
+[dev-dependencies]
+kora-library = { path = "../kora-library", features = ["fault-injection"] }

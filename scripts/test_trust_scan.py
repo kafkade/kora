@@ -3,6 +3,7 @@
 import contextlib
 import io
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
@@ -57,6 +58,14 @@ class TrustScanTests(unittest.TestCase):
         self.assertNotIn("NEIGHBOUR", output)
         self.assertNotIn(SENTINEL, output)
 
+    def test_report_names_the_directory_and_files_read(self):
+        (self.root / "a").mkdir()
+        for name in ("a/one", "a/two", "three"):
+            (self.root / name).write_bytes(b"clean")
+        code, output = self.run_scan()
+        self.assertEqual(code, 0, output)
+        self.assertIn(f"Scanned 3 file(s) in {self.root}: 0 match(es)", output)
+
     def test_comment_lines_are_not_sentinels(self):
         (self.root / "notes").write_text("# synthetic")
         self.assertEqual(self.run_scan()[0], 0)
@@ -71,6 +80,22 @@ class TrustScanTests(unittest.TestCase):
     def test_shipped_sentinels_file_parses(self):
         shipped = Path(__file__).resolve().parents[1] / "specs/003-trust-design/sentinels.txt"
         self.assertEqual(len(trust_scan.parse_sentinels(shipped.read_text())), 5)
+
+    def test_ui_test_sentinels_cover_the_synthetic_library(self):
+        """Spec 004 SC-003: every synthetic title and address the UI tests can
+        put in the library is found by a sentinel in apple/KoraUITests."""
+        root = Path(__file__).resolve().parents[1]
+        sentinels = trust_scan.parse_sentinels(
+            (root / "apple/KoraUITests/sentinels.txt").read_text())
+        self.assertTrue(sentinels)
+        for sentinel in sentinels:
+            self.assertGreaterEqual(len(sentinel), 8, sentinel)
+        support = (root / "apple/KoraKit/Sources/KoraKit/UITestSupport.swift").read_text()
+        values = re.findall(r"KORA-UITEST [A-Za-z ]+|kora-ui-test\.invalid", support)
+        self.assertGreaterEqual(len(values), 3)
+        self.assertNotIn("<title>\\(", support)
+        for value in values:
+            self.assertTrue(any(sentinel in value for sentinel in sentinels), value)
 
 
 if __name__ == "__main__":

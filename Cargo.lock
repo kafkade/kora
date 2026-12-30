@@ -1212,8 +1212,18 @@ dependencies = [
 name = "kora-ffi"
 version = "0.1.0"
 dependencies = [
+ "getrandom",
  "kora-feed",
+ "kora-library",
  "uniffi",
+]
+
+[[package]]
+name = "kora-library"
+version = "0.1.0"
+dependencies = [
+ "icu_normalizer",
+ "kora-feed",
 ]
 
 [[package]]

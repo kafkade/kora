@@ -52,6 +52,19 @@ LAB_PROJECT = LAB / "KoraTrustLab.xcodeproj"
 LAB_OUT = TARGET / "apple-lab"
 # Names that appear in any binary linking the lab (FR-023).
 LAB_SYMBOLS = (b"kora_trust_lab", b"KoraTrustLabKit")
+# The Debug-only UI test support (spec 004 research R12): its launch argument
+# appears in a Debug app and must never appear in a Release one.
+UI_TEST_SUPPORT = KORAKIT / "Sources/KoraKit/UITestSupport.swift"
+UI_TEST_MARKER = b"--kora-ui-test-support"
+DEBUG_APP = DERIVED / "ios-test/Build/Products/Debug-iphonesimulator/kora.app"
+# kora-library's test-only fault (spec 004 plan, Revision 2): its panic message
+# exists only when the feature is on, which no app build may do.
+LIBRARY_FAULT_SOURCE = ROOT / "crates/kora-library/src/memory.rs"
+LIBRARY_FAULT_MARKER = b"injected fault while committing"
+# Synthetic titles, addresses and searches the UI tests use; the storage scan
+# looks for them in the app's container afterwards (spec 004 SC-003).
+SENTINELS = APPLE / "KoraUITests/sentinels.txt"
+TRUST_SCAN = ROOT / "scripts/trust_scan.py"
 
 XCODEGEN_VERSION = "2.49.1"
 XCODEGEN_URL = (
@@ -87,6 +100,23 @@ FORBIDDEN_SWIFT = [
     ("os_log", re.compile(r"\bos_log\b")),
     ("Logger(", re.compile(r"(?<![\w.])Logger\(")),
     ("NSAllowsArbitraryLoads", re.compile(r"NSAllowsArbitraryLoads")),
+]
+# Ways to keep library content on the device: preferences, saved scene state,
+# user activities, system search and Apple's storage frameworks (spec 004
+# FR-009, research R11). Checked in kora's app sources, not the trust lab's.
+FORBIDDEN_STORAGE = [
+    ("UserDefaults", re.compile(r"\bUserDefaults\b")),
+    ("@AppStorage", re.compile(r"@AppStorage\b")),
+    ("@SceneStorage", re.compile(r"@SceneStorage\b")),
+    ("NSUserActivity", re.compile(r"\bNSUserActivity\b")),
+    ("user activity", re.compile(r"\.(?:userActivity|onContinueUserActivity)\s*\(")),
+    ("Core Spotlight", re.compile(r"\bCoreSpotlight\b|\bCSSearchable\w*")),
+    ("SwiftData", re.compile(r"\bSwiftData\b|@Model\b")),
+    ("Core Data", re.compile(r"\bCoreData\b|\bNSPersistent\w*|\bNSManagedObject\w*")),
+    ("SQLite", re.compile(r"\bSQLite3?\b|\bsqlite3_\w+")),
+    ("CloudKit", re.compile(r"\bCloudKit\b|\bCKContainer\b")),
+    ("NSUbiquitousKeyValueStore", re.compile(r"\bNSUbiquitousKeyValueStore\b")),
+    ("NSKeyedArchiver", re.compile(r"\bNSKeyedArchiver\b")),
 ]
 BUNDLE_ID = re.compile(r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 
@@ -133,25 +163,44 @@ def stamp_hash(root: Path) -> str:
     return digest.hexdigest()
 
 
-def nonthrowing_exports(swift: str) -> list:
-    """Top-level generated functions that can't throw: a Rust panic in them would
-    crash the app, because UniFFI calls them with `try!` (research R1)."""
+def nonthrowing_exports(swift: str, objects: bool = True) -> list:
+    """Generated exports that can't throw: a Rust panic in them would crash the
+    app, because UniFFI calls them with `try!` (research R1). Covers top-level
+    functions and, with `objects`, a generated class's methods (`open func`) and
+    constructors (`convenience init`, `static func`), which UniFFI writes
+    unindented (spec 004 research R3). The trust lab, which never ships, is
+    checked for top-level functions only, as spec 003 accepted it."""
     names = []
     pattern = re.compile(
-        r"^(?:@\w+\s+)*public func (\w+)\((.*?)\)\s*(async\s+)?(throws)?", re.M | re.S
+        r"^(?:@\w+\s+)*(?:public (static )?func (\w+)|open func (\w+)"
+        r"|public (convenience) init)\s*\((.*?)\)\s*(async\s+)?(throws)?",
+        re.M | re.S,
     )
     for match in pattern.finditer(swift):
-        name = match.group(1)
+        top_level = match.group(2) and not match.group(1)
+        if not objects and not top_level:
+            continue
+        name = match.group(2) or match.group(3) or "init"
         # UniFFI's own converters and initialization helpers, not exports.
         if name.startswith(("FfiConverter", "uniffi")):
             continue
-        if not match.group(4):
+        if not match.group(7):
             names.append(name)
     return names
 
 
 def forbidden_swift(source: str) -> list:
     return [name for name, pattern in FORBIDDEN_SWIFT if pattern.search(source)]
+
+
+def forbidden_storage(source: str) -> list:
+    return [name for name, pattern in FORBIDDEN_STORAGE if pattern.search(source)]
+
+
+def bundle_contains(root: Path, marker: bytes) -> bool:
+    """Whether any file in an app bundle contains `marker`."""
+    return any(marker in path.read_bytes() for path in sorted(root.rglob("*"))
+               if path.is_file() and not path.is_symlink())
 
 
 def xcode_version(output: str | None):
@@ -344,7 +393,7 @@ def generate_bindings() -> None:
 
 
 def write_bindings(package: str, dylib: str, swift_module: str, ffi_module: str,
-                   swift_dir: Path, ffi_dir: Path) -> None:
+                   swift_dir: Path, ffi_dir: Path, objects: bool = True) -> None:
     library = TARGET / RUST_TARGETS["macos"] / "debug" / dylib
     with tempfile.TemporaryDirectory() as directory:
         run(["cargo", "run", "--locked", "--quiet", "-p", package, "--features", "bindgen",
@@ -352,7 +401,7 @@ def write_bindings(package: str, dylib: str, swift_module: str, ffi_module: str,
              "--language", "swift", "--out-dir", directory])
         out = Path(directory)
         swift = (out / f"{swift_module}.swift").read_text()
-        missing = nonthrowing_exports(swift)
+        missing = nonthrowing_exports(swift, objects)
         if missing:
             raise Failure("exported Rust functions must return Result so Swift can catch "
                           "panics; not throwing: " + ", ".join(missing))
@@ -386,7 +435,7 @@ def command_lab(_args) -> None:
     build_lab()
     step("Generating the trust lab's Swift bindings")
     write_bindings("kora-trust-lab", "libkora_trust_lab.dylib", "KoraTrustLabKit",
-                   "KoraTrustLabFFI", LAB_GENERATED_SWIFT, LAB_GENERATED_FFI)
+                   "KoraTrustLabFFI", LAB_GENERATED_SWIFT, LAB_GENERATED_FFI, objects=False)
     step("Generating the trust lab's Xcode project")
     run([XCODEGEN, "generate", "--quiet", "--spec", LAB_SPEC], cwd=LAB)
     print("Built. Open apple/TrustLab/KoraTrustLab.xcodeproj; run the KoraTrustLab scheme "
@@ -446,6 +495,14 @@ def swift_sources():
             yield path
 
 
+def app_swift_sources():
+    """kora's own Swift sources, without the trust lab or generated bindings."""
+    for root in (APPLE / "Kora", APPLE / "KoraMac", APPLE / "Shared", KORAKIT / "Sources"):
+        for path in sorted(root.rglob("*.swift")) if root.is_dir() else []:
+            if GENERATED_SWIFT not in path.parents:
+                yield path
+
+
 def check_sources() -> None:
     problems = []
     for path in swift_sources():
@@ -454,6 +511,13 @@ def check_sources() -> None:
     if problems:
         raise Failure("logging or App Transport Security exceptions are not allowed "
                       "(FR-023):\n  " + "\n  ".join(problems))
+    for path in app_swift_sources():
+        for name in forbidden_storage(path.read_text(errors="replace")):
+            problems.append(f"{path.relative_to(ROOT)}: {name}")
+    if problems:
+        raise Failure("nothing from the library may be kept on the device: no preferences, "
+                      "saved state, user activities, system search or storage frameworks "
+                      "(spec 004 FR-009):\n  " + "\n  ".join(problems))
 
 
 def simulator() -> str:
@@ -541,6 +605,18 @@ def test_apps(device: str, identifier: str) -> None:
     release_checks(identifier)
 
 
+def storage_scan(device: str, identifier: str) -> None:
+    """Search the simulator app's container for every synthetic title, address
+    and search the UI tests used: nothing from the library may be left (SC-003)."""
+    step("Storage scan of the iPhone app's container")
+    container = run(["xcrun", "simctl", "get_app_container", device, identifier, "data"],
+                    capture=True).strip()
+    result = subprocess.run([sys.executable, str(TRUST_SCAN), container, str(SENTINELS)])
+    if result.returncode:
+        raise Failure("the storage scan found library content in the app's container "
+                      "(spec 004 FR-009, SC-003); see the paths above.")
+
+
 def release_checks(identifier: str) -> None:
     step("Release checks")
     problems = []
@@ -552,12 +628,31 @@ def release_checks(identifier: str) -> None:
     if not lab_library.is_file() or not lab_symbols(lab_library.read_bytes()):
         problems.append("the trust lab library is missing or lacks its symbols, so the "
                         "absence check would prove nothing")
+    if not DEBUG_APP.is_dir() or not bundle_contains(DEBUG_APP, UI_TEST_MARKER):
+        problems.append("the Debug app lacks the UI test support, so the absence check "
+                        "would prove nothing")
+    if UI_TEST_MARKER not in UI_TEST_SUPPORT.read_bytes():
+        problems.append("UITestSupport.swift no longer holds the UI test launch argument; "
+                        "update UI_TEST_MARKER")
+    if LIBRARY_FAULT_MARKER not in LIBRARY_FAULT_SOURCE.read_bytes():
+        problems.append("kora-library's fault message changed; update LIBRARY_FAULT_MARKER "
+                        "so the absence check proves something")
+    for library in sorted(FFI_OUT.glob("*/*/libkora_ffi.a")):
+        if LIBRARY_FAULT_MARKER in library.read_bytes():
+            problems.append(f"{library.relative_to(ROOT)} contains kora-library's "
+                            "fault-injection; no app build may (spec 004 Revision 2)")
     for os_name, (binary, info) in app_paths().items():
         if not binary.is_file():
             problems.append(f"missing Release binary {binary.relative_to(ROOT)}")
             continue
         if contains_sentinel(binary):
             problems.append(f"the Release {os_name} app contains the fault-injection sentinel")
+        data = binary.read_bytes()
+        if UI_TEST_MARKER in data:
+            problems.append(f"the Release {os_name} app contains the UI test support")
+        if LIBRARY_FAULT_MARKER in data:
+            problems.append(f"the Release {os_name} app contains kora-library's "
+                            "fault-injection")
         found_lab = lab_symbols(binary.read_bytes())
         if found_lab:
             problems.append(f"the Release {os_name} app contains trust lab code "
@@ -603,6 +698,8 @@ def command_test(args) -> None:
         test_apps(device, identifier)
     if LAB_SPEC.is_file():
         test_lab(identifier)
+    if PROJECT_SPEC.is_file():
+        storage_scan(device, identifier)
     print("All Apple checks passed.")
 
 

@@ -54,7 +54,6 @@ let fixtureCases: [FixtureCase] = [
             (.AddressMalformed, .invalidAddress(.malformed)),
             (.AddressUnsupportedScheme, .invalidAddress(.unsupportedScheme)),
             (.AddressMissingHost, .invalidAddress(.missingHost)),
-            (.AddressNotHttps, .invalidAddress(.notHttps)),
             (.FeedMalformed, .malformed),
             (.FeedEncoding, .malformed),
             (.FeedUnsupported, .notAFeed),
@@ -68,8 +67,13 @@ let fixtureCases: [FixtureCase] = [
         let request = try KoraBoundary.prepare(address: "  https://example.com/feed.xml ").get()
         #expect(request.url == URL(string: "https://example.com/feed.xml"))
         #expect(!request.isPrivate)
-        #expect(KoraBoundary.prepare(address: "http://example.com/feed").failure
-            == .invalidAddress(.notHttps))
+        #expect(!request.wasInsecure)
+        // Plain http is tried over https, never used (spec 004 D7).
+        for address in ["http://example.com/feed", "feed://example.com/feed"] {
+            let insecure = try KoraBoundary.prepare(address: address).get()
+            #expect(insecure.url == URL(string: "https://example.com/feed"))
+            #expect(insecure.wasInsecure)
+        }
         #expect(KoraBoundary.prepare(address: "not a url").failure == .invalidAddress(.malformed))
         #expect(KoraBoundary.readPreview(Data()).failure == .malformed)
     }
