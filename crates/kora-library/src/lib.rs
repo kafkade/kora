@@ -13,6 +13,8 @@
 //! [ADR-017]: https://github.com/kafkade/kora/blob/main/docs/adr/017-library-core-and-storage-boundary.md
 
 pub mod change;
+#[cfg(feature = "conformance")]
+pub mod conformance;
 pub mod listening;
 pub mod memory;
 pub mod model;

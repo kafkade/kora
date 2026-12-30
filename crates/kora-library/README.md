@@ -29,24 +29,26 @@ state, resume and search ([spec 004](../../specs/004-podcast-library/spec.md),
 `MemoryStore` keeps everything in memory and nothing after it's dropped. It is
 the only store: no unencrypted saving may exist, including in tests (FR-010).
 A fault while committing closes it, and every later call reports
-`Unavailable`; a fault while planning changes nothing. Saving arrives in Stage 2
-as an encrypted store that must pass the same conformance suite
-(`tests/store_conformance.rs`).
+`Unavailable`; a fault while planning changes nothing. The encrypted store,
+`kora-store` (spec 006), passes the same conformance suite.
 
 ## Contracts and tests
 
 - [Library rules](../../specs/004-podcast-library/contracts/library-rules.md):
   `tests/rules.rs`, `tests/refresh.rs`, `tests/subscriptions.rs`,
   `tests/search.rs`.
-- [Storage boundary](../../specs/004-podcast-library/contracts/storage.md):
-  `tests/store_conformance.rs`, over `MemoryStore` and, as a test of the wrapper
-  itself, a test-only wrapper that fails or panics on request. Each store
+- [Storage boundary](../../specs/004-podcast-library/contracts/storage.md): the
+  suite lives in the `conformance` module, behind the opt-in `conformance`
+  feature, so every store runs it; only dev-dependencies enable it, including
+  this crate's own, so every test run keeps it. `tests/store_conformance.rs`
+  runs it over `MemoryStore` and, as a test of the wrapper itself, a test-only
+  wrapper that fails or panics on request. Each store
   supplies its own fault for the closed-failure test: `MemoryStore`'s comes from
   the `fault-injection` feature, which tests enable
   (`cargo test --all-features`) and apps must not, so without it that one test
   is reported as ignored.
 - `tests/sequences.rs` compares 10,000 seeded sequences of actions with a
-  separate model in `tests/common/model.rs` after every action, and prints a
+  separate model in the `conformance` module after every action, and prints a
   failing seed. Every tenth seed runs up to 200 actions and the others up to
   50, to keep a debug run to seconds.
 

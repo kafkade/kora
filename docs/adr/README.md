@@ -27,3 +27,4 @@ understand why things are built the way they are.
 | [ADR-015](015-listening-privacy-and-sharing.md) | Listening privacy and the share contract | Accepted; device evidence pending |
 | [ADR-016](016-shared-vault-format.md) | The shared kafkade vault format | Accepted; implementation pending |
 | [ADR-017](017-library-core-and-storage-boundary.md) | Library core and storage boundary | Accepted; implementation pending |
+| [ADR-018](018-encrypted-library-store.md) | Encrypted library store on kafkade-core | Accepted; implementation pending |

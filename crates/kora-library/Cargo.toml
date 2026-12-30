@@ -10,7 +10,15 @@ license = "AGPL-3.0-only"
 # Tests only: `MemoryStore::fault_next_commit` makes the next commit panic
 # partway through, so the conformance suite can prove a fault closes the store.
 fault-injection = []
+# Tests only: the store conformance suite and the generated sequences, so
+# every store runs the same checks (spec 006 research R1, R37).
+conformance = []
 
 [dependencies]
 icu_normalizer = { version = "2", default-features = false, features = ["compiled_data"] }
 kora-feed = { path = "../kora-feed" }
+
+[dev-dependencies]
+# The integration tests take the conformance module from the crate itself, so
+# every run, with or without features, keeps the same tests (spec 006 R37).
+kora-library = { path = ".", features = ["conformance"] }
