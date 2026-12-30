@@ -10,6 +10,8 @@ code, [vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vaul
 [design](https://github.com/kafkade/kafkade-core/blob/main/docs/design.md) and
 [conventions](https://github.com/kafkade/kafkade-core/blob/main/docs/conventions.md);
 and rook's specs 008 and 009, read for how another pilot adopted the same releases.
+Revision 2 (R45 onwards) reads kafkade-core at the `v0.3.0` tag (`b8be654`): its
+release notes, spec 010, `crates/kafkade-store/src/` and the vault format.
 Nothing was copied from rook or kafkade-core's tests; decisions below are kora's.
 
 Each item records what was found, the decision and the alternatives. Items marked
@@ -17,6 +19,8 @@ Each item records what was found, the decision and the alternatives. Items marke
 [open questions](plan.md#open-questions).
 
 ## R1: Where the encrypted store lives
+
+> **Revision 2 (proposed)**: the kafkade-core tag is `v0.3.0` ([R45](#r45-taking-kafkade-core-v030)).
 
 - **Found**: `kora-library` must do no I/O, and `scripts/check-boundaries.py`
   rejects file, network and process access in its sources and in `kora-ffi`'s
@@ -59,6 +63,8 @@ Each item records what was found, the decision and the alternatives. Items marke
   `kora-library`, whose types don't match).
 
 ## R2: Taking kafkade-core v0.2.2
+
+> **Revision 2 (proposed)**: the release moves to v0.3.0 in [R45](#r45-taking-kafkade-core-v030).
 
 - **Found**: kafkade-core's crates are `publish = false` and apps take them from
   a release tag; its conventions give the exact lines, ask for `Cargo.lock` and
@@ -196,6 +202,8 @@ Each item records what was found, the decision and the alternatives. Items marke
 
 ## R6: Finding the library at launch, and when to create one
 
+> **Revision 2 (proposed)**: `create` now migrates before the library appears, so step 4's "then the migration set" is one call ([R47](#r47-creating-with-the-set-and-the-step)).
+>
 > **Revision 1 (proposed)**: discovery now fails closed, creation is serialized across processes, and Q1's "no database" is defined, in [R13](#r13-fail-closed-discovery-and-serialized-creation-d1-d2-b2-b4).
 
 - **Found**: Item names hold the library id, and `KafkadeKeychain` can't list
@@ -273,6 +281,8 @@ Each item records what was found, the decision and the alternatives. Items marke
 
 ## R8: The shared checks and their cost
 
+> **Revision 2 (proposed)**: `kafkade-scan` comes from the `v0.3.0` tag ([R45](#r45-taking-kafkade-core-v030)).
+>
 > **Revision 1 (proposed)**: outcome oracles, kora-owned stop points, stop counting, scan scope and the Debug fixture are revised in [R15](#r15-interruption-oracles-stop-points-and-counting-f3-c1-f13-b5) and [R16](#r16-scan-scope-diagnostics-and-the-debug-fixture-f4-e3-f8).
 
 - **Found**: `kafkade-testkit` runs an operation in a child process and stops it
@@ -388,6 +398,8 @@ Each item records what was found, the decision and the alternatives. Items marke
 
 ## R12: Pilot report entries (FR-018)
 
+> **Revision 2 (proposed)**: the status of P1 to P15 against v0.3.0 is in [R53](#r53-the-pilot-report-against-v030).
+
 - **Decision**: `pilot-report.md` in this folder collects each case kafkade-core
   didn't cover, as rook did; the maintainer posts it to kafkade-core#25 or asks an
   agent to. Entries known at planning:
@@ -416,6 +428,8 @@ heading). They replace the parts of R4 to R12 that the notes above point to;
 everything else in R1 to R12 stands. Q1 to Q8 and D1 to D4 are unchanged.
 
 ## R13: Fail-closed discovery and serialized creation (D1, D2, B2, B4)
+
+> **Revision 2 (proposed)**: names are sorted through `LibraryPaths` ([R50](#r50-the-stores-names-only-through-its-api)); Q1's "no database" is replaced by the vault format's rule ([R48](#r48-reusing-a-saved-key-fr-004)); `-wal` and `-shm` are library files ([R51](#r51-write-ahead-logs-and-the-rollback-exception)).
 
 - **Found**: Row 1 of the first launch table created a library whenever the
   pointer was missing, without looking for surviving library files; row 10
@@ -555,6 +569,8 @@ everything else in R1 to R12 stands. Q1 to Q8 and D1 to D4 are unchanged.
 
 ## R17: One interface and a deterministic planner (F5, F6, C4, C5, F12)
 
+> **Revision 2 (proposed)**: `create` returns `Result<Library, CreateError>`, and `Library.open` takes no mode ([R47](#r47-creating-with-the-set-and-the-step)).
+
 - **Decision**: [contracts/library-boundary.md](contracts/library-boundary.md)
   is the one authoritative Rust ↔ Swift interface; launch and data-model use its
   names.
@@ -647,6 +663,8 @@ everything else in R1 to R12 stands. Q1 to Q8 and D1 to D4 are unchanged.
 
 ## R20: Refusal preflight and messages (F1, B3)
 
+> **Revision 2 (proposed)**: steps 3 and 5 are superseded by [R46](#r46-inspect-then-decide-table-b); B3 stands.
+
 - **Decision (F1)**: opening classifies before it writes:
   1. facts read under the lock, read-only, including `FolderProtection.check`;
   2. a refusal step stops here, having written nothing in the library's folder
@@ -694,6 +712,8 @@ D1 to D4 are unchanged.
 
 ## R21: Classify, then maintain; what each failure may change (round 2, items 1 and 2)
 
+> **Revision 2 (proposed)**: the classify phase is superseded by [R46](#r46-inspect-then-decide-table-b), the WAL part by [R51](#r51-write-ahead-logs-and-the-rollback-exception), and applying protection after maintenance by [R52](#r52-never-a-library-file-outside-sqlite).
+
 - **Found**: R20 let `Open` migrate, repair the key check, fill folded titles and
   apply protection before it could return `NotProtected`, and
   `FileProtector.protect` sets entries one by one, so it can fail part way
@@ -734,6 +754,8 @@ D1 to D4 are unchanged.
 
 ## R22: Proof of a local, unfinished creation (round 2, item 3)
 
+> **Revision 2 (proposed)**: superseded by [R49](#r49-the-local-record-of-an-unfinished-creation-q9) (open question Q9).
+
 - **Found**: the pointer is in device backups, so a backup taken mid-creation
   restores `creating` with, on the same device, its key item; with no folder,
   R13's row 20 would create an empty library with that key. Encrypted scratch
@@ -751,6 +773,8 @@ D1 to D4 are unchanged.
   This narrows Q1's conditions; it doesn't change the decision.
 
 ## R23: kafkade-store's key-check leftovers (round 2, item 4)
+
+> **Revision 2 (proposed)**: superseded by [R50](#r50-the-stores-names-only-through-its-api).
 
 - **Found**: kafkade-store writes `library.db.kchk.tmp-<16 hex>` before renaming
   it over the key check, in `create` and in `repair_key_check`, and removes
@@ -823,6 +847,8 @@ D1 to D4 are unchanged.
 
 ## R12 addendum, round 2
 
+> **Revision 2 (proposed)**: P14 is fixed in v0.3.0 ([R53](#r53-the-pilot-report-against-v030)).
+
 - **P14**: no read-only way to classify a library (journal mode, set, step)
   before a writable connection, and no public list of a library's files and
   temporary names (`.creating-`, `.kchk.tmp-`).
@@ -833,6 +859,8 @@ R28 to R33 answer the third review round; each finding was checked against its
 source and stands.
 
 ## R28: The scratch database and Q1 (round 3, item 1)
+
+> **Revision 2 (proposed)**: superseded by [R48](#r48-reusing-a-saved-key-fr-004).
 
 - **Found**: kafkade-store's `create` writes an encrypted, empty scratch
   database (`library.db.creating-<16 hex>`, page 1 only) with the key and syncs
@@ -898,6 +926,8 @@ source and stands.
 
 ## R32: First creation, stop by stop (round 3, item 6)
 
+> **Revision 2 (proposed)**: the table is rebuilt in [R47](#r47-creating-with-the-set-and-the-step) and contracts/shared-checks.md.
+
 - **Decision**: the creation check stops at each boundary of the protocol in
   order and asserts the next step and the final counts (one library in
   `libraries/`, one key item for the pointer's id, none for any other):
@@ -919,6 +949,8 @@ source and stands.
   tests'.
 
 ## R33: Evidence details (round 3, important items)
+
+> **Revision 2 (proposed)**: the WAL bullet is superseded by [R51](#r51-write-ahead-logs-and-the-rollback-exception); the others stand.
 
 - **WAL without sidecars**: the test also lists the folder at a `cfg(test)` point
   between each classify step and fails on any sidecar that appears, even
@@ -958,6 +990,8 @@ source and stands.
 
 ## R35: Resuming a creation is its own mode (round 4, item 2)
 
+> **Revision 2 (proposed)**: superseded by [R47](#r47-creating-with-the-set-and-the-step): no resume mode and no `IncompleteLibrary`.
+
 - **Found**: between kafkade-store's `create` publishing the database and kora's
   migration, the database is unmarked and empty, which the runner reports as
   `Progress::Empty` (`runner.rs:78–91`; `create.rs:46–56`); rows 11 and 16 both
@@ -975,6 +1009,8 @@ source and stands.
 
 ## R36: What a failing step itself may leave (round 4, item 3)
 
+> **Revision 2 (proposed)**: the `create` part is simplified by [R47](#r47-creating-with-the-set-and-the-step); the key-check part stands.
+>
 > **Round 5**: also the failing step's own cleanup of leftovers; see [R43](#r43-cleanup-by-the-failing-step-round-5-item-2).
 
 - **Found**: kafkade-store publishes a new database by hard link and then removes
@@ -1008,6 +1044,8 @@ source and stands.
 
 ## R38: What the WAL test can claim (round 4)
 
+> **Revision 2 (proposed)**: superseded by [R51](#r51-write-ahead-logs-and-the-rollback-exception).
+
 - **Decision**: a listing between classify steps can't see a sidecar created and
   removed inside one kafkade-store call. The test claims only what its
   checkpoints and the final byte comparison show; transient files inside a call
@@ -1037,6 +1075,8 @@ against its source and stands.
 
 ## R40: No listener writes before a durable `created` pointer (round 5, item 4)
 
+> **Revision 2 (proposed)**: stands; the marker steps are withdrawn with [R49](#r49-the-local-record-of-an-unfinished-creation-q9).
+
 - **Found**: R39 let the library stay open, writable, if rewriting the pointer
   as `created` failed. With the pointer still `creating` and the marker in place,
   a later loss of the database and its sidecars, with the marker and key item
@@ -1065,6 +1105,8 @@ against its source and stands.
 
 ## R42: A blank library behind a hot journal (round 5, item 5)
 
+> **Revision 2 (proposed)**: superseded by [R51](#r51-write-ahead-logs-and-the-rollback-exception): a blank database is `NotKoraLibrary`.
+
 - **Found**: in an ordinary open, a blank library with a matching key check and
   a hot journal from an interrupted first migration is rolled back before
   `progress` can report `Empty`, then refused `IncompleteLibrary`, whose message
@@ -1077,6 +1119,8 @@ against its source and stands.
   rollback.
 
 ## R43: Cleanup by the failing step (round 5, item 2)
+
+> **Revision 2 (proposed)**: simplified by [R47](#r47-creating-with-the-set-and-the-step) and [R50](#r50-the-stores-names-only-through-its-api).
 
 - **Found**: `create` removes earlier `library.db.creating-*` scratch files and
   the key-check write removes earlier `library.db.kchk.tmp-*` files before
@@ -1102,6 +1146,241 @@ against its source and stands.
 
 ## R12 addendum, round 5
 
+> **Revision 2 (proposed)**: P15 is fixed in v0.3.0 ([R53](#r53-the-pilot-report-against-v030)).
+
 - **P15**: no shared way to resume an interrupted creation: after `create`
   publishes, an unmigrated library is indistinguishable from a blank one, so kora
   keeps its own pointer state, creation marker and open mode.
+
+## Revision 2 (proposed 2026-12-29; not yet accepted)
+
+R45 to R53 move the design to kafkade-core v0.3.0 and remove what it makes
+unnecessary. Each claim was checked against the `v0.3.0` tag's source, not only
+its release notes. D1 to D4 and Q1 to Q8 are unchanged; Q9 is new.
+
+## R45: Taking kafkade-core v0.3.0
+
+- **Found**: v0.3.0 (released 2026-12-29, tag commit `b8be654`) changes only
+  `kafkade-store` in code: `inspect`, `create` with a migration set and step,
+  `CreateError`, `LibraryPaths` and `Leftover`, `MigrationSet::last_step` and
+  `RepairReason`; `open` no longer opens the database file outside SQLite.
+  Between `v0.2.2` and `v0.3.0` nothing changed under `swift/` (so `KafkadeKit`'s
+  `KafkadeKeychain`, `KafkadeProtection` and `KafkadeTestSupport` are the same),
+  `kafkade-crypt` changed only its version, `kafkade-testkit` only its version,
+  an example test and its README (stops around `create`), and `kafkade-store` still takes
+  `rusqlite` 0.44 with no build feature, so SQLCipher stays 4.21.0 from kora's
+  own `bundled-sqlcipher` lock. The conventions' lines now name `v0.3.0`, and
+  they add the launch order this revision follows. The vault format stays
+  version 0 with no byte changes; it adds rows L21 to L28.
+- **Decision**: every kafkade-core reference moves to `v0.3.0`: the workspace
+  dependencies (`tag = "v0.3.0"`, `version = "0.3.0"`), `KoraKit`'s
+  `exact: "0.3.0"`, and `kafkade-scan` installed from the `v0.3.0` tag. Q7's
+  version check is unchanged. No other dependency changes.
+- **Alternatives**: staying on v0.2.2 (keeps every workaround this revision
+  removes); a branch or commit (the conventions allow tags only).
+
+## R46: Inspect, then decide (table B)
+
+- **Found**: `inspect(path, key, app, provider)` reports `Present` (each library
+  file and each leftover), the key check's state and the `Database`'s state, and
+  for a readable database its `Header` (`application_id`, `user_version`,
+  `journal`, `has_objects`) with `standing(&set)`. It creates, changes and
+  removes no file when the process holds no connection to the library (L21,
+  L22), and needs the key: without one it can't run at all. A hot rollback
+  journal is reported as `NeedsRepair(RollbackJournal)` with no header, so
+  whether such a library is newer or not kora's is still known only after the
+  rollback. `Inspection`, `Database`, `Standing`, `RepairReason` and
+  `CreateError` are `#[non_exhaustive]`.
+- **Decision**: launch decides in two tables. Table A, in the pure
+  `plan_launch`, uses only facts that need no key: the pointer, the names in
+  `libraries/` and in the folder (sorted through `LibraryPaths`, R50), the
+  protection read-back and the key item's read result. Table B runs inside
+  `Library.create` and `Library.open`, which receive the key anyway, so the key
+  crosses UniFFI no more often than before: `inspect`, then a decision per
+  `Database` variant, `Standing` and key-check state
+  ([launch](contracts/launch.md#table-b-what-is-at-the-path)). It replaces
+  Revision 1's probe (`open` with `Repair::Refuse`, `PRAGMA journal_mode`,
+  `MigrationSet::progress`). `open` with `Repair::AllowIfKeyCheckMatches` is used
+  only for `NeedsRepair(RollbackJournal)` with a matching key check (B11); kora
+  then closes the connection and inspects again, so every library is classified
+  by the same rows. Values this build doesn't know are `Failed`.
+- **Standing to category**: `Complete` and `PartWay` are kora's; `Newer` is
+  `NewerKora`; `NotStarted`, `AnotherSet`, `UnmarkedNotEmpty` and
+  `UnmarkedNumbered` are `NotKoraLibrary`. `NotStarted` can't be kora's, because
+  kora's `create` never puts an unmigrated database at the path (L23, L24).
+- **Alternatives**: deciding everything in `plan_launch` from an `inspect` fact
+  (Swift would pass the key to Rust one more time per launch, and the facts
+  would mix key-free and keyed stages); calling `inspect` with a throwaway key
+  when the key item is missing (a made-up key for a lookup; the names alone
+  answer that case).
+
+## R47: Creating with the set and the step
+
+- **Found**: `create(path, key, app, provider, set, step)` refuses an invalid
+  set or step before touching a file; refuses if any of the library's five files
+  is there (`NotCreated(AlreadyExists)`); removes its own earlier `Creating`
+  leftovers by exact name; builds and migrates the database under a temporary
+  name; links it into place; then writes the key check and opens it. Its
+  `CreateError` says what this call left: nothing (`NotCreated`, `Migration`;
+  a failed step's temporary database is removed), the library without its key
+  check (`PublishedWithoutKeyCheck`), or both (`Published`). "`published()`
+  false doesn't mean the path is empty": the app inspects before creating again.
+- **Decision**: `Library.create` inspects (B3 or B4), then calls
+  `create(…, &SET, SET.last_step())`. `NotCreated` and `Migration` are
+  `creation_failed`; the next launch inspects and reuses the key (A18).
+  `PublishedWithoutKeyCheck` and `Published` are opened in the same call by the
+  ordinary open path, key check repaired first; if that fails, the next launch
+  opens the library by A16. Revision 1's `resume_creation` mode, the
+  `IncompleteLibrary` category, R35's rows and the `kora:after-migrate` point go:
+  a library at the path has always reached kora's creation step. The first
+  creation's stop-by-stop table is rebuilt with eight rows
+  ([shared-checks](contracts/shared-checks.md#first-creation-stop-by-stop)).
+  R40 stands: the library reaches the app only after the pointer is durably
+  `created`, so a `creating` pointer never has listener data behind it.
+- **Alternatives**: keeping a separate migrate after `create` (v0.3.0 no longer
+  offers it); retrying `create` in the same call after `NotCreated` (the vault
+  format wants a fresh inspection under the app's serialization, which the next
+  launch gives).
+
+## R48: Reusing a saved key (FR-004)
+
+- **Found**: the vault format and `Present::any_library_file`: an app that saved
+  a new key before an interrupted creation may reuse it "exactly when an
+  inspection made after the failed attempt finds none of the library's files";
+  leftovers don't count; a `CreateError` alone never decides; "whether a saved
+  key could belong to a library somewhere else, such as one restored from a
+  backup or synced, is the app's rule".
+- **Decision**: kora reuses its saved key only when both hold: kora's own record
+  on this device says the first creation is unfinished (a `creating` pointer for
+  the same id and that id's folder, R49), and `Library.create`'s inspection finds
+  no library file. Otherwise it opens or refuses, never creates, and never makes
+  a second key. This replaces Revision 1's list of allowed names (R28, B2) and
+  is FR-004's restated text, proposed spec change 6. Q1's decision, the safest
+  option, is unchanged: the reused key may have encrypted only the store's own
+  unpublished temporary database, which holds kora's empty schema and no library
+  content, and which the next `create` removes.
+- **Alternatives**: Revision 1's wording, which names the store's temporary
+  files (they are the store's to define, R50).
+
+## R49: The local record of an unfinished creation (Q9)
+
+- **Found**: Revision 1 added a marker file, `kora-creating`, inside the
+  backup-excluded folder (R22), because a device backup taken during the seconds
+  of a first creation restores the pointer as `creating`, and, on the same
+  device, also its key item, while the folder never comes back. Without local
+  proof, the restored pointer and key would look like an interrupted creation,
+  and kora would make a new, empty library silently, with no "started again"
+  notice, although a library existed after that backup. v0.3.0 doesn't settle
+  this: the vault format leaves it to the app. What v0.3.0 does settle: a
+  library at the path is always migrated, so the marker is no longer needed to
+  tell an unfinished creation from a blank library (R35).
+- **The scenarios**: (a) same device, restored mid-creation backup: pointer
+  `creating`, key item back, no folder. Must not create silently. (b) New device
+  from that backup: pointer `creating`, no key item, no folder: start again
+  (A21). (c) An interrupted creation on this device: pointer `creating`, folder
+  present, key item present or not: continue (A18, A19). (d) A library folder
+  lost while its pointer and key survive: any pointer, key found, no folder:
+  refuse (A14, A20). In each, a library file is never created beside or over an
+  existing one; the question is only how (a) is told apart from (c).
+- **Options**:
+  - **A, keep the marker file** (Revision 1): explicit and independent of how
+    the folder was made. Costs a kora-owned file among the store's names, its
+    write and removal steps, two table rows and a third failure point; kora must
+    also tell its own name apart from the store's.
+  - **B, the folder itself is the record** (recommended): the folder is made,
+    protected and excluded, and `libraries/` synced, before any key item is
+    saved; device backups exclude it, so (a) has no folder and is refused
+    (`LibraryMissing`, A20) while (c) has one. Same protection as A, with nothing
+    of kora's inside the store's folder. Relies on the folder never coming back
+    from a backup, which FR-013 already checks at every launch and Manual 10
+    checks on real restores.
+  - **C, no local record**: simplest; case (a) silently makes a new library with
+    the restored key. Nothing secret leaks and no saved data is lost that wasn't
+    already lost with the folder, but the listener isn't told, against the
+    spirit of "a missing library is reported".
+- **Recommendation and design**: B. The plan is written for B; A needs only the
+  marker rows put back; C removes A20.
+
+## R50: The store's names only through its API
+
+- **Found**: `LibraryPaths::new(path)` names the database, `-journal`, `-wal`,
+  `-shm` and `.kchk` files; `LibraryPaths::leftover(name)` recognizes only the
+  exact leftover names, compared as bytes. `create` removes only its own
+  `Creating` leftovers, and a key-check write only `WritingKeyCheck` ones.
+- **Decision**: Swift lists the folder's names and interprets none. Rust sorts
+  them with `LibraryPaths` into library files, leftovers and other. kora no
+  longer writes `.creating-` or `.kchk.tmp-` anywhere in its design; tests build
+  leftovers by running the store itself or by asking `LibraryPaths` for a name.
+  kora's own files are the pointer and the lock, outside `libraries/`, and the
+  folder itself; under B (Q9) nothing of kora's is inside the folder.
+- **Other names stay refused** (`UnexpectedFiles`): start again and key reuse
+  both rely on the folder holding nothing but the store's names, and kora can't
+  vouch for a name neither it nor the store makes, such as one a newer kora
+  might add. If a system-made name ever appears in practice, it becomes a known
+  name in a later revision.
+- **Alternatives**: ignoring other names (start again couldn't remove a folder
+  that isn't empty, and an older kora would ignore a newer kora's files).
+
+## R51: Write-ahead logs and the rollback exception
+
+- **Found**: L21 and L27: inspecting any state, including a library in
+  write-ahead-log format with or without its log and index or with a stray
+  journal, changes no file, and opening such a library no longer creates `-shm`
+  or `-wal` first. `RepairReason::LogIndex` means a log without a usable index.
+  `KeyCheckState::Unsupported` is unchanged: a newer key check is still kept and
+  can't be repaired.
+- **Decision**: kora's libraries always use the rollback journal, so any log or
+  index (B2), a `LogIndex` repair (B9) or a `WriteAhead` header (B12) is
+  `NotKoraLibrary`, decided from the inspection before any open, with every file
+  byte-identical. Proposed spec change 5 (a WAL library joining FR-008's
+  exception "pending its test") is dropped: L21 settles it.
+  `incoming_wal_vault_is_refused_unchanged` stays as kora's own check.
+- **The exception stays**: a library needing its rollback journal rolled back
+  is classified only after the rollback (P9 unchanged), so proposed spec
+  change 1 stays, narrowed: "never finished being made" goes, because a blank
+  library is now simply not kora's. A newer key check stays refused (proposed
+  spec change 7), because the store still can't repair a journal beside one.
+
+## R52: Never a library file outside SQLite
+
+- **Found**: v0.3.0 fixed `open`, which had opened the database file outside
+  SQLite: closing that handle released, on Linux and macOS, every lock the
+  process held on the file through SQLite (L28). kora's own exclusion is a
+  `flock` on `library.lock`, a separate file, so it never depended on those
+  locks; but the `busy` test (two processes on an open library, L15) and
+  kafkade-store's own guarantees do.
+- **Decision**: kora never opens a library file itself. Swift lists names;
+  `kora-store` does no file I/O; the scans and hashes in `apple.py` run only
+  after kora's process has exited. `FileProtector` sets and reads attributes by
+  path, and whether Foundation opens a file to do so isn't documented, so
+  `FolderProtection` runs only while the process holds no connection to the
+  library: in the facts stage and create step 2. Revision 1's maintain step that
+  applied protection after opening is removed; new files take the folder's class
+  on iOS and the folder carries the backup exclusion, and the next launch reads
+  both back (FR-013). Tests: `LibraryVaultTests.protectionRunsWithoutAConnection`
+  and the L28 case in `LibraryLockTests`.
+- **Alternatives**: closing the connection to re-apply protection after
+  maintenance, then opening again (more steps for a case the next launch
+  catches).
+
+## R53: The pilot report against v0.3.0
+
+For kafkade-core#25 (FR-018). `pilot-report.md` records each entry's status:
+
+| Entry | Status in v0.3.0 |
+| --- | --- |
+| P1 (finding a library's id; telling a restored device) | Unchanged; the vault format now says it is the app's rule |
+| P2 (keys in `RustBuffer` and `Data` not zeroed) | Unchanged |
+| P3 (the Keychain can't list items) | Unchanged |
+| P4 (a journal repaired before the runner accepts the library) | Partly: `inspect` reports the repair before any write, but not the header behind it (as P9) |
+| P5 (busy after the read-only check is a runner error) | Unchanged for the runner; `inspect` and `open` report `Busy` |
+| P6 (`KafkadeProtection` on the Mac) | Unchanged |
+| P7 (reading the access group at runtime) | Unchanged |
+| P8 (`rusqlite` default features) | Unchanged |
+| P9 (classifying a library that needs journal repair) | Partly: `NeedsRepair(RollbackJournal)` is reported, not classified |
+| P10 (category-only errors) | Partly: `CreateError` says what the call left; `Migration` and the runner still carry SQLite's error |
+| P11 (serializing launch across processes) | Answered as a documented rule: apps serialize their launch and create one at a time; no shared lock is provided, so kora keeps its own |
+| P12 (`FileProtector.inspect` returns `[:]` when unreadable) | Unchanged |
+| P13 (ids as scan secrets) | Unchanged |
+| P14 (a read-only classification and a public list of names) | Fixed: `inspect`, `LibraryPaths`, `Leftover` |
+| P15 (resuming an interrupted creation) | Fixed: `create` puts only a migrated library in place |

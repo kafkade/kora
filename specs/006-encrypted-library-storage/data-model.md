@@ -8,7 +8,9 @@ which kora links to and doesn't restate. Decisions are in [research.md](research
 
 ## Files on the device
 
-Revised by plan Revision 1 (R13, R16, R18) and its round 2 (R21–R24).
+Revised by plan Revision 1 (R13, R16, R18) and its round 2 (R21–R24), and by
+Revision 2 (proposed 2026-12-29; not yet accepted; R45–R52): kafkade-core
+v0.3.0, no creation marker.
 
 ```text
 Application Support/kora/
@@ -16,23 +18,24 @@ Application Support/kora/
 ├── library-pointer               # plain; names the library; in device backups
 └── libraries/                    # excluded from device backups; protected
     └── <library_id hex>/         # one per library; one library per device here
-        ├── kora-creating         # empty; only while this device is creating (R22)
         ├── library.db            # SQLCipher 4, raw 32-byte key (kafkade-store)
         ├── library.db-journal    # SQLite's rollback journal, while a write runs
         └── library.db.kchk       # the shared key check (kafkade-store)
 ```
 
-SQLite's temporary storage stays in memory on every connection (kafkade-store
-v0.2.2; FR-016). No other file is written, except kafkade-store's own scratch
-files while creating (`library.db.creating-*`), which it removes.
+SQLite's temporary storage stays in memory on every connection (kafkade-store,
+since v0.2.2; FR-016). kora writes nothing inside the library's folder itself:
+every name there is kafkade-store's, including the leftovers it may leave while
+creating or writing a key check, which it removes itself (vault format). kora
+knows those names only through `LibraryPaths` (R50).
 
 ### Library folder
 
 | Field | Rule |
 | --- | --- |
-| `path` | `Application Support/kora/libraries/<library_id hex>/`; created only by a create step, under the library lock |
-| `entries` | Known names, in classes: **library files** `library.db`, `library.db-journal`, `library.db.kchk`; **key-check leftover** `library.db.kchk.tmp-<16 hex>` (kafkade-store's); **scratch** `library.db.creating-<16 hex>` and its `-journal` (kafkade-store's); **creation marker** `kora-creating`; **WAL evidence** `library.db-wal`, `library.db-shm`, which kora never makes. WAL evidence and any other name are `UnexpectedFiles` |
-| `creation_marker` | `kora-creating`, empty, written and synced after the folder is protected and before the key item is saved; removed only after the pointer is durably `created`. Proof that this device began a creation, because the folder is excluded from backups (R22) |
+| `path` | `Application Support/kora/libraries/<library_id hex>/`; created only by a create step, under the library lock, and synced into `libraries/` before any key item is saved |
+| `entries` | Each name is sorted by kafkade-store's `LibraryPaths` for `path/library.db` (R50): a **library file** is the file name of `database()`, `journal()`, `log()`, `log_index()` or `key_check()`; a **leftover** is a name for which `leftover(name)` is `Some`; anything else is **other**, refused as `UnexpectedFiles`. kora's libraries never have a log or an index; table B refuses them (`NotKoraLibrary`) |
+| `local_record` | The folder itself, beside a `creating` pointer, is kora's record that this device began a creation and hasn't finished it: it is made before the key item is saved and device backups exclude it, so a pointer restored from a backup never has it (Q9, R49). Revision 1's creation marker file, `kora-creating`, is withdrawn |
 | `protection` | `completeUntilFirstUserAuthentication` on every entry on an iOS device (ADR-014); unreported and accepted on the Mac; unreported on the Simulator, accepted there and recorded as "class unreported", never device evidence |
 | `excluded_from_backup` | True for the folder and every entry, on every platform; checked at every launch |
 
@@ -54,7 +57,7 @@ creating | created
 | `marker` | `kora-library-pointer`; anything else is unreadable |
 | `version` | `1`. A higher version is "made by a newer kora" (FR-010) |
 | `library_id` | From `kafkade_crypt::LibraryId::generate`; never reused for another library. Not a secret, but correlatable (R13) |
-| `state` | `creating` from the first create step, synced before the key item is saved; `created` once the library exists and is migrated, made durable (written beside, synced, renamed, folder synced) before the library is handed to the app (R40) |
+| `state` | `creating` from the first create step, synced before the folder is made and the key item is saved; `created` once the library is at its path, migrated and its key check matching, made durable (written beside, synced, renamed, folder synced) before the library is handed to the app (R40) |
 | `notice` | Optional fourth line `notice started-again`, written when starting again and removed only after the listener dismisses the notice |
 | `backup` | Deliberately in device backups, so a new device can say why it starts again |
 
@@ -247,11 +250,14 @@ so.
 
 ### LaunchFacts
 
+Revised in Revision 2: no key is needed for any fact; the names are sorted in
+Rust through `LibraryPaths` (R50).
+
 | Field | Rule |
 | --- | --- |
 | `pointer` | A `PointerRead` |
 | `libraries_entries` | Names in `libraries/`, or `unreadable`; missing folder is an empty list |
-| `folder_entries` | Names in the library's folder, `absent`, or `unreadable` |
+| `folder_entries` | Names in the library's folder, `absent`, or `unreadable`; Swift lists directory entries and opens no file. Rust sorts them into library files, leftovers and other (`Library folder.entries`) |
 | `protection` | `held`, `not_held`, `unreadable` or `no_folder`, from `FolderProtection.check` (read-only) |
 | `key` | `found`, `wrong_length`, `missing`, `not_available_now`, `failed`; never the key itself |
 
@@ -259,16 +265,36 @@ so.
 
 | Field | Rule |
 | --- | --- |
-| `kind` | `create_first`, `continue_creating`, `start_again`, `open`, `wait_for_unlock` or `refuse` (contracts/launch.md) |
+| `kind` | `create_first`, `continue_creating`, `start_again`, `open`, `wait_for_unlock` or `refuse` (contracts/launch.md table A) |
 | `library_id` | For `continue_creating` and `open`: the pointer's id. `create_first` and `start_again` carry none; Swift asks `new_library_id()` |
-| `make_key` | For `continue_creating`: true only when `LaunchFacts.key` is `missing` |
-| `mark_created` | For `open`: true when the pointer says `creating` |
-| `mode` | For `open`: `ordinary` (row 11) or `resume_creation` (row 16: a `creating` pointer and the creation marker). Only `resume_creation` and `Library.create` accept an unmigrated (`Empty`) database (R35) |
-| `remove_empty_folder` | For `start_again`: the old id's empty folder, removed under the lock |
-| `remove_creation_marker` | For `open`: true when the folder holds `kora-creating`; removed only after the pointer is durably `created`, and a failure is retried at the next launch |
+| `make_key` | For `continue_creating`: true only when `LaunchFacts.key` is `missing` (row 19); false means reuse the saved key (row 18) |
+| `mark_created` | For `open`: true when the pointer says `creating` (row 16) |
+| `remove_empty_folder` | For `start_again`: the old id's folder, removed under the lock only if it is empty |
 | `refusal` | For `refuse`: a `Refusal.category` |
 
-`plan_launch` is pure: the same facts give the same step.
+`plan_launch` is pure: the same facts give the same step. Revision 1's `mode`
+(`ordinary` or `resume_creation`) and `remove_creation_marker` are withdrawn in
+Revision 2: a library at the path is always migrated, and there is no marker
+(R47, R49).
+
+### Inspection, as kora reads it
+
+Not a value that crosses to Swift: `Library.create` and `Library.open` reduce
+`kafkade_store::inspect`'s `Inspection` to table B of
+[launch](contracts/launch.md#table-b-what-is-at-the-path) inside Rust and drop it
+(R46).
+
+| Field read | Used for |
+| --- | --- |
+| `present.any_library_file()` | B3 and B4: may `Library.create` create, including when it reuses a saved key (vault format; FR-004) |
+| `present.log`, `present.log_index` | B2: refused; kora never makes them |
+| `database` | B5 to B11: `Absent`, `NotAFile`, `NotEncrypted`, `DoesntOpen(…)`, `NeedsRepair(reason)` or `Readable(header)` |
+| `header.journal` | B12: `WriteAhead` is refused |
+| `header.standing(&SET)` | B13 to B16: only `Complete` and `PartWay` are kora's libraries |
+| `key_check` | B10, B11, B15, B16: `Some(Matches)` allows a rollback; `Some(Unsupported)` is refused |
+
+`Inspection`, `Database`, `Standing`, `RepairReason` and `CreateError` are
+`#[non_exhaustive]`: a value this build doesn't know is `Failed`.
 
 ### Refusal
 
@@ -283,9 +309,9 @@ create steps report.
 
 | Field | Rule |
 | --- | --- |
-| `phase` | `refused` (decided before any write; nothing changed, except when `rolled_back`), `creation_failed` (a create step stopped; the next launch resumes it), or `maintenance_failed` (an accepted library; only the changes contracts/refusals.md § After maintenance began lists) |
+| `phase` | `refused` (decided before any write; nothing changed, except when `rolled_back`), `creation_failed` (a create step stopped, including opening a library `create` had just put at the path; the next launch decides again from the disk), or `maintenance_failed` (an accepted library; only the changes contracts/refusals.md § After maintenance began lists) |
 | `category` | A `Refusal.category` |
-| `rolled_back` | True only for a `refused` failure that came after SQLite's rollback of an interrupted write (the one exception to no-write refusals: `NewerKora`, `NotKoraLibrary`, or `IncompleteLibrary` in an ordinary open); the message then says the rollback happened (R42) |
+| `rolled_back` | True only for a `refused` failure that came after SQLite's rollback of an interrupted write (table B row B11; the one exception to no-write refusals: `NewerKora`, `NotKoraLibrary` or `Failed`); the message then says the rollback happened (R42, R51) |
 
 ### OpenNotices
 
@@ -294,7 +320,7 @@ Returned by `Library.notices()`, then cleared.
 | Field | Rule |
 | --- | --- |
 | `journal_repaired` | True only when `open` returned `repaired` (L13) |
-| `key_check_repaired` | True only when `repair_key_check` returned `Ok(())`, after the runner accepted the library (L10) |
+| `key_check_repaired` | True only when `repair_key_check` returned `Ok(())`, after table B accepted the library (L10) |
 
 ### StartupNotice
 

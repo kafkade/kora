@@ -1,7 +1,8 @@
 # Quickstart: validating encrypted library storage
 
 How to show spec 006 works, end to end, as revised by plan Revision 1 and its
-round 2.
+rounds, and by Revision 2 (proposed 2026-12-29; not yet accepted) for
+kafkade-core v0.3.0.
 Contracts: [storage](contracts/storage.md), [launch](contracts/launch.md),
 [refusals](contracts/refusals.md), [boundary](contracts/library-boundary.md),
 [shared checks](contracts/shared-checks.md). Every library, feed and key here is
@@ -63,7 +64,8 @@ Each is an automated test; run one by name, one filter per command.
 | --- | --- | --- |
 | Every refusing L-row | `cargo test -p kora-store --locked --lib refusal_table` | Its category; folder, pointer and key item byte-for-byte unchanged |
 | A newer or foreign library that needs journal repair | `cargo test -p kora-store --locked --lib refused_after_rollback` | Refused after the rollback only (P9); committed data intact |
-| Every [launch](contracts/launch.md#decisions) row | `cargo test -p kora-store --locked --test launch` | The listed step; no refusal row writes |
+| Every row of [launch](contracts/launch.md) table A | `cargo test -p kora-store --locked --test launch` | The listed step; no refusal row writes |
+| Every row of launch table B, from real libraries made with made-up keys | `cargo test -p kora-store --locked --lib inspection_table` | The listed decision; byte-for-byte unchanged except after B11's rollback |
 | A missing pointer beside a surviving library folder; a missing database with surviving sidecars | `cargo test -p kora-store --locked --test launch fail_closed` | `LibraryWithoutPointer`; `LibraryMissing` |
 | Two processes at first launch, and a process killed holding the lock | `cargo test -p kora-store --locked --lib concurrent_first_launch` (child processes with a lock file) | One library, one key; the lock is released on death |
 | Restore interrupted before its notice was seen | `LibraryVaultTests.startedAgainSurvivesAStop` | The notice is shown on the next open |
@@ -72,22 +74,23 @@ Each is an automated test; run one by name, one filter per command.
 | Two processes on an open library | `cargo test -p kora-store --locked --test busy` (the output must report at least one test run) | `Busy`; neither damages it |
 | A second copy of kora, against an idle and a writing holder, and after the holder dies | `LibraryLockTests` in `KoraKitTests` (runs `KoraKitProbe`) | `Busy` while held; free after death; concurrent first launches and restarts make one library |
 | `Busy` retried once | `LibraryVaultTests.busyIsRetriedOnce` | One retry, then the message |
-| A WAL-mode library kora didn't make | `cargo test -p kora-store --locked --lib incoming_wal_vault_is_refused_unchanged` | Refused; no sidecar at any checkpoint between classify steps; final bytes identical; otherwise recorded as FR-008's exception. Files made and removed inside one kafkade-store call can't be seen and stay unverified (P14) |
+| A write-ahead-log library kora didn't make, with and without its log and index, and with a stray journal | `cargo test -p kora-store --locked --lib incoming_wal_vault_is_refused_unchanged` | `NotKoraLibrary` from its inspection, before any open; every file byte-identical (L21, L27) |
 | A newer key check (L11) | `cargo test -p kora-store --locked --lib newer_key_check_is_refused` | `NewerKora`; byte-identical |
-| A stop during migration after a key-check repair | `cargo test -p kora-store --locked --lib shared_checks::opening` | Reopens with the journal rolled back |
-| A published database with no key check behind `creating` and the marker; the same blank database behind `created` | `cargo test -p kora-store --locked --lib shared_checks::creation`; `--test launch incomplete_library` | Resumed; `IncompleteLibrary`, byte-identical |
-| Each post-failure state of a create or key-check repair step | `cargo test -p kora-store --locked --lib failure_phases` | The next launch's step from the disk, before and after publication |
-| Making the pointer durably `created` failing before its rename, and after its rename but before its folder sync | `LibraryVaultTests.finalizationFailureClosesBeforeHandOff` | The library is never handed to the app; the marker stays; the next launch resumes (row 16), and only then is it used |
-| Removing the creation marker failing after a durable `created` pointer | `LibraryVaultTests.markerRemovalIsRetried` | The library stays open; the next launch removes the marker |
+| A stop during a maintenance write after a key-check repair | `cargo test -p kora-store --locked --lib shared_checks::opening` | Reopens with the journal rolled back |
+| A library `create` put in place without its key check, behind a `creating` pointer; an unmigrated (`NotStarted`) database at the path | `cargo test -p kora-store --locked --lib shared_checks::creation`; `--lib inspection_table` | Opened with the key check repaired first, then marked created; `NotKoraLibrary`, byte-identical |
+| Each `CreateError` variant, and each post-failure state of a key-check repair | `cargo test -p kora-store --locked --lib failure_phases` | `NotCreated` and `Migration`: the next launch reuses the key (A18); `PublishedWithoutKeyCheck` and `Published`: opened in the same call, or by A16 next time |
+| Making the pointer durably `created` failing before its rename, and after its rename but before its folder sync | `LibraryVaultTests.finalizationFailureClosesBeforeHandOff` | The library is never handed to the app; the next launch opens it (A16), and only then is it used |
 | A newer key check found during the key-check repair (L17) | `cargo test -p kora-store --locked --lib key_check_newer_during_repair` | `maintenance_failed`, `NewerKora`; no migration or listener write |
 | A failure after a step's cleanup, with leftovers already present | `cargo test -p kora-store --locked --lib failure_phases` | The leftovers removed in part or whole; the next launch decides from the disk |
-| A blank library with a matching key check and a hot journal from an interrupted first migration | `cargo test -p kora-store --locked --lib blank_library_hot_journal` | `resume_creation`: rolled back and resumed; `ordinary`: refused `IncompleteLibrary` after the rollback, `rolled_back` set |
-| A real scratch database from an interrupted creation | `cargo test -p kora-store --locked --lib scratch_is_discarded_before_retry` | Creation continues with the same key; the scratch and its journal are gone |
+| An unmigrated database with a matching key check behind a hot journal | `cargo test -p kora-store --locked --lib not_started_hot_journal` | Refused `NotKoraLibrary` after the rollback, `rolled_back` set |
+| A real `Leftover::Creating` from an interrupted creation, made with the saved key | `cargo test -p kora-store --locked --lib leftover_does_not_block_key_reuse` | Creation continues with the same key; `create` removes the leftover and its journal |
 | Every failure phase | `cargo test -p kora-store --locked --lib failure_phases`; `LibraryVaultTests.failurePhases` | `refused` changes nothing; `creation_failed` and `maintenance_failed` change only what their contracts list |
-| A key-check leftover beside a library, and without one | `cargo test -p kora-store --locked --test launch kchk_leftover` | Opens; `LibraryMissing` |
-| A restored `creating` pointer (no marker), with and without a key item; scratch without a key item | `cargo test -p kora-store --locked --test launch restored_creating` | `LibraryMissing`; start again; `KeyMissing` |
+| Store leftovers beside a library; alone behind a `created` pointer; alone behind a `creating` one, with and without a key item | `cargo test -p kora-store --locked --test launch leftovers_never_decide` | Opens; `LibraryMissing` (A13); continue creating with the saved key (A18) or a new one (A19) |
+| A restored `creating` pointer (no folder), with and without a key item | `cargo test -p kora-store --locked --test launch restored_creating` | `LibraryMissing` (A20); start again (A21) |
+| Protection touched while a connection is open | `LibraryVaultTests.protectionRunsWithoutAConnection`; `LibraryLockTests` (L28 case) | Never: `FolderProtection` is called only with no connection open; a second process still finds SQLite's lock held (R52) |
 | Show written twice in one batch, its first address claimed by another | `cargo test -p kora-store --locked --test parity repeated_show_write_uses_the_last` | The same result as `MemoryStore` |
-| Failures after maintenance began | `cargo test -p kora-store --locked --lib maintenance_faults`; `FolderProtectionTests.partialApplyFails` | The library closes; only the changes listed in refusals.md § After maintenance began |
+| Failures after maintenance began | `cargo test -p kora-store --locked --lib maintenance_faults` | The library closes; only the changes listed in refusals.md § After maintenance began |
+| Protection applied only in part while creating | `FolderProtectionTests.partialApplyFails` | `creation_failed`, `NotProtected`; only the changes listed in refusals.md § When creating fails |
 
 ## Manual checks
 

@@ -5,15 +5,17 @@
 Proposed 2026-12-29 with the
 [spec 006 plan](../../specs/006-encrypted-library-storage/plan.md), and revised
 with the plan's Revision 1 and its rounds 2 to 5 (proposed after an
-independent review). Builds on
+independent review), and with Revision 2 (proposed 2026-12-29; not yet
+accepted), which moves it to kafkade-core v0.3.0. Builds on
 [ADR-016](016-shared-vault-format.md) and
 [ADR-017](017-library-core-and-storage-boundary.md) (accepted on `main`).
 
 ## Context
 
 Spec 006 keeps kora's library on the device, always encrypted, through
-kafkade-core's shared code at v0.2.2: `kafkade-crypt` for library ids and keys,
-`kafkade-store` for creating and safely opening a SQLCipher library and running
+kafkade-core's shared code at v0.3.0: `kafkade-crypt` for library ids and keys,
+`kafkade-store` for inspecting a library's path without changing it, creating a
+SQLCipher library that appears only once migrated, safely opening one and running
 migrations, and `KafkadeKit` for the Keychain, file protection and the app
 switcher cover. kora must contain no encryption, key derivation or key storage
 code of its own, and no unencrypted way to save.
@@ -32,13 +34,14 @@ the app must already know.
   kafkade-store's. `kora-library` stays free of I/O, and the conformance suite
   moves into an opt-in `conformance` module of `kora-library`, used only by tests,
   so both stores run the same suite.
-- **kafkade-core by release tag**, `v0.2.2`, for Rust and Swift alike, until its
+- **kafkade-core by release tag**, `v0.3.0`, for Rust and Swift alike, until its
   crates are on crates.io.
 - **SQLCipher from `rusqlite`'s `bundled-sqlcipher`**, on Apple's CommonCrypto in
   the apps. Linux tests link the system OpenSSL, as ADR-011 already allows; no
   OpenSSL ships in an app, and a Release check proves it.
 - **Rust decides, Swift moves bytes**: Rust makes ids and keys and decides every
-  launch step, with a pure planner, from facts Swift gathers; Swift reads and
+  launch step: a pure planner over facts Swift gathers without a key, then, with
+  the key, an inspection of the library's path; Swift reads and
   writes the Keychain through `KafkadeKeychain`, the folder through
   `KafkadeProtection`, and one small plain pointer file that names the library
   and whether creating it finished.
@@ -47,15 +50,25 @@ the app must already know.
   left no file and no key item; any other evidence of a library is opened or
   refused. A process holds an exclusive lock on a lock file from its first read
   for as long as it has the library, so two processes never create or open it
-  at once. Continuing an unfinished creation needs a marker inside the folder,
-  which device backups exclude, so a restored pointer can't pass for one.
-- **Classify before writing**: opening refuses a newer or foreign library before
-  it writes, except where SQLite must first roll back an unfinished write, which
-  kafkade-core v0.2.2 can't avoid; only an accepted library is then maintained,
-  starting with a matching key check before any other write, so an interrupted
-  write can always be rolled back. A library with a newer key check is refused,
-  and resuming a creation is a separate mode from an ordinary open. A library
-  reaches the app only after its pointer durably says it was created.
+  at once; this is how kora meets the vault format's rule that the app
+  serializes its launch. kora knows the library's file names only through
+  kafkade-store's `LibraryPaths`, and never opens a library file outside SQLite.
+- **Reusing a saved key**: after an interrupted first creation, kora reuses the
+  key it saved only when its own record on this device says the creation is
+  unfinished, and an inspection after the failed attempt finds none of the
+  library's files, as the vault format allows. The record is the pointer marked
+  `creating` and the library's folder, which is made before the key is saved and
+  which device backups exclude, so a restored pointer can't pass for one
+  (proposed; open question Q9 in the plan).
+- **Classify before writing**: opening inspects the library first and refuses a
+  newer or foreign one before it writes, except where SQLite must first roll back
+  an unfinished write, which kafkade-core v0.3.0 still can't classify without
+  doing; only an accepted library is then maintained, starting with a matching
+  key check before any other write, so an interrupted write can always be rolled
+  back. A library with a newer key check is refused. Creating hands kafkade-store
+  kora's migration set, so a library at its path is always migrated and needs no
+  separate resume mode. A library reaches the app only after its pointer durably
+  says it was created.
 - **One library per device**, at `Application Support/kora/libraries/<id>/`,
   protected with `completeUntilFirstUserAuthentication` (ADR-014) and excluded
   from device backups; both are read back at every launch. The pointer stays in
@@ -75,9 +88,10 @@ the app must already know.
   step; nothing in this store has to change shape for it.
 - A key crosses UniFFI and Swift's `Data` in copies that aren't zeroed, as in
   every Swift app on the shared code; this is reported to kafkade-core.
-- The pointer is kora's own small format, with its own version, until
-  kafkade-core offers a shared way to find a library. It is non-secret but
-  correlatable metadata, deliberately in device backups.
+- The pointer, a small format with its own version, and the launch lock are
+  kora's own, until kafkade-core offers a shared way to find a library and to
+  serialize a launch. The pointer is non-secret but correlatable metadata,
+  deliberately in device backups.
 - `kora-ffi`'s `Library` holds either store behind one enum; from the first
   saving build, the in-memory store is compiled only for `kora-ffi`'s own tests.
 

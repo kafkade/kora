@@ -7,6 +7,9 @@ It adds to spec 004's
 [launch.md](launch.md) and [data-model.md](../data-model.md#values-that-cross-to-swift)
 use these names. Every export returns `Result`, as `apple.py`'s export check
 requires of every generated function, method and constructor (round 3, R31).
+Revision 2 (proposed 2026-12-29; not yet accepted) moves it to kafkade-core
+v0.3.0: `Library.open` loses its mode, and both constructors inspect first
+(R46, R47).
 
 ## Rust exports (`kora-ffi`)
 
@@ -17,14 +20,14 @@ requires of every generated function, method and constructor (round 3, R31).
 | `plan_launch(facts)` | function | `Result<LaunchStep, KoraError>` | Pure and deterministic over data-model.md `LaunchFacts`; makes no id or key; `Err` only from a caught panic |
 | `new_library_id()` | function | 16 bytes | `kafkade_crypt::LibraryId::generate`; failure is `KoraError::RandomnessUnavailable`, shown as `NoRandomness` |
 | `new_database_key()` | function | 32 bytes | `kafkade_crypt::DatabaseKey::generate`; the same failure. Rust keeps no copy |
-| `Library.create(folder, key)` | constructor | `Library` | data-model.md `OpenFailure`: `CreationFailed { category }` |
-| `Library.open(folder, key, mode)` | constructor | `Library` | `mode` is data-model.md `LaunchStep.mode`. data-model.md `OpenFailure`: `Refused { category }` from the classify phase, `MaintenanceFailed { category }` from the maintain phase |
+| `Library.create(folder, key)` | constructor | `Library` | [Launch](launch.md#steps) create step 4: inspect, create with kora's set at its last step, and open a library `create` put at the path. data-model.md `OpenFailure`: `CreationFailed { category }` |
+| `Library.open(folder, key)` | constructor | `Library` | [Launch](launch.md#steps) "Open": table B, then maintain. data-model.md `OpenFailure`: `Refused { category, rolled_back }` from the classify phase, `MaintenanceFailed { category }` from the maintain phase |
 | `Library.notices()` | method | data-model.md `OpenNotices` | Then cleared |
 | `Library.in_memory()` | constructor | `Library` | PR 2 only; removed in PR 3 |
 | `ui_test_write_paused()` | function | `Result<bool, KoraError>` | Introduced in PR 3 with its Swift caller, which treats `Err` as not paused. Always exported so the bindings match in every build; constant `Ok(false)` unless `kora-store`'s `write-rendezvous` is built in (Debug only, through `fault-injection`), where it reports a commit paused at the rendezvous (data-model.md `UI test fixture.rendezvous`; R27) |
 
 `OpenFailure` holds a phase, a category and `rolled_back` (R42), `KoraError` a
-category only; neither holds text. Swift's create steps (pointer, folder, marker, key save) report
+category only; neither holds text. Swift's create steps (pointer, folder, key save) report
 `creation_failed` with their category, so every failure reaches `LibraryModel`
 as data-model.md `OpenFailure.phase` and `OpenFailure.category`.
 
@@ -56,6 +59,8 @@ of both final apps proves no `MemoryStore` is linked (round 2, R26;
 
 - A key crosses as exactly 32 bytes: from `new_database_key()` to Swift, to be
   saved; and from Swift to `Library.create` or `Library.open`, once per attempt.
+  The inspection that needs the key runs inside those calls, so it adds no
+  crossing; `plan_launch` needs no key.
 - Rust wraps the received bytes in a zeroizing owner before checking their
   length, so they are wiped on every path, error included; then copies them into
   a `DatabaseKey`. Each attempt still leaves one unzeroed `RustBuffer` and one
@@ -73,8 +78,8 @@ of both final apps proves no `MemoryStore` is linked (round 2, R26;
 | Type | Role |
 | --- | --- |
 | `LibraryLock` | Takes the library lock (data-model.md `Library lock`) and holds it while the process has the library; not granted in 5 seconds is `Busy` (R24) |
-| `LibraryVault` | Runs [launch](launch.md) at startup and on Try again, under `LibraryLock`: gathers data-model.md `LaunchFacts` in stages, follows each `LaunchStep`, writes the pointer (write beside, sync, rename, sync the folder), creates the folder, retries `Busy` once, and hands the library to `LibraryModel` only after the pointer is durably `created` (R40). Holds no key after a call returns |
-| `FolderProtection` | `check(folder)` read-only and `apply(folder)` over `FileProtector`, with the rules of data-model.md `Library folder.protection` and `Library folder.excluded_from_backup`; an empty or rootless inspection is `unreadable` (R18). A protocol, so tests can fake it |
+| `LibraryVault` | Runs [launch](launch.md) at startup and on Try again, under `LibraryLock`: gathers data-model.md `LaunchFacts` in stages (listing names, never opening a library file), follows each `LaunchStep`, writes the pointer (write beside, sync, rename, sync the folder), creates the folder and syncs `libraries/` before saving a key, retries `Busy` once, and hands the library to `LibraryModel` only after the pointer is durably `created` (R40). Holds no key after a call returns |
+| `FolderProtection` | `check(folder)` read-only and `apply(folder)` over `FileProtector`, with the rules of data-model.md `Library folder.protection` and `Library folder.excluded_from_backup`; an empty or rootless inspection is `unreadable` (R18). Called only while this process holds no connection to the library: in the facts stage and create step 2 (R52). A protocol, so tests can fake it |
 | `KeychainStore` | `SystemKeychain()` in the apps; `KafkadeTestSupport`'s double in `KoraKitTests` only |
 | `KoraKitProbe` | A test-only executable target in `apple/KoraKit/Package.swift`, never a product: runs the real `LibraryLock` and `LibraryVault` against a given folder with a file-backed test Keychain, so `KoraKitTests` on the Mac can run two processes: first launch, start again and an idle or writing holder, and a holder that dies (D2, R24) |
 | `LibraryItems` | Builds the item from data-model.md `Database key item` |
@@ -88,14 +93,16 @@ Rules for Swift:
   (data-model.md `UI test fixture`), `KoraKit` deletes no key item or library file;
   erasing is #85's. Starting again removes only an empty folder, as
   `LaunchStep.remove_empty_folder` says.
-- The only files written are the lock file, the pointer, the folder and its
-  creation marker;
+- The only files written are the lock file, the pointer and the folder; kora
+  writes nothing inside the folder itself (Revision 2, Q9);
   `apple.py`'s source check keeps forbidding preferences and other stores.
 - No Face ID prompt (D2 A).
 
 ## Package and build changes
 
-- `KoraKit/Package.swift`: `.package(url: "https://github.com/kafkade/kafkade-core", exact: "0.2.2")`;
+- `KoraKit/Package.swift`: `.package(url: "https://github.com/kafkade/kafkade-core", exact: "0.3.0")`;
+  the Swift modules are unchanged from 0.2.2, but Rust and Swift take the same
+  release;
   `KoraKit` depends on `KafkadeKeychain` and `KafkadeProtection`;
   `KoraKitTests` also on `KafkadeTestSupport`; `linkerSettings` add `Security` and
   `CoreFoundation`. `apple/KoraKit/Package.resolved` is tracked.

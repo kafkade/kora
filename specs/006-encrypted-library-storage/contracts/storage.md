@@ -3,14 +3,17 @@
 `EncryptedStore`, in the new crate `kora-store`, is the second implementation of
 spec 004's [storage boundary](../../004-podcast-library/contracts/storage.md) and
 keeps every one of its seven guarantees. This contract adds only what saving
-needs. Revised by plan Revision 1 (R14, R17, R20) and round 2 (R21, R25, R27). Names are planned; the guarantees and rules are the contract.
+needs. Revised by plan Revision 1 (R14, R17, R20) and round 2 (R21, R25, R27),
+and by Revision 2 (proposed 2026-12-29; not yet accepted) for kafkade-core
+v0.3.0 (R46, R47, R52). Names are planned; the guarantees and rules are the
+contract.
 
 ## Operations
 
 | Operation | Does | Returns |
 | --- | --- | --- |
-| `EncryptedStore::create(folder, key)` | kafkade-store's `create` at `folder/library.db` (it returns `kafkade_store::Library`, no notices), then the migration set | The store, or `OpenFailure` `creation_failed` with a category |
-| `EncryptedStore::open(folder, key, mode)` | [Launch](launch.md#steps) "Open", `mode` `ordinary` or `resume_creation` (round 4): classify (`open` with `Repair::Refuse`, the journal mode, `MigrationSet::progress`; the repair open only after `NeedsRepair`), then maintain (a matching key check first, then migration and folded-title fill) | The store and its `OpenNotices`, or `OpenFailure`: `refused` from classify (nothing written) or `maintenance_failed` from maintain ([what may have changed](refusals.md#after-maintenance-began)) |
+| `EncryptedStore::create(folder, key)` | `inspect` at `folder/library.db`, which must find none of the library's files ([launch](launch.md#table-b-what-is-at-the-path) B3); then kafkade-store's `create(path, key, app, provider, &SET, SET.last_step())`, which puts the library at the path only once migrated. On `PublishedWithoutKeyCheck` or `Published`, the same call opens it as `open` does | The store, or `OpenFailure` `creation_failed` with a category |
+| `EncryptedStore::open(folder, key)` | [Launch](launch.md#steps) "Open": classify by `inspect` and table B (the repair open only for `NeedsRepair(RollbackJournal)` with a matching key check, B11), then maintain (`open` with `Repair::Refuse`, a matching key check first, then migration of a `PartWay` library and the folded-title fill) | The store and its `OpenNotices`, or `OpenFailure`: `refused` from classify (nothing written, except after B11's rollback) or `maintenance_failed` from maintain ([what may have changed](refusals.md#after-maintenance-began)) |
 | Every `LibraryStore` query and `commit` | As spec 004's contract | As spec 004's contract |
 
 - **App id**: `kafkade_crypt::AppId::new("kora")`, used for the key check.
@@ -40,9 +43,13 @@ the next launch.
 ## Rules
 
 - **Through kafkade-store only**: `kora-store` opens no connection and touches no
-  file itself; `kafkade_store::create` and `open` make every connection, and
-  `scripts/check-boundaries.py` rejects file, network and process access in its
-  sources outside `src/tests/`.
+  file itself; `kafkade_store::inspect`, `create` and `open` read and make every
+  file and connection, and `scripts/check-boundaries.py` rejects file, network
+  and process access in its sources outside `src/tests/`. kora-store knows the
+  library's file names only through `LibraryPaths` (R50), and never opens a
+  library file outside SQLite (R52).
+- **One at a time**: `create`, `inspect` and `open` run only under the library
+  lock ([launch](launch.md#the-lock)), as the vault format requires of the app.
 - **Temporary storage**: never changed (FR-016). A test reads `PRAGMA temp_store`
   on the open store and expects memory.
 - **Same rules as `MemoryStore`**: listener operations are applied with
@@ -75,7 +82,9 @@ the next launch.
   (an address moved between two shows, written in both orders) and
   `repeated_show_write_uses_the_last` (show A written twice, its first address
   claimed by show B), each compared with `MemoryStore` on the same batch;
-  `incoming_wal_vault_is_refused_unchanged`; the maintenance fault tests of
+  `incoming_wal_vault_is_refused_unchanged` (now refused from its inspection,
+  byte-identical); the inspection table (every row of table B); the
+  `CreateError` variants; the maintenance fault tests of
   [refusals](refusals.md#after-maintenance-began); and spec 004's generated sequences, whose generator and model
   move into the same `conformance` module, with 1,000 seeds instead of
   `MemoryStore`'s 10,000, compared after every action and after reopening.

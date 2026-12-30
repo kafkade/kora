@@ -8,11 +8,13 @@
 ## Summary
 
 Keep spec 004's library on the device, always encrypted, through kafkade-core
-v0.2.2, without changing a rule or screen:
+v0.3.0 (Revision 2, proposed; first planned on v0.2.2), without changing a rule
+or screen:
 
 - **Store**: a new Rust crate, `kora-store`, implements spec 004's `LibraryStore`
-  over `kafkade-store` (SQLCipher on CommonCrypto, safe opening, kora's schema as
-  a migration set) and passes the same conformance suite, which moves into an
+  over `kafkade-store` (SQLCipher on CommonCrypto, inspecting before deciding,
+  creating a library that appears only once migrated, safe opening, kora's
+  schema as a migration set) and passes the same conformance suite, which moves into an
   opt-in module of `kora-library` so both stores run it.
 - **Launch**: Rust makes the library id and key with `kafkade-crypt` and decides
   every launch step; Swift keeps the key with `KafkadeKeychain`, protects the
@@ -40,11 +42,14 @@ revision is made in PR 1, after `main` is merged in.
 **Language/Version**: Rust 1.100.1 (pinned, edition 2024); Swift 6 language mode;
 Xcode 26.0 or later; Python 3.11+ for scripts. All unchanged.
 
-**Primary Dependencies**: kafkade-core `v0.2.2` from its Git tag: `kafkade-crypt`,
+**Primary Dependencies**: kafkade-core `v0.3.0` from its Git tag (Revision 2;
+the plan was first accepted on `v0.2.2`): `kafkade-crypt`,
 `kafkade-store` (feature `sqlcipher`), `kafkade-testkit` (tests only), and the
 Swift products `KafkadeKeychain`, `KafkadeProtection` and `KafkadeTestSupport`
 (tests only). `rusqlite` 0.44 with `bundled-sqlcipher` (SQLCipher 4.21.0), already
-locked by the trust lab. No other new package.
+locked by the trust lab; v0.3.0 changes neither, and its Swift modules are
+unchanged from v0.2.2 ([R45](research.md#r45-taking-kafkade-core-v030)). No other
+new package.
 
 **Storage**: One SQLCipher 4 library per device in the shared
 [vault format](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#local-library),
@@ -52,7 +57,7 @@ version 0, with kora's data version 1; a plain pointer file; one device-only
 Keychain item ([data-model.md](data-model.md)).
 
 **Testing**: `cargo test`, including spec 004's conformance suite and generated
-sequences over the encrypted store, the refusal and launch tables, and
+sequences over the encrypted store, the refusal table and launch tables A and B, and
 `kafkade-testkit`'s C1 to C4; Swift Testing for `KoraKit` with the Keychain
 double; XCUITest on iPhone; `kafkade-scan` and `trust_scan.py` over the simulator
 container; manual checks in [quickstart.md](quickstart.md), some on a device.
@@ -70,22 +75,23 @@ key, path, title, address or listening state in any message, log or error;
 temporary storage in memory; no network at launch; no Face ID (D2 A).
 
 **Scale/Scope**: 1 new crate, 1 migration step of 8 tables, 7 new exports, a
-startup flow with 20 refusal categories and 3 notices, 3 pull requests
+startup flow with 23 refusal categories and 3 notices (Revision 2 removes
+`IncompleteLibrary`; the earlier figure of 20 was a miscount), 3 pull requests
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-| Principle | Check | Pre-research | Post-design |
-| --- | --- | --- | --- |
-| I. AGENTS.md: Non-negotiable boundaries | Rust owns state, crypto choices and decisions; Swift owns Keychain, files and UI. Encryption always on, no plaintext fallback, no replaced vault. Shared format linked, not copied. Private feeds are credentials. `kora-feed` and `kora-library` stay free of I/O; legacy and trust lab stay out | Pass | Pass: [ADR-018](../../docs/adr/018-encrypted-library-store.md), [launch](contracts/launch.md), [refusals](contracts/refusals.md), [R5](research.md#r5-keys-across-rust-and-swift) |
-| I. AGENTS.md: Changes and checks | Typed boundary, table-driven tests, documented commands, `cargo deny` licences, existing CI jobs | Pass | Pass: new checks run inside existing commands; no new CI job |
-| I. AGENTS.md: Git Policy | Agents stage and propose commits | Pass | Pass |
-| II. Product truth and scope | R-07 and N-04; with spec 004, R-03, R-06 and N-03. Sync, backups and deletion stay out | Pass | Pass: no sync key, recovery code or erase action |
-| III. Approval gates | Spec accepted 2026-12-29; plan, ADR-018, tasks and implementation separately | Pass | Pass |
-| IV. Evidence over claims | Every FR and SC has a named check; device and #105 items are Blocked | Pass | Pass |
-| V. Git and tracker boundaries | No issue changes; the pilot report is posted by the maintainer | Pass | Pass |
-| VI. Specs are not releases | `Unreleased` entries only; no release before #105 | Pass | Pass |
+| Principle | Check | Pre-research | Post-design | Revision 2 (proposed), pre and post design |
+| --- | --- | --- | --- | --- |
+| I. AGENTS.md: Non-negotiable boundaries | Rust owns state, crypto choices and decisions; Swift owns Keychain, files and UI. Encryption always on, no plaintext fallback, no replaced vault. Shared format linked, not copied. Private feeds are credentials. `kora-feed` and `kora-library` stay free of I/O; legacy and trust lab stay out | Pass | Pass: [ADR-018](../../docs/adr/018-encrypted-library-store.md), [launch](contracts/launch.md), [refusals](contracts/refusals.md), [R5](research.md#r5-keys-across-rust-and-swift) | Pass: decisions still in Rust (tables A and B); the vault format's key-reuse rule is linked and applied, not copied ([R48](research.md#r48-reusing-a-saved-key-fr-004)); the store's names only through its API ([R50](research.md#r50-the-stores-names-only-through-its-api)); no plaintext path added |
+| I. AGENTS.md: Changes and checks | Typed boundary, table-driven tests, documented commands, `cargo deny` licences, existing CI jobs | Pass | Pass: new checks run inside existing commands; no new CI job | Pass: one dependency tag changes; no new package, licence or job; tests renamed or added inside existing commands |
+| I. AGENTS.md: Git Policy | Agents stage and propose commits | Pass | Pass | Pass: Revision 2 is left unstaged for review; nothing committed |
+| II. Product truth and scope | R-07 and N-04; with spec 004, R-03, R-06 and N-03. Sync, backups and deletion stay out | Pass | Pass: no sync key, recovery code or erase action | Pass: scope unchanged |
+| III. Approval gates | Spec accepted 2026-12-29; plan, ADR-018, tasks and implementation separately | Pass | Pass | Pass: Revision 2, its spec changes and Q9 await the maintainer; no approval recorded |
+| IV. Evidence over claims | Every FR and SC has a named check; device and #105 items are Blocked | Pass | Pass | Pass: Verification rows updated; each v0.3.0 claim checked against the tag's source |
+| V. Git and tracker boundaries | No issue changes; the pilot report is posted by the maintainer | Pass | Pass | Pass |
+| VI. Specs are not releases | `Unreleased` entries only; no release before #105 | Pass | Pass | Pass |
 
 **Policy changes that approving this plan approves** (none is a violation, so
 Complexity Tracking is empty):
@@ -101,7 +107,7 @@ Complexity Tracking is empty):
 3. `scripts/apple.py`: Release checks for OpenSSL, `KafkadeTestSupport`,
    `kafkade_testkit`, the conformance module, the UI test key support and, from
    PR 3, the in-memory constructor; `test` runs `kafkade-scan`, installed from the
-   `v0.2.2` tag.
+   `v0.3.0` tag.
 4. Both apps gain a Keychain access group entitlement and its Info.plist copy.
 5. `apple/KoraKit/Package.resolved` becomes a tracked file.
 6. Wording in AGENTS.md, PRODUCT.md, `docs/release-alpha.md` and
@@ -147,7 +153,8 @@ crates/kora-store/
 │   ├── lib.rs                      # EncryptedStore, Refusal, OpenNotices
 │   ├── schema.rs                   # the migration set
 │   ├── store.rs                    # LibraryStore queries and commit
-│   ├── launch.rs                   # plan_launch, LaunchFacts, LaunchStep
+│   ├── launch.rs                   # plan_launch (table A), LaunchFacts, LaunchStep
+│   ├── inspection.rs               # table B over kafkade_store::inspect
 │   ├── pointer.rs                  # the pointer's bytes
 │   ├── keys.rs                     # ids and keys from kafkade-crypt
 │   └── tests/                      # cfg(test): conformance (with the store's own fault),
@@ -161,7 +168,7 @@ apple/
 ├── project.yml                     # entitlements, Info.plist key
 ├── Kora/Kora.entitlements          # keychain-access-groups
 ├── KoraMac/KoraMac.entitlements    # + keychain-access-groups
-├── KoraKit/Package.swift           # + KafkadeKit 0.2.2, Security, CoreFoundation
+├── KoraKit/Package.swift           # + KafkadeKit 0.3.0, Security, CoreFoundation
 ├── KoraKit/Package.resolved        # tracked
 ├── KoraKit/Sources/KoraKit/        # LaunchLock, LibraryVault, FolderProtection, LibraryItems,
 │                                   # startup in LibraryModel, messages, UI test fixture
@@ -181,7 +188,7 @@ and from UniFFI; the Apple layout from specs 002 and 004 is unchanged.
 | PR | Content | Done when |
 | --- | --- | --- |
 | 0 | The maintainer merges `main` (with #121) into this branch | `kora-library` and the `Library` object exist here |
-| 1 | `kora-store`: schema, `EncryptedStore` with `MemoryStore` parity, the classify-first open, launch decisions (fail closed), pointer, keys; the suite moved into `kora-library`'s `conformance` module; refusal and launch tables; concurrency of first launch (lock file, in Rust tests); C1 to C4 in Rust with kora-owned points and outcome oracles; `kora-store`'s own diagnostics tests; guard, Cargo and deny changes; spec 004's revision; ADR-018; `pilot-report.md` | Rust checks pass on Linux and macOS; the SC-002 evidence command totals at least 1,000 qualifying stops on each. No `kora-ffi` or app change |
+| 1 | `kora-store`: schema, `EncryptedStore` with `MemoryStore` parity, the inspect-first create and open (table B), launch decisions (table A, fail closed), pointer, keys; the suite moved into `kora-library`'s `conformance` module; refusal and launch tables; concurrency of first launch (lock file, in Rust tests); C1 to C4 in Rust with kora-owned points and outcome oracles; `kora-store`'s own diagnostics tests; guard, Cargo and deny changes; spec 004's revision; ADR-018; `pilot-report.md` | Rust checks pass on Linux and macOS; the SC-002 evidence command totals at least 1,000 qualifying stops on each. No `kora-ffi` or app change |
 | 2 | `kora-ffi`: the exports, the `Store` enum, its diagnostics tests, and `kora-store` in its allow-list with a regression test; `KoraKit`: `LaunchLock`, `LibraryVault`, `FolderProtection`, startup states, messages, Get help, notices, `KoraSheet` and cover; KafkadeKit; entitlements; Release checks on linked inputs; `kafkade-scan` as plumbing. The apps still start in memory | `apple.py test` passes; `KoraKit`'s launch and refusal tests pass; no app saves yet |
 | 3 | The apps open the encrypted library; `in_memory()` removed and `memory-backend` test-only, with `kora-ffi` and `KoraKit` tests moved to encrypted fixtures; spec 004's notice replaced (FR-005); saving-app UI tests (reopen, refusal, interruption and scan); docs and threat model; device evidence; changelog | **Merge**: only after #105 closes with its ADR accepted (FR-017). **Evidence**: each item Pass or Blocked with its gate (quickstart § Evidence gates). **Distribution**: none (R-12); saving builds only on the maintainer's devices with the maintainer's own test data until kafkade-core's Phase 4 (Q3), confirmed by the maintainer on PR 3's checklist |
 
@@ -192,7 +199,8 @@ to the FR-005 notice, with its test.
 
 ### Open questions
 
-All answered by the maintainer on 2026-12-29.
+Q1 to Q8 were answered by the maintainer on 2026-12-29. Q9 is new in Revision 2
+and open ([below](#revision-2-proposed-2026-12-29-not-yet-accepted)).
 
 | # | Question | Proposal | Source |
 | --- | --- | --- | --- |
@@ -204,6 +212,7 @@ All answered by the maintainer on 2026-12-29.
 | Q6 | A known key for the app container scan | **Decided 2026-12-29 (maintainer):** yes, as proposed | [R8](research.md#r8-the-shared-checks-and-their-cost) |
 | Q7 | `deny.toml` asks that kafkade-core's version check cover kora before kora depends on it | **Decided 2026-12-29 (maintainer):** confirmed; kafkade-core's version check covers kora | [R2](research.md#r2-taking-kafkade-core-v022) |
 | Q8 | Disk full during a commit closes the store until the next launch | **Decided 2026-12-29 (maintainer):** accepted for alpha | [storage](contracts/storage.md) |
+| Q9 | What on this device proves a first creation is unfinished, so a pointer restored from a backup can't pass for one | **Open (Revision 2).** Recommended: B, the library's folder itself, made before the key is saved and excluded from backups; the separate marker file goes | [R49](research.md#r49-the-local-record-of-an-unfinished-creation-q9) |
 
 ## Complexity Tracking
 
@@ -213,7 +222,7 @@ principle.
 ## Architecture decisions
 
 - [ADR-018](../../docs/adr/018-encrypted-library-store.md) (Proposed): the
-  encrypted store is a new crate, `kora-store`, over kafkade-core v0.2.2 by tag;
+  encrypted store is a new crate, `kora-store`, over kafkade-core v0.3.0 by tag;
   SQLCipher on CommonCrypto in the apps and the system OpenSSL only for Linux
   tests; Rust decides launch steps and Swift moves bytes; one library per device,
   found through a plain pointer.
@@ -235,7 +244,7 @@ principle.
   | Interruption or failure | State left behind |
   | --- | --- |
   | Stop during a commit | The change is absent; SQLite's journal rolls it back at the next open (repair, with a notice) |
-  | Stop during first creation | Pointer `creating`; the next launch continues it ([launch](contracts/launch.md) rows 17, 20, 21) |
+  | Stop during first creation | Pointer `creating`; the next launch continues or opens it ([launch](contracts/launch.md) rows A16, A18, A19, A21) |
   | Key item missing, unreadable or wrong | Refused; files and item unchanged |
   | Device not unlocked since restart | Waits; opens when protected data is available |
   | Library damaged, wrong key, unknown | Refused; files unchanged |
@@ -243,8 +252,9 @@ principle.
   | Protection or exclusion doesn't read back | Refused before anything is written |
   | Two processes at first launch, or a second copy while one is open | The library lock, held while a process has the library, lets one in; the other gets `Busy` |
   | A failure after an accepted library begins maintenance | The library closes; only the changes refusals.md § After maintenance began lists |
-  | Finishing a creation fails before the pointer is durably `created` | The library is never handed to the app; the next launch resumes |
+  | Finishing a creation fails before the pointer is durably `created` | The library is never handed to the app; the next launch opens it (row A16) |
   | Library files without a pointer, or unknown files | Refused; nothing created |
+  | Leftovers of an interrupted creation or key-check write | Never a library; the store removes its own; kora decides from the library's files (vault format) |
   | Disk full during a change | The change is absent; the store closes; the library opens at the next launch |
   | Another copy of kora holds it | Busy, after one retry |
   | New device restored from a backup | A new, empty library, with a notice kept until dismissed |
@@ -275,27 +285,27 @@ Test names are planned; `/speckit-tasks` fixes them. "Store" is
 
 | Criterion | Command or procedure | Result | Evidence |
 | --- | --- | --- | --- |
-| FR-001 | `python3 scripts/check-boundaries.py`; review: no crypto, key derivation or Keychain code in kora; Store `provider_is_commoncrypto` (macOS); Apple Release check on resolved features, native link inputs and both final apps (no OpenSSL); `Cargo.lock` at `v0.2.2` | Pending | |
+| FR-001 | `python3 scripts/check-boundaries.py`; review: no crypto, key derivation or Keychain code in kora; Store `provider_is_commoncrypto` (macOS); Apple Release check on resolved features, native link inputs and both final apps (no OpenSSL); `Cargo.lock` and `Package.resolved` at `v0.3.0` | Pending | |
 | FR-002 | Store: `conformance` over `EncryptedStore` (all seven); `parity` tests against `MemoryStore` including `repeated_show_write_uses_the_last`; `cargo test -p kora-library --all-features --locked` unchanged results | Pending | |
 | FR-003 | Store: `reopening_keeps_everything`, generated sequences reopened; Manual 1, 2 | Blocked: PR 3, gates (spec 004 PRs 3–4, #79), device | |
-| FR-004 | Store: `launch` tests (rows 4, 5, 11–24, 16a, `fail_closed`, `restored_creating`, `kchk_leftover`), `concurrent_first_launch`, `shared_checks::creation` (incl. `scratch_is_discarded_before_retry`); Apple: `LibraryVaultTests.createsOnlyWhenNothingExists`, `finalizationFailureClosesBeforeHandOff`, `LibraryLockTests` (two processes); Manual 5 | Pending | |
+| FR-004 | Store: `launch` tests (rows A4, A5, A11–A22, `fail_closed`, `restored_creating`, `leftovers_never_decide`), `inspection_table` (B3, B4), `concurrent_first_launch`, `shared_checks::creation` (incl. `leftover_does_not_block_key_reuse`), `failure_phases` (each `CreateError`); Apple: `LibraryVaultTests.createsOnlyWhenNothingExists`, `finalizationFailureClosesBeforeHandOff`, `LibraryLockTests` (two processes); Manual 5 | Pending | |
 | FR-005 | Apple: UI test `testLibraryLivesOnThisDevice`; source check that spec 004's notice text is gone; Manual 4 | Blocked: PR 3, after #105 | |
 | FR-006 | Store: `shared_checks::changes::*` with outcome oracles; `commit_is_all_or_nothing`; Apple: the host-controlled refresh sequence (`testRefreshPausesInWrite`, scan, `testRecoverAfterPause`); the import sequence | Pending; import part Blocked: spec 004 PR 3 | |
-| FR-007 | Store: `journal_repaired_only_with_matching_key_check`, `key_check_repaired_after_the_runner` (a failed repair closes the library as `maintenance_failed`), `key_check_newer_during_repair`, `migration_stop_after_key_check_repair`; `failure_phases`; Apple: `repairNoticeIsShown`, `startedAgainSurvivesAStop`, `LibraryVaultTests.failurePhases` | Pending | |
-| FR-008 | Store: `refusal_table` (byte-for-byte, classify phase), `refused_after_rollback` and `blank_library_hot_journal` (the stated exception, `rolled_back` set), `incoming_wal_vault_is_refused_unchanged`; `failure_phases` (creation and maintenance failures, including the failing step's cleanup); Apple: `everyRefusalHasItsOwnMessage`; Manual 6 | Pending | |
+| FR-007 | Store: `journal_repaired_only_with_matching_key_check` (B10, B11), `key_check_repaired_after_classification` (a failed repair closes the library as `maintenance_failed`), `key_check_newer_during_repair`, `migration_stop_after_key_check_repair`; `failure_phases`; Apple: `repairNoticeIsShown`, `startedAgainSurvivesAStop`, `LibraryVaultTests.failurePhases` | Pending | |
+| FR-008 | Store: `refusal_table` and `inspection_table` (byte-for-byte, classify phase), `refused_after_rollback` and `not_started_hot_journal` (the stated exception, `rolled_back` set), `incoming_wal_vault_is_refused_unchanged` (byte-identical, L21, L27); `failure_phases` (creation and maintenance failures, including the failing step's cleanup); Apple: `everyRefusalHasItsOwnMessage`; Manual 6 | Pending | |
 | FR-009 | Store: `launch` tests (no refusal row writes); Apple: `refusalOffersOnlyTryAgainAndHelp`; Release check: no in-memory constructor or `MemoryStore` linked (PR 3) | Pending | |
-| FR-010 | Store: `newer_library_is_refused` (runner `Ahead`, newer pointer), `newer_key_check_is_refused` (L11), `key_check_newer_during_repair` (L17), `incomplete_library`, `refused_after_rollback` | Pending | |
+| FR-010 | Store: `newer_library_is_refused` (standing `Newer`, newer pointer), `newer_key_check_is_refused` (L11, B15), `key_check_newer_during_repair` (L17), `refused_after_rollback` | Pending | |
 | FR-011 | Store: `c1_*`, `c2_*`, `shared_checks::{changes, creation, opening}`; Apple: `kafkade-scan` after a non-empty `library.db` is seen | Pending | |
 | FR-012 | Store: `c2_no_key_in_files_or_text` with content and path sentinels; `cargo test -p kora-ffi --locked` `errors_carry_no_text`; Apple: `messagesCarryNoContent`, source check | Pending | |
-| FR-013 | Apple: `FolderProtectionTests` (fail closed: empty or rootless inspection, Mac exclusion, Simulator recorded apart); Manual 7 | Blocked: device (Manual 7) | |
+| FR-013 | Apple: `FolderProtectionTests` (fail closed: empty or rootless inspection, Mac exclusion, Simulator recorded apart), `LibraryVaultTests.protectionRunsWithoutAConnection`; Manual 7 | Blocked: device (Manual 7) | |
 | FR-014 | Apple: `LibraryItemsTests.itemIsDeviceOnlyAfterFirstUnlock`; review: no `replacing: true`, no synchronizable item; signed Mac path | Blocked: signed Mac path until the team ID (Q4) | |
 | FR-015 | Apple: UI test `testAppSwitcherShowsCover` (root, each sheet, remove alert); source check for `KoraSheet`; Manual 9 | Blocked: device (Manual 9) | |
 | FR-016 | Store: `temporary_storage_stays_in_memory`; `refusal_table` L19, L20 via the mapping; boundary check: no `temp_store` in kora | Pending | |
 | FR-017 | Merge record: #105 closed with its ADR accepted before PR 3 merges | Blocked: #105 open | |
-| FR-018 | `pilot-report.md` lists P1 to P15 and any later cases; posted to kafkade-core#25 by the maintainer | Pending | |
+| FR-018 | `pilot-report.md` lists P1 to P15, each with its status in v0.3.0 ([R53](research.md#r53-the-pilot-report-against-v030)), and any later cases; posted to kafkade-core#25 by the maintainer | Pending | |
 | SC-001 | Store: `reopening_keeps_everything`; Manual 1, 2 on iPhone and Mac (both restarts) | Blocked: PR 3, gates and device | |
 | SC-002 | `KAFKADE_TESTKIT_RUNS=128 cargo test -p kora-store --locked --lib shared_checks::changes -- --show-output` on macOS and on Linux; the printed `points` and `runs` of qualifying tests sum to ≥ 1,000 each | Pending | |
-| SC-003 | Store: `refusal_table` and `launch` byte-for-byte comparisons of folder, pointer and key item; `refused_after_rollback` and `blank_library_hot_journal` (and, if it changes bytes, the WAL case) as the exceptions; creation and maintenance failures checked against their listed changes | Pending | |
+| SC-003 | Store: `refusal_table`, `inspection_table` and `launch` byte-for-byte comparisons of folder, pointer and key item; `refused_after_rollback` and `not_started_hot_journal` as the exception; creation and maintenance failures checked against their listed changes | Pending | |
 | SC-004 | Store: `c1_*`, `shared_checks::*` scans; Apple: `kafkade-scan` and `trust_scan.py` after the scripted and interrupted UI sessions | Pending | |
 | SC-005 | Manual 7 on an iPhone device, the Simulator (recorded apart) and the Mac | Blocked: device (Manual 7) | |
 | SC-006 | kafkade-core#25 records kora as passing | Blocked: maintainer posts the evidence and kafkade-core records the result (Manual 12) | |
@@ -521,6 +531,171 @@ sentence beginning "One exception" with:
 | 7 | 4, 5 | FR-008 (L11, L17) | A library with a newer key check, found at classification or during the key-check repair, is refused, though the shared format allows opening it | Not made; for approval |
 
 **New pilot report entry**: P15 (research R12 addendum, round 5).
+
+### Revision 2 (proposed 2026-12-29; not yet accepted)
+
+**Why.** kafkade-core v0.3.0, released 2026-12-29, adds `inspect`, which reports
+what is at a library's path without changing any file; makes `create` take the
+app's migration set and step and put a library at its path only once migrated,
+with a `CreateError` that says what the call left; names a library's files and
+the store's leftovers (`LibraryPaths`, `Leftover`); and states when an app may
+reuse a key it saved before an interrupted creation. Revision 1 had built around
+v0.2.2's gaps: a classify probe on a writable connection, a `resume_creation`
+mode with its `IncompleteLibrary` category, a creation marker file, kora's own
+list of the store's file names, and a write-ahead-log case left to a test. This
+revision moves to v0.3.0 and removes what it makes unnecessary. D1–D4 and Q1–Q8
+are unchanged; Q9 is new and open. Research
+[R45 to R53](research.md#revision-2-proposed-2026-12-29-not-yet-accepted) hold
+the reasoning; every v0.3.0 claim was checked against the `v0.3.0` tag's source
+(`b8be654`), not only its release notes.
+
+**Analysis findings** (from `/speckit-analyze` on 2026-12-29):
+
+| Finding | Resolution | Where |
+| --- | --- | --- |
+| D1 (HIGH): `v0.2.2` pinned throughout | Every current reference moves to `v0.3.0` (tag and version `0.3.0`), `KafkadeKit` `exact: "0.3.0"` and `kafkade-scan`'s tag included. SQLCipher stays 4.21.0: kafkade-store's `rusqlite` and kora's lock are unchanged. Remaining `v0.2.2` mentions are history: Revision 1's text, superseded research items, the accepted D4 record and when FR-016's behaviour began | R45; spec; plan; research; data-model; contracts; ADR-018 |
+| D2 (HIGH): create, then migrate, with a resume mode | `Library.create` inspects, then calls `create(…, &SET, SET.last_step())`; each `CreateError` variant handled (`NotCreated`, `Migration`: nothing put at the path, decide again next launch; `PublishedWithoutKeyCheck`, `Published`: opened in the same call, key check repaired first). `resume_creation` and `IncompleteLibrary` removed: a library at the path is always migrated. Standing mapped explicitly: `Complete`, `PartWay` accepted; `Newer` is `NewerKora`; `NotStarted`, `AnotherSet`, `UnmarkedNotEmpty`, `UnmarkedNumbered` are `NotKoraLibrary` | R46, R47; launch.md tables A and B; data-model.md; storage.md; boundary; refusals.md |
+| D3 (HIGH): FR-004 wording tied to kora's marker and the store's names | FR-004 restated on the vault format's rule with Q1: reuse only when kora's own record on this device says the first creation is unfinished and an inspection after the failed attempt finds no library file; otherwise open or refuse | R48; spec.md FR-004 (proposed spec change 6, below) |
+| D4 (MEDIUM): launch table built around v0.2.2 | Rebuilt as table A (22 rows over key-free facts, the last being every unlisted combination, `Failed`) and table B (16 rows over `Inspection`), with a row-by-row map from Revision 1's 25 rows and 10 steps | launch.md; data-model.md `LaunchFacts`, `LaunchStep`, "Inspection, as kora reads it" |
+| D5 (MEDIUM): the `kora-creating` marker | Still a real need: a backup taken mid-creation, restored to the same device, brings back a `creating` pointer and the key item, not the folder. Recommended: the folder itself is the record (made and synced before the key is saved, excluded from backups); the marker goes. Recorded as open question Q9; the design follows the recommendation | R49; Q9 below |
+| D6 (MEDIUM): hard-coded store names | kora sorts names only through `LibraryPaths` and `leftover`, and table B reads `Present`; no design text matches `.creating-` or `.kchk.tmp-` any more. Other names stay refused (`UnexpectedFiles`), because start again and key reuse rely on the folder holding only the store's names. kora's own files are the pointer and the lock, outside `libraries/` | R50; data-model.md `Library folder.entries`; launch.md |
+| D7 (MEDIUM): kora's own read-only preflight | `inspect` and `Header::standing` classify; `open` with `Repair::AllowIfKeyCheckMatches` only for `NeedsRepair(RollbackJournal)` with a matching key check, then a second inspection; the rollback exception stays (spec change 1). `NeedsRepair(LogIndex)` is `NotKoraLibrary` | R46, R51; launch.md B9–B11 |
+| D8 (LOW): spec change 5 pending its test | Dropped: L21 and L27 show inspecting and opening a write-ahead-log library change no file, and kora refuses it from its inspection before any open | R51 |
+| D9 (MEDIUM): pilot report status | P14 and P15 fixed; P4, P9 and P10 partly; P11 answered as a documented rule; P1–P3, P5–P8, P12, P13 unchanged. For kafkade-core#25 | R53 |
+| Opening outside SQLite | v0.3.0 fixed `open`; kora's design never opens a library file itself: Swift lists names, `kora-store` does no file I/O, scans run after kora exits, and `FolderProtection` runs only with no connection open (its after-open step removed). kora's lock is a `flock` on a separate file, so it never depended on SQLite's locks | R52; launch.md § The lock; boundary `FolderProtection`; shared-checks.md |
+
+**Changes by document**:
+
+| Document | Change |
+| --- | --- |
+| spec.md | A "Pending revision" note; proposed spec changes 1, 6 and 8 made in the text (below) |
+| plan.md | Summary, Technical Context, Constitution Check (a Revision 2 column), policy item 3, structure (`inspection.rs`, KafkadeKit 0.3.0), Delivery PR 1, Q9, ADR line, failure table, Verification rows FR-001, FR-004, FR-007, FR-008, FR-010, FR-013, FR-018, SC-003; this section |
+| research.md | R45–R53 added; one-line Revision 2 notes on R1, R2, R6, R8, R12, R13, R17, R20–R23, R28, R32, R33, R35, R36, R38, R40, R42, R43 and the P14 and P15 addenda |
+| data-model.md | No `kora-creating`; folder entries sorted by `LibraryPaths`; `local_record`; `LaunchStep` without `mode` and `remove_creation_marker`; "Inspection, as kora reads it"; `OpenFailure.rolled_back` and `phase` reworded |
+| contracts/launch.md | Rewritten: the lock's role under the vault format, tables A and B, create steps on v0.3.0's `create`, maintain steps without protection or marker, and the map from Revision 1's rows |
+| contracts/refusals.md | The exception narrowed; L11–L13 and L16 sourced from `inspect`; rows L21–L28; after-maintenance and creation-failure tables rebuilt on `CreateError`; `IncompleteLibrary` and row 16a removed; row numbers A and B |
+| contracts/storage.md | `create` and `open` on `inspect`, set and step; the one-at-a-time rule; new tests |
+| contracts/library-boundary.md | `Library.open(folder, key)` without a mode; the inspection inside the constructors; `FolderProtection` only without a connection; nothing written inside the folder; KafkadeKit 0.3.0 |
+| contracts/shared-checks.md | Stop points without `kora:after-migrate` and the marker points; the first-creation table rebuilt (8 rows); `kafkade-scan` from `v0.3.0`; the L28 two-process case |
+| quickstart.md | Negative checks for table B, `CreateError` variants, leftovers, write-ahead logs, protection timing; marker and resume tests removed |
+| docs/adr/018-encrypted-library-store.md | v0.3.0; inspecting and creating migrated; key reuse and the local record (Q9); lock as the serialized launch; still Proposed |
+
+**Revision 1 items under Revision 2**:
+
+| Revision 1 item | Status | Note |
+| --- | --- | --- |
+| Round 1 D1 (fail-closed discovery) | Stands, simplified | Names through `LibraryPaths`; table A |
+| Round 1 D2 (lock; `creating` synced before the key) | Stands | Now also the vault format's serialized launch |
+| Round 1 F1 (classify before writing) | Simplified | `inspect` and `standing` (table B) replace the writable probe |
+| Round 1 F2, F3, F4, F6, C2, C4, C5, C6, E1, E3, F7, F8, F9, F10, F11, F13, B1, B3, B4, B5, A1, A2 | Stand | B3: one category fewer (`IncompleteLibrary`) |
+| Round 1 C1 (kora-owned stop points) | Simplified | `kora:after-migrate` and the marker points go |
+| Round 1 F5 (one interface, pure planner) | Stands, simplified | `Library.open` takes no mode |
+| Round 1 C3 (`FolderProtection`) | Stands, narrowed | Runs only with no connection open (R52) |
+| Round 1 E2 (canonical names) | Stands | Names updated in data-model.md |
+| Round 1 F12 (exact upstream types) | Superseded in part | `create` returns `Result<Library, CreateError>`; `inspect` added |
+| Round 1 B2 (Q1's "no database" with scratch names) | Superseded | The vault format's rule: no library file; leftovers don't count (R48) |
+| Round 2 item 1 (classify, then maintain) | Stands, simplified | Classify is table B; the protection step after opening is removed |
+| Round 2 item 2 (`Repair::Refuse` not read-only; WAL) | Superseded | `inspect` is read-only (L21); write-ahead logs refused from it; P14 fixed |
+| Round 2 item 3 (creation marker) | Superseded if Q9 is B | The folder is the record (R49) |
+| Round 2 item 4 (key-check leftovers) | Superseded | Leftovers through `LibraryPaths`; never a library (R50) |
+| Round 2 items 5–9 and the four important items | Stand | |
+| Round 3 item 1 (scratch database and Q1) | Superseded | R48; the temporary database now holds kora's empty schema, still no content |
+| Round 3 item 2 (phases at the boundary; L10) | Stands, simplified | Creation failures follow `CreateError` |
+| Round 3 items 3–5 | Stand | |
+| Round 3 item 6 (creation, stop by stop) | Superseded | Eight rows on v0.3.0 (shared-checks.md) |
+| Round 3 important: WAL transient sidecars | Superseded | Refused before any open (R51) |
+| Round 3 important: SC-001, SC-002 evidence | Stand | |
+| Round 4 item 1 (matching key check before any write) | Stands | |
+| Round 4 item 2 (resume vs ordinary open) | Superseded | Removed (R47) |
+| Round 4 item 3 (the failing step's own effects) | Simplified | `CreateError` says what `create` left; the key-check part stands |
+| Round 4 important: FR-004 wording | Superseded | Proposed spec change 6, Revision 2 text |
+| Round 4 important: conformance in every run; app rendezvous | Stand | |
+| Round 4 important: WAL observation | Superseded | Dropped (R51) |
+| Round 4 important: finishing an open | Already superseded in round 5 by R40 | |
+| Round 5 item 1 (`KeyCheckNewer` during repair) | Stands | |
+| Round 5 item 2 (cleanup by the failing step) | Simplified | The store removes only its own exact leftovers |
+| Round 5 item 3 (FR-004 names the marker) | Superseded | Proposed spec change 6, Revision 2 text |
+| Round 5 item 4 (durable `created` before hand-off) | Stands | Keeps a `creating` pointer free of listener data, which key reuse relies on |
+| Round 5 item 5 (blank library behind a hot journal) | Superseded | A blank library is `NotKoraLibrary`, after the rollback with `rolled_back` |
+| Round 5 important (proving the app's spill) | Stands | |
+
+**All proposed spec changes after Revision 2** (none accepted yet):
+
+| # | Rounds | Requirement | Change | Status in Revision 2 | In spec.md |
+| --- | --- | --- | --- | --- | --- |
+| 1 | R1: 1, 5; R2 | FR-008, SC-003 | The rollback exception: a library needing its journal rolled back, then found newer or not kora's, is refused after the rollback, and its message says so | Changed: "or never finished being made" removed, because a blank library is simply not kora's (R51) | Made |
+| 2 | R1: 1 | Edge case on restores | A same-device restore can bring the key item back without the folder | Kept | Made |
+| 3 | R1: 1 | Assumption on export | "once it ships" | Kept | Made |
+| 4 | R1: 2, 5 | SC-003 | A refusal is decided before kora writes; a failure while creating or after upkeep begins changes only what the plan lists | Kept | Made |
+| 5 | R1: 2 | FR-008 | A write-ahead-log library joins the exception if its test shows a change | Dropped: settled by L21 and L27 (R51) | Not made |
+| 6 | R1: 3–5; R2 | FR-004 | The one exception for reusing a saved key | Changed: restated on the vault format's rule with Q1 (R48) | Made, as proposed |
+| 7 | R1: 4, 5 | FR-008 (L11, L17) | A library with a newer key check is refused, though the shared format allows opening it | Kept: `KeyCheckState::Unsupported` is unchanged in v0.3.0 | Not made; for approval |
+| 8 | R2 | Input, FR-001, FR-016, Assumptions, Current behavior | The release named is v0.3.0 | New | Made, as proposed |
+
+Exact text of the changes Revision 2 makes in spec.md:
+
+- **1, FR-008.** Before: "a library that needs an unfinished write rolled back
+  before kora can tell it is newer, not kora's, or never finished being made is
+  refused after that rollback". After: "a library that needs an unfinished write
+  rolled back before kora can tell it is newer or not kora's is refused after
+  that rollback".
+- **6, FR-004.** Before (the text accepted with Q1):
+
+  > One exception, to leave no unused secret behind: an interrupted first
+  > creation MAY finish with the key item it already saved, only when kora's own
+  > record marks that creation unfinished for the same library, no database for
+  > it exists, and so nothing was ever encrypted with that key. Any other
+  > combination is refused, and kora never makes a second key beside an
+  > existing one.
+
+  After (replacing Revision 1's round 5 proposal, which was never made):
+
+  > One exception, to leave no unused secret behind: when a first creation that
+  > had already saved a new key item was interrupted, kora MAY reuse that key
+  > item for the next attempt, only when kora's own record on this device says
+  > that creation is unfinished for the same library, and an inspection made
+  > after the failed attempt finds none of the library's files (the shared
+  > code's leftovers don't count). That key may have encrypted only the shared
+  > code's unpublished temporary database, which holds no library content.
+  > Otherwise kora opens or refuses, never creates, and never makes a second key
+  > beside an existing one.
+
+- **8, release references.** Input: "adopting its v0.2.2 release" becomes
+  "adopting its v0.3.0 release". FR-001: "(v0.2.2 or later)" becomes "(v0.3.0
+  or later)". FR-016: "as kafkade-core v0.2.2's shared store sets and checks"
+  becomes "as kafkade-core's shared store sets and checks from v0.2.2 on".
+  Assumptions: "kafkade-core v0.2.2 (released 2026-12-29) provides safe creation
+  and opening" becomes "kafkade-core v0.3.0 (released 2026-12-29) provides safe
+  creation, inspection and opening". Current behavior, Shared code: v0.2.2
+  becomes v0.3.0, with a note on what v0.3.0 added, and links to its release.
+  The D4 decision record and the spec approval row keep v0.2.2, as history.
+
+**Open question for the maintainer**:
+
+| # | Question | Options and trade-offs | Recommendation |
+| --- | --- | --- | --- |
+| Q9 | What on this device proves that a first creation is unfinished, so that a `creating` pointer and key item restored from a same-device backup can't pass for one? | **A**, keep Revision 1's marker file inside the folder: explicit, but a kora file among the store's names, with its own write, removal, rows and failure point. **B**, the folder itself, made, protected and synced before the key is saved, and excluded from backups: the same protection with nothing of kora's inside the folder; relies on the folder never coming back from a backup, which FR-013 and Manual 10 check. **C**, no local record: simplest, but a same-device restore of a mid-creation backup silently makes a new, empty library with no notice | **B**. The plan, contracts and ADR-018 are written for B; A puts two rows back; C removes row A20 ([R49](research.md#r49-the-local-record-of-an-unfinished-creation-q9)) |
+
+**What v0.3.0 doesn't change**: a hot rollback journal is still classified only
+after the rollback (P9, spec change 1 stays); a newer key check is still
+`Unsupported` and can't be repaired (spec change 7 stays); no Keychain listing
+(P3), no zeroizing across UniFFI (P2), no shared way to find a library's id (P1),
+and launch serialization is a documented duty, not a provided lock, so kora keeps
+its process-lifetime lock (P11).
+
+**Checked against the source**: the release notes match the `v0.3.0` source.
+Two details the notes don't state, which this design relies on: `inspect` needs
+the database key, so it can't run when the key item is missing (table A decides
+those cases from names alone); and `Inspection`, `Database`, `Standing`,
+`RepairReason` and `CreateError` are `#[non_exhaustive]` (unknown values are
+`Failed`). `create` removes only its own earlier `Creating` leftovers; a
+key-check leftover is removed by the next key-check write, as the vault format
+says.
+
+**Tasks**: `tasks.md` was generated for Revision 1 on v0.2.2 (T002, T022, T036
+and T083 name `v0.2.2`; others name the marker, `resume_creation`,
+`IncompleteLibrary` and Revision 1's launch rows). It isn't edited here and must
+be regenerated with `/speckit-tasks` after the maintainer accepts Revision 2.
 
 ## Approval
 

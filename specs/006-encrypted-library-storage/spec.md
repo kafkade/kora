@@ -6,9 +6,14 @@
 
 **Status**: Accepted
 
+**Pending revision**: plan Revision 2 (proposed 2026-12-29; not yet accepted)
+proposes the changes to the Input line, FR-001, FR-004, FR-008, FR-016, the
+Assumptions and Current behavior below, for kafkade-core v0.3.0; the text before
+them is in [plan.md § Revision 2](plan.md#revision-2-proposed-2026-12-29-not-yet-accepted).
+
 **Input**: User description: "#82 — feat(vault): encrypt private on-device library
 state and credentials", as kora's Phase 1 pilot of kafkade-core (kafkade-core#26),
-adopting its v0.2.2 release.
+adopting its v0.3.0 release.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -166,7 +171,7 @@ app switcher.
 #### Shared code
 
 - **FR-001**: kora MUST keep its library only through kafkade-core's shared storage
-  and keys, at the release the plan names (v0.2.2 or later), with the Standard key
+  and keys, at the release the plan names (v0.3.0 or later), with the Standard key
   policy (ADR-016). It MUST NOT contain its own encryption, key derivation or key
   storage code, or any unencrypted way to save the library, including in tests.
 - **FR-002**: The library MUST implement spec 004's storage boundary and pass its
@@ -179,11 +184,14 @@ app switcher.
   offline, on both apps.
 - **FR-004**: kora MUST create a library only when none exists and no key item for
   one exists, and never while either exists. One exception, to leave no unused
-  secret behind: an interrupted first creation MAY finish with the key item it
-  already saved, only when kora's own record marks that creation unfinished for
-  the same library, no database for it exists, and so nothing was ever encrypted
-  with that key. Any other combination is refused, and kora never makes a second
-  key beside an existing one.
+  secret behind: when a first creation that had already saved a new key item was
+  interrupted, kora MAY reuse that key item for the next attempt, only when
+  kora's own record on this device says that creation is unfinished for the same
+  library, and an inspection made after the failed attempt finds none of the
+  library's files (the shared code's leftovers don't count). That key may have
+  encrypted only the shared code's unpublished temporary database, which holds no
+  library content. Otherwise kora opens or refuses, never creates, and never
+  makes a second key beside an existing one.
 - **FR-005**: Once this feature ships, spec 004's notice MUST be removed, and kora
   MUST say where the listener first sees their library that it lives only on this
   device until backups (#84) exist.
@@ -202,8 +210,8 @@ app switcher.
   table that must be refused MUST show its own message in plain words and leave the
   library's files and key items exactly as they were. One exception, which the
   shared code can't yet avoid: a library that needs an unfinished write rolled back
-  before kora can tell it is newer, not kora's, or never finished being made is
-  refused after that rollback, which loses no saved data, and its message says
+  before kora can tell it is newer or not kora's is refused after that
+  rollback, which loses no saved data, and its message says
   the rollback happened (reported upstream, FR-018).
 - **FR-009**: kora MUST NEVER create, reset or replace a library because one can't be
   opened, and MUST offer only the actions chosen in D3.
@@ -225,8 +233,8 @@ app switcher.
 - **FR-015**: The iPhone app switcher's picture MUST NOT show library content. On the
   Mac, the window stays excluded from state restoration (spec 004). This settles the
   library part of #106; other system copies stay with #106.
-- **FR-016**: SQLite's temporary storage MUST stay in memory, as kafkade-core v0.2.2's
-  shared store sets and checks (D4). kora MUST NOT change it on a library's
+- **FR-016**: SQLite's temporary storage MUST stay in memory, as kafkade-core's shared
+  store sets and checks from v0.2.2 on (D4). kora MUST NOT change it on a library's
   connection, and MUST show the vault format's refusals L19 and L20 like any other.
 
 #### Prerequisites and evidence
@@ -274,8 +282,8 @@ app switcher.
 
 ## Assumptions
 
-- kafkade-core v0.2.2 (released 2026-12-29) provides safe creation and opening of an
-  encrypted library, keys and key headers, device-only Keychain items, file
+- kafkade-core v0.3.0 (released 2026-12-29) provides safe creation, inspection and
+  opening of an encrypted library, keys and key headers, device-only Keychain items, file
   protection with backup exclusion, the app-switcher cover, and the shared checks.
   Any gap is reported upstream rather than built in kora (FR-001, FR-018).
 - Spec 004's Stage 1 is built first: its storage boundary and conformance suite
@@ -313,7 +321,7 @@ app switcher.
 | Apps | Preview a show by address and save nothing | [PRODUCT.md](../../PRODUCT.md), spec 002 |
 | Library | Planned in memory only, behind a storage boundary; not built yet | spec 004 plan, branch `004-podcast-library` |
 | Encryption | None in kora. A development-only trust lab proved the design and is never linked by the apps | `crates/kora-trust-lab`, spec 003 |
-| Shared code | kafkade-core v0.2.2: `kafkade-crypt`, `kafkade-store`, `kafkade-testkit`, and the `KafkadeKit` Swift package (`KafkadeKeychain`, `KafkadeProtection`) | [kafkade-core v0.2.2](https://github.com/kafkade/kafkade-core/releases/tag/v0.2.2) |
+| Shared code | kafkade-core v0.3.0: `kafkade-crypt`, `kafkade-store` (which, since v0.3.0, inspects a library without changing it and creates one that appears only once migrated), `kafkade-testkit`, and the `KafkadeKit` Swift package (`KafkadeKeychain`, `KafkadeProtection`) | [kafkade-core v0.3.0](https://github.com/kafkade/kafkade-core/releases/tag/v0.3.0) |
 | Temporary files | Since v0.2.2, `kafkade-store` keeps SQLite's temporary storage in memory on every connection it opens and refuses database code that can't (vault format L19, L20) | kafkade-core#38 (closed 2026-12-29) |
 | Other pilots | rook adopted v0.2.0 (merged) and is adopting v0.2.1 | rook#157, rook#158 |
 | Identity across devices | Unsettled; must be settled before any build saves (spec 004 FR-041) | #105 (open) |
