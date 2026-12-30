@@ -27,14 +27,6 @@ checked by `deny.toml`.
 - **License**: the IETF documents' own terms, the
   [IETF Trust Legal Provisions](https://trustee.ietf.org/documents/trust-legal-provisions/).
 
-## Fonts
-
-- **IBM Plex** and **Space Grotesk**, used by `brand/build.py` and the brand
-  preview for the wordmark and lockups.
-- **License**: SIL Open Font License 1.1, with the licence files alongside
-  (`brand/fonts/OFL-IBMPlex.txt`, `brand/fonts/OFL-SpaceGrotesk.txt`).
-- **Files**: `brand/fonts/`
-
 ## Spec Kit
 
 - **Source**: [github/spec-kit](https://github.com/github/spec-kit) 1.5.0, a

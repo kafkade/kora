@@ -210,6 +210,10 @@ jobs:
       # new release can add rules. Files and rules come from
       # .markdownlint-cli2.jsonc.
       - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
+      # The brand files are generated upstream and copied in; this fails if one
+      # was edited here. See brand/brand-guidelines.md.
+      - name: Check the brand files
+        run: shasum -a 256 -c brand/SHA256SUMS
 
   ci-pass:
     name: CI Pass
