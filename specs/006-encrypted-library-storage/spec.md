@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-28
 
-**Status**: Draft
+**Status**: Accepted
 
 **Input**: User description: "#82 — feat(vault): encrypt private on-device library
 state and credentials", as kora's Phase 1 pilot of kafkade-core (kafkade-core#26),
@@ -148,7 +148,8 @@ app switcher.
 - The listener restores a device from an iCloud or computer backup: the library and
   its key aren't in it, so kora starts with a new, empty library and says why. It
   doesn't find an old library's files without a key, because the folder is excluded
-  from backups.
+  from backups. Restoring the same device from its own encrypted backup can bring
+  the key item back without the folder: that is the case below.
 - Two copies of kora open the same library on the Mac: one waits or reports "busy";
   neither damages it.
 - The device is out of space during a change: the change fails, is absent, and the
@@ -177,7 +178,12 @@ app switcher.
   position MUST be intact after closing, restarting the device and reopening
   offline, on both apps.
 - **FR-004**: kora MUST create a library only when none exists and no key item for
-  one exists, and never while either exists.
+  one exists, and never while either exists. One exception, to leave no unused
+  secret behind: an interrupted first creation MAY finish with the key item it
+  already saved, only when kora's own record marks that creation unfinished for
+  the same library, no database for it exists, and so nothing was ever encrypted
+  with that key. Any other combination is refused, and kora never makes a second
+  key beside an existing one.
 - **FR-005**: Once this feature ships, spec 004's notice MUST be removed, and kora
   MUST say where the listener first sees their library that it lives only on this
   device until backups (#84) exist.
@@ -194,7 +200,11 @@ app switcher.
 - **FR-008**: Every case in the vault format's
   [local library](https://github.com/kafkade/kafkade-core/blob/main/docs/vault-format.md#local-library)
   table that must be refused MUST show its own message in plain words and leave the
-  library's files and key items exactly as they were.
+  library's files and key items exactly as they were. One exception, which the
+  shared code can't yet avoid: a library that needs an unfinished write rolled back
+  before kora can tell it is newer, not kora's, or never finished being made is
+  refused after that rollback, which loses no saved data, and its message says
+  the rollback happened (reported upstream, FR-018).
 - **FR-009**: kora MUST NEVER create, reset or replace a library because one can't be
   opened, and MUST offer only the actions chosen in D3.
 - **FR-010**: A library made by a newer kora MUST be refused by an older one with its
@@ -248,7 +258,10 @@ app switcher.
   committed data, and holds each change completely or not at all; none is missing or
   replaced.
 - **SC-003**: Every refusal case leaves the library's files and key items identical,
-  byte for byte, to before kora opened.
+  byte for byte, to before kora opened, except FR-008's rollback case. A refusal
+  is decided before kora writes anything; a failure while kora creates a library,
+  or after it has accepted one and begun its upkeep, isn't a refusal, and changes
+  only what the plan lists for the step that failed and those before it.
 - **SC-004**: Scans after a scripted session and after interrupted ones find zero
   readable markers and zero keys in kora's storage, temporary folders and journals.
 - **SC-005**: The library folder's protection level and backup exclusion read back as
@@ -272,7 +285,8 @@ app switcher.
 - One library per device. Several libraries, or switching between them, aren't
   needed for alpha.
 - Losing the device, or erasing it, loses the library until backups (#84) or sync
-  (#83) exist. Subscription export (spec 004) is the only copy until then.
+  (#83) exist. Subscription export (spec 004), once it ships, is the only copy
+  until then.
 - rook's pilot (rook#157, rook#158) is a reference for adoption, not code to copy.
 - The protection level follows ADR-014 (`completeUntilFirstUserAuthentication`, so
   locked playback can save progress), confirmed by measurement on a device.
@@ -343,7 +357,7 @@ SC-009 to SC-011, planned "in a revision".
   separately.
 - **Recommendation**: A. #82 needs its own spec (encryption and keys), and two specs
   for one store would drift.
-- **Status**: Open
+- **Status**: Accepted 2026-12-29: option A (maintainer)
 
 ### D2: Asking for Face ID or the passcode to open the library
 
@@ -353,7 +367,7 @@ SC-009 to SC-011, planned "in a revision".
   B: an optional setting, off by default. C: always.
 - **Recommendation**: A for alpha. kora opens often and in the background (playback,
   progress), and C would block that; B can come later without changing the format.
-- **Status**: Open
+- **Status**: Accepted 2026-12-29: option A (maintainer)
 
 ### D3: What kora offers when the library can't be opened
 
@@ -362,7 +376,7 @@ SC-009 to SC-011, planned "in a revision".
   library" after a typed confirmation.
 - **Recommendation**: A. Erasing is #85's job, with its own safeguards; meanwhile,
   deleting the app is the listener's own escape.
-- **Status**: Open
+- **Status**: Accepted 2026-12-29: option A (maintainer)
 
 ### D4: SQLite's temporary storage (kafkade-core#38)
 
@@ -374,8 +388,11 @@ shared store refuses or sets in-memory temporary storage.
   shared store does it.
 - **Recommendation**: A if #38 is released before kora's plan is accepted; otherwise
   B, reported upstream (FR-018).
-- **Status**: Settled 2026-12-29: A. kafkade-core#38 shipped in v0.2.2, and the
-  maintainer asked kora to adopt v0.2.2.
+- **Status**: Accepted 2026-12-29: option A (maintainer). kafkade-core v0.2.2
+  handles it entirely: the shared store keeps SQLite's temporary storage in memory
+  on every connection, checks that it held, and refuses database code that would
+  write it to files (L19, L20). Temporary data is therefore never written to disk,
+  encrypted or not, and kora adds no code of its own for it (FR-016).
 
 ## Approval
 
@@ -388,3 +405,5 @@ shared store refuses or sets in-memory temporary storage.
 
 | Date | Gate | Decision |
 | --- | --- | --- |
+| 2026-12-29 | Spec | Accepted by the maintainer with the recommendations: D1 A, D2 A, D3 A; D4 A, handled by kafkade-core v0.2.2. Planning not yet authorized. |
+| 2026-12-29 | Revision | FR-004 clarified (plan Q1): an interrupted first creation may finish with the key item it saved, under the stated conditions. Chosen by the maintainer as the option that leaves no unused secret behind. |

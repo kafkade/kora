@@ -1,0 +1,94 @@
+# ADR-018: Encrypted library store on kafkade-core
+
+## Status
+
+Proposed 2026-12-29 with the
+[spec 006 plan](../../specs/006-encrypted-library-storage/plan.md), and revised
+with the plan's Revision 1 and its rounds 2 to 5 (proposed after an
+independent review). Builds on
+[ADR-016](016-shared-vault-format.md) and
+[ADR-017](017-library-core-and-storage-boundary.md) (accepted on `main`).
+
+## Context
+
+Spec 006 keeps kora's library on the device, always encrypted, through
+kafkade-core's shared code at v0.2.2: `kafkade-crypt` for library ids and keys,
+`kafkade-store` for creating and safely opening a SQLCipher library and running
+migrations, and `KafkadeKit` for the Keychain, file protection and the app
+switcher cover. kora must contain no encryption, key derivation or key storage
+code of its own, and no unencrypted way to save.
+
+ADR-017 kept the library rules free of I/O, behind one storage trait, and said
+the guard would be relaxed only for the encrypted store. Three choices outlast
+this feature: where that store lives, which SQLCipher build kora links, and how
+kora finds its library at launch, since Keychain items are named by a library id
+the app must already know.
+
+## Decision
+
+- **A new crate, `kora-store`**, implements `LibraryStore` over
+  `kafkade-store`, with kora's schema as a `kafkade-store` migration set. Its own
+  sources reach no file, network or process: every file operation is
+  kafkade-store's. `kora-library` stays free of I/O, and the conformance suite
+  moves into an opt-in `conformance` module of `kora-library`, used only by tests,
+  so both stores run the same suite.
+- **kafkade-core by release tag**, `v0.2.2`, for Rust and Swift alike, until its
+  crates are on crates.io.
+- **SQLCipher from `rusqlite`'s `bundled-sqlcipher`**, on Apple's CommonCrypto in
+  the apps. Linux tests link the system OpenSSL, as ADR-011 already allows; no
+  OpenSSL ships in an app, and a Release check proves it.
+- **Rust decides, Swift moves bytes**: Rust makes ids and keys and decides every
+  launch step, with a pure planner, from facts Swift gathers; Swift reads and
+  writes the Keychain through `KafkadeKeychain`, the folder through
+  `KafkadeProtection`, and one small plain pointer file that names the library
+  and whether creating it finished.
+- **Fail closed, one at a time**: kora creates a library only when there is no
+  pointer and nothing in its libraries folder, or when a pointer's library has
+  left no file and no key item; any other evidence of a library is opened or
+  refused. A process holds an exclusive lock on a lock file from its first read
+  for as long as it has the library, so two processes never create or open it
+  at once. Continuing an unfinished creation needs a marker inside the folder,
+  which device backups exclude, so a restored pointer can't pass for one.
+- **Classify before writing**: opening refuses a newer or foreign library before
+  it writes, except where SQLite must first roll back an unfinished write, which
+  kafkade-core v0.2.2 can't avoid; only an accepted library is then maintained,
+  starting with a matching key check before any other write, so an interrupted
+  write can always be rolled back. A library with a newer key check is refused,
+  and resuming a creation is a separate mode from an ordinary open. A library
+  reaches the app only after its pointer durably says it was created.
+- **One library per device**, at `Application Support/kora/libraries/<id>/`,
+  protected with `completeUntilFirstUserAuthentication` (ADR-014) and excluded
+  from device backups; both are read back at every launch. The pointer stays in
+  device backups, so a restored device can say why it starts again.
+
+## Consequences
+
+- `scripts/check-boundaries.py` approves a fifth active package with direct
+  dependencies `kafkade-crypt`, `kafkade-store`, `kafkade-testkit` (tests only),
+  `kora-feed`, `kora-library` and `rusqlite`, and keeps its no-I/O rule for it.
+  `kora-ffi` gains `kora-store`.
+- `cargo deny` can't see advisories for crates installed from GitHub; kora relies
+  on kafkade-core's private version check until the crates move to crates.io.
+- The first saved format is kafkade's vault format version 0 plus kora's data
+  version 1. Version 0 is test data until kafkade-core's Phase 4 fixes it.
+- Sync (#83) adds the operation log and unsubscribe markers in a later migration
+  step; nothing in this store has to change shape for it.
+- A key crosses UniFFI and Swift's `Data` in copies that aren't zeroed, as in
+  every Swift app on the shared code; this is reported to kafkade-core.
+- The pointer is kora's own small format, with its own version, until
+  kafkade-core offers a shared way to find a library. It is non-secret but
+  correlatable metadata, deliberately in device backups.
+- `kora-ffi`'s `Library` holds either store behind one enum; from the first
+  saving build, the in-memory store is compiled only for `kora-ffi`'s own tests.
+
+## Alternatives considered
+
+- **The store inside `kora-library`**: breaks ADR-017's I/O rule for the rules.
+- **The store inside `kora-ffi`**: ties storage to UniFFI and its tests to the
+  Apple build.
+- **Vendored OpenSSL for Linux tests**, as rook does: a second crypto library in
+  the lock for tests only.
+- **Keys in Rust through the Security framework**: kora's own key storage code,
+  which FR-001 forbids.
+- **Finding the library by folder name alone**: a lost folder would look like a
+  first launch while its key survives, and kora would create beside it.
