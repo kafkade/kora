@@ -25,7 +25,7 @@ import Testing
 
     @Test func summaryMakesNoRequests() async throws {
         let server = FeedServer()
-        let library = LibraryModel(makeTransport: { server })
+        let library = TestLibrary.model(makeTransport: { server })
         let summary = try await library.importSummary(opml(3)).get()
         #expect(summary.new.map(\.title) == ["Show 0", "Show 1", "Show 2"])
         #expect(summary.alreadyPresent.map(\.title) == ["Again"])
@@ -39,7 +39,7 @@ import Testing
         for n in 0..<6 {
             server.serve("https://example.com/\(n).xml", .success(rss("Show \(n)", episodes: ["One"])))
         }
-        let library = LibraryModel(makeTransport: { server })
+        let library = TestLibrary.model(makeTransport: { server })
         #expect(try await library.importShows(opml(6)).get() == 6)
         await library.waitForRefreshes()
         #expect(server.requests.count == 6)
@@ -56,7 +56,7 @@ import Testing
     @Test func failedShowsStayWithTheirReason() async throws {
         let server = FeedServer()
         server.serve("https://example.com/0.xml", .failure(.offline))
-        let library = LibraryModel(makeTransport: { server })
+        let library = TestLibrary.model(makeTransport: { server })
         _ = try await library.importShows(opml(1)).get()
         await library.waitForRefreshes()
         #expect(library.shows.count == 1)
@@ -64,7 +64,7 @@ import Testing
     }
 
     @Test func exportLeavesPrivateShowsOutUnlessChosen() async throws {
-        let library = LibraryModel(makeTransport: { FeedServer() })
+        let library = TestLibrary.model(makeTransport: { FeedServer() })
         let file = Data("""
             <?xml version="1.0"?><opml version="2.0"><body>
             <outline text="Public" type="rss" xmlUrl="https://example.com/public.xml"/>

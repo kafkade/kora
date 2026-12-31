@@ -25,7 +25,7 @@ final class PreviewTests: XCTestCase {
 
     func testPreviewScreenAccessibilityAudit() throws {
         XCTAssertTrue(app.textFields["feedAddress"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.text(containing: "Nothing is saved yet").exists)
+        XCTAssertFalse(app.text(containing: "Nothing is saved").exists)
         try app.audit()
     }
 }

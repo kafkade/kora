@@ -6,7 +6,7 @@ import Testing
 @MainActor
 @Suite struct LibraryModelTests {
     private func model(_ server: FeedServer = FeedServer()) -> LibraryModel {
-        LibraryModel(makeTransport: { server })
+        TestLibrary.model(makeTransport: { server })
     }
 
     @Test func addReloadsAndRemoveForgets() async throws {

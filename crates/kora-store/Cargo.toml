@@ -6,6 +6,14 @@ publish = false
 description = "kora's encrypted library store on kafkade-store, its launch decisions and its pointer"
 license = "AGPL-3.0-only"
 
+[features]
+# Debug UI tests only: an armed commit pauses inside its transaction after
+# writing its pages, so the UI tests can stop kora mid-write (data-model.md
+# `UI test fixture.rendezvous`). Enabled only through kora-ffi's
+# fault-injection; never in a Release build (`scripts/check-boundaries.py`,
+# `scripts/apple.py`).
+write-rendezvous = []
+
 [dependencies]
 kafkade-crypt = { workspace = true }
 # Every file operation is kafkade-store's; kora-store opens no file itself.

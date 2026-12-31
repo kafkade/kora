@@ -155,7 +155,6 @@ fn listening_actions_are_not_exported() {
             "fail_refresh",
             "find_show",
             "import_shows",
-            "in_memory",
             "library_folder_name",
             "new_database_key",
             "new_library_id",
@@ -170,6 +169,7 @@ fn listening_actions_are_not_exported() {
             "read_pointer",
             "remove_show",
             "shows",
+            "ui_test_write_paused",
         ]
     );
     for name in &exported {

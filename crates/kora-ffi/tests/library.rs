@@ -1,9 +1,12 @@
 //! The `Library` object: specs/004-podcast-library/contracts/library-boundary.md,
-//! and spec 006's encrypted constructors (contracts/library-boundary.md).
+//! and spec 006's encrypted constructors (contracts/library-boundary.md). Every
+//! test runs over the encrypted store in a temporary folder; the one test that
+//! needs the in-memory store's fault is in `memory_backend.rs`.
 
 mod common;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use kora_ffi::launch::{OpenFailure, Refusal};
@@ -30,8 +33,28 @@ fn mixed() -> Vec<u8> {
     std::fs::read(feeds().join("rss_mixed.xml")).expect("fixture")
 }
 
-fn library() -> std::sync::Arc<Library> {
-    Library::in_memory().expect("library")
+/// A new encrypted library in its own temporary folder, removed after the
+/// library closes.
+struct Opened {
+    library: Arc<Library>,
+    _folder: TempFolder,
+}
+
+impl std::ops::Deref for Opened {
+    type Target = Library;
+
+    fn deref(&self) -> &Library {
+        &self.library
+    }
+}
+
+fn library() -> Opened {
+    let folder = TempFolder::new();
+    let library = Library::create(folder.string(), KEY.to_vec()).expect("create");
+    Opened {
+        library,
+        _folder: folder,
+    }
 }
 
 /// A new encrypted library in a new temporary folder, closed again, so tests
@@ -187,30 +210,6 @@ fn missing_randomness_changes_nothing() {
         KoraError::RandomnessUnavailable
     );
     assert!(library.shows().expect("shows").is_empty());
-}
-
-#[test]
-fn a_fault_while_committing_closes_the_library() {
-    let library = library();
-    library.add_show(ADDRESS.to_string(), mixed()).expect("add");
-    library
-        .memory_store()
-        .expect("in memory")
-        .fault_next_commit();
-    let faulted = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        library.add_show("https://example.com/other.xml".to_string(), mixed())
-    }));
-    assert!(faulted.is_err(), "the injected fault must panic");
-    assert_eq!(library.shows().unwrap_err(), KoraError::LibraryUnavailable);
-    assert_eq!(
-        library
-            .add_show("https://example.com/third.xml".to_string(), mixed())
-            .unwrap_err(),
-        KoraError::LibraryUnavailable
-    );
-    // A new library starts empty and works.
-    let reopened = Library::in_memory().expect("library");
-    assert!(reopened.shows().expect("shows").is_empty());
 }
 
 #[test]
@@ -418,7 +417,6 @@ fn encrypted_library_keeps_its_shows() {
     assert_eq!(shows.len(), 1);
     assert_eq!(shows[0].id, added.show);
     assert_eq!(reopened.episodes(added.show).expect("episodes").len(), 2);
-    assert!(reopened.memory_store().is_none());
 }
 
 #[test]
@@ -561,7 +559,7 @@ fn export_round_trips_and_leaves_private_shows_out_by_default() {
     assert!(everything.contains("abc123def456ghi789"));
 
     // The export imports into a new library as the same 173 shows.
-    let other = Library::in_memory().expect("library");
+    let other = self::library();
     assert_eq!(
         other
             .import_shows(everything.into_bytes())

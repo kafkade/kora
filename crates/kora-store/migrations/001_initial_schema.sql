@@ -55,12 +55,41 @@ CREATE TABLE episode (
 
 CREATE INDEX episode_show ON episode (show);
 
--- An episode's show is fixed when the episode is first seen.
-CREATE TRIGGER episode_show_is_fixed
+-- Every identity a join replaced, and the identity it resolves to (spec 007,
+-- ADR-019). A later join lowers `survivor`, so a lookup is one step. `kind`
+-- is 1 for a show and 2 for an episode; its numbers never change meaning.
+CREATE TABLE identity_join (
+    replaced BLOB PRIMARY KEY CHECK (length(replaced) = 16),
+    survivor BLOB NOT NULL CHECK (length(survivor) = 16),
+    kind INTEGER NOT NULL CHECK (kind IN (1, 2)),
+    CHECK (replaced <> survivor)
+) STRICT;
+
+-- An episode's show is fixed when the episode is first seen, except that a
+-- show join moves the absorbed show's episodes to the survivor, in the same
+-- transaction that records the join.
+CREATE TRIGGER episode_show_moves_only_in_a_join
 BEFORE UPDATE OF show ON episode
 WHEN NEW.show IS NOT OLD.show
+    AND NOT EXISTS (SELECT 1 FROM identity_join
+                    WHERE replaced = OLD.show AND survivor = NEW.show AND kind = 1)
 BEGIN
-    SELECT RAISE(ABORT, 'an episode never changes show');
+    SELECT RAISE(ABORT, 'an episode changes show only in a show join');
+END;
+
+-- A replaced identity never names a show or an episode again.
+CREATE TRIGGER show_identity_not_replaced
+BEFORE INSERT ON show
+WHEN EXISTS (SELECT 1 FROM identity_join WHERE replaced = NEW.id)
+BEGIN
+    SELECT RAISE(ABORT, 'a replaced identity never returns');
+END;
+
+CREATE TRIGGER episode_identity_not_replaced
+BEFORE INSERT ON episode
+WHEN EXISTS (SELECT 1 FROM identity_join WHERE replaced = NEW.id)
+BEGIN
+    SELECT RAISE(ABORT, 'a replaced identity never returns');
 END;
 
 CREATE TABLE chapter (

@@ -26,11 +26,13 @@ state, resume and search ([spec 004](../../specs/004-podcast-library/spec.md),
 
 ## Stores
 
-`MemoryStore` keeps everything in memory and nothing after it's dropped. It is
-the only store: no unencrypted saving may exist, including in tests (FR-010).
-A fault while committing closes it, and every later call reports
-`Unavailable`; a fault while planning changes nothing. The encrypted store,
-`kora-store` (spec 006), passes the same conformance suite.
+`MemoryStore` keeps everything in memory and nothing after it's dropped: the
+reference the conformance suite and the sequence model check against, and the
+store of `kora-ffi`'s fault test. No unencrypted saving may exist, including in
+tests (FR-010). A fault while committing closes it, and every later call
+reports `Unavailable`; a fault while planning changes nothing. The apps keep
+their library in the encrypted store, `kora-store` (spec 006), which passes the
+same conformance suite; no app build links the in-memory store as a backend.
 
 ## Contracts and tests
 
@@ -52,5 +54,5 @@ A fault while committing closes it, and every later call reports
   failing seed. Every tenth seed runs up to 200 actions and the others up to
   50, to keep a debug run to seconds.
 
-Not yet built: the `kora-ffi` object that exposes the library to the apps, and
-the screens (spec 004 PR 2 onwards).
+`kora-ffi`'s `Library` exposes the library to the apps, over the encrypted
+store.

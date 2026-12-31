@@ -15,11 +15,18 @@ import KafkadeKeychain
 /// (`apple/KoraUITests/markers.txt`).
 public struct UITestSupport: Sendable {
     public static let launchArgument = "--kora-ui-test-support"
+    /// Every feed reports offline, so a relaunch shows only what was saved.
+    public static let offlineArgument = "--kora-ui-test-offline"
+    /// Arms the write rendezvous: the next write of the show titled
+    /// `KORA-UITEST-PAUSE` pauses inside its transaction (spec 006 data-model.md
+    /// `UI test fixture.rendezvous`). Rust reads it from the process's
+    /// arguments; it matches `kora_store::rendezvous::ARM_ARGUMENT`.
+    public static let armPauseArgument = "--kora-ui-test-arm-pause"
     /// The episode that gets a position.
     static let halfwayEpisode = "KORA-UITEST Alpha Halfway"
     static let halfwayPositionMs: UInt64 = 1_800_000
 
-    private let transport = SyntheticTransport()
+    private let transport: SyntheticTransport
 
     /// The OPML file that replaces the system file picker: two shows the
     /// synthetic transport serves, one private show it can't reach (its token
@@ -35,8 +42,21 @@ public struct UITestSupport: Sendable {
         </body></opml>
         """.utf8)
 
+    /// The OPML file for the import variant of the stopped write: it holds the
+    /// show titled `KORA-UITEST-PAUSE`, whose write pauses.
+    static let pauseSubscriptions = Data("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <opml version="2.0"><body>
+        <outline text="KORA-UITEST-PAUSE" type="rss" xmlUrl="https://kora-ui-test.invalid/pause.xml"/>
+        </body></opml>
+        """.utf8)
+
     static func fromLaunchArguments() -> UITestSupport? {
-        ProcessInfo.processInfo.arguments.contains(launchArgument) ? UITestSupport() : nil
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains(launchArgument) else { return nil }
+        return UITestSupport(transport: SyntheticTransport(
+            offline: arguments.contains(offlineArgument),
+            pauseArmed: arguments.contains(armPauseArgument)))
     }
 
     var makeTransport: @MainActor () -> any FeedTransport {
@@ -66,13 +86,22 @@ public struct UITestSupport: Sendable {
 /// | `/alpha.xml` | Three episodes | One new, one gone ("No longer in the feed") |
 /// | `/beta.xml` | Two episodes | The same |
 /// | `/flaky.xml` | One episode | Retrieval 2 fails with status 503, then works |
+/// | `/pause.xml` | `KORA-UITEST-PAUSE`, one episode; once the write rendezvous is armed, a new description and episode, so a refresh writes the show | The same |
 /// | `/offline.xml` | Offline | Offline |
 /// | anything else | Can't reach the server | The same |
 final class SyntheticTransport: FeedTransport, @unchecked Sendable {
     private let lock = NSLock()
     private var counts: [String: Int] = [:]
+    private let offline: Bool
+    private let pauseArmed: Bool
+
+    init(offline: Bool = false, pauseArmed: Bool = false) {
+        self.offline = offline
+        self.pauseArmed = pauseArmed
+    }
 
     func fetch(_ request: FeedRequest) async -> Result<Data, PreviewFailure> {
+        if offline { return .failure(.offline) }
         guard request.url.host() == "kora-ui-test.invalid", request.url.scheme == "https" else {
             return .failure(.cannotReachServer)
         }
@@ -94,6 +123,13 @@ final class SyntheticTransport: FeedTransport, @unchecked Sendable {
                 ("New", 1_767_312_000, 2400), ("Halfway", 1_767_225_600, 3600),
                 ("First", 1_767_052_800, 1500),
             ]))
+        case ("/pause.xml", _) where !pauseArmed:
+            return .success(Self.feed("PAUSE", [("Before", 1_767_052_800, 600)],
+                                      titleSuffix: "-PAUSE"))
+        case ("/pause.xml", _):
+            return .success(Self.feed("PAUSE", [
+                ("After", 1_767_225_600, 600), ("Before", 1_767_052_800, 600),
+            ], titleSuffix: "-PAUSE", descriptionSuffix: " PAUSE description, refreshed."))
         case ("/beta.xml", _):
             return .success(Self.feed("Beta", [
                 ("Second", 1_767_225_600, 900), ("Opening", 1_767_052_800, nil),
@@ -109,8 +145,12 @@ final class SyntheticTransport: FeedTransport, @unchecked Sendable {
         }
     }
 
-    /// An RSS feed whose titles all start with `KORA-UITEST <show>`.
-    private static func feed(_ show: String, _ episodes: [(String, Int, Int?)]) -> Data {
+    /// An RSS feed whose titles all start with `KORA-UITEST <show>`; the
+    /// show's title is `KORA-UITEST<titleSuffix>` and its description
+    /// `KORA-UITEST<descriptionSuffix>` if given.
+    private static func feed(_ show: String, _ episodes: [(String, Int, Int?)],
+                             titleSuffix: String? = nil,
+                             descriptionSuffix: String? = nil) -> Data {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone(identifier: "UTC")
@@ -128,8 +168,8 @@ final class SyntheticTransport: FeedTransport, @unchecked Sendable {
         return Data("""
             <?xml version="1.0" encoding="UTF-8"?>
             <rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd">
-            <channel><title>KORA-UITEST \(show) Show</title>
-            <description>KORA-UITEST \(show) description.</description>
+            <channel><title>KORA-UITEST\(titleSuffix ?? " \(show) Show")</title>
+            <description>KORA-UITEST\(descriptionSuffix ?? " \(show) description.")</description>
             \(items.joined(separator: "\n"))
             </channel></rss>
             """.utf8)
@@ -142,6 +182,9 @@ final class SyntheticTransport: FeedTransport, @unchecked Sendable {
 /// after checking both namespaces; relaunches keep it.
 public enum UITestFixture {
     public static let resetArgument = "--kora-ui-test-reset"
+    /// Removes the fixture's key item before opening, for the key-missing
+    /// refusal (contracts/launch.md row A12); the fixture's namespace only.
+    public static let removeKeyArgument = "--kora-ui-test-remove-key"
     static let folder = "kora-uitest"
     static let service = LibraryItems.uiTestService
     static let libraryID = Data(repeating: 0x4b, count: 16)

@@ -444,3 +444,16 @@ fn store_facts(facts: LaunchFacts) -> Option<kora_store::LaunchFacts> {
         },
     })
 }
+
+/// Debug UI tests only: whether a commit is paused at the write rendezvous
+/// (spec 006 data-model.md `UI test fixture.rendezvous`). Always exported, so
+/// the bindings match in every build; `Ok(false)` unless `kora-store`'s
+/// `write-rendezvous` is built in, which only `fault-injection` (Debug) does.
+#[uniffi::export]
+pub fn ui_test_write_paused() -> Result<bool, KoraError> {
+    enter();
+    #[cfg(feature = "fault-injection")]
+    return Ok(kora_store::rendezvous::paused());
+    #[cfg(not(feature = "fault-injection"))]
+    Ok(false)
+}

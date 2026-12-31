@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Enforce the explicitly small, non-publishable alpha dependency boundary."""
 
+import importlib.util
 import json
 from pathlib import Path
 import re
@@ -55,6 +56,10 @@ CONFORMANCE = "conformance"
 # fault-injection, never by an app build (spec 006 data-model.md
 # `UI test fixture.rendezvous`).
 RENDEZVOUS = "write-rendezvous"
+# kora-ffi's in-memory store: only kora-ffi's own tests enable it, never a
+# dependency or an app build (spec 006 contracts/library-boundary.md).
+MEMORY_BACKEND = "memory-backend"
+APPLE_SCRIPT = Path(__file__).with_name("apple.py")
 # Sources that must not reach files, the network or other processes (ADR-017).
 # kora-ffi's src/bin holds only UniFFI's binding generator, a build tool;
 # kora-store's src/tests is its cfg(test) folder (spec 006).
@@ -136,6 +141,8 @@ def main():
     errors.extend(library_fault_in_builds(active))
     errors.extend(test_only_in_builds(active))
     errors.extend(rendezvous_in_builds(active))
+    errors.extend(memory_backend_in_builds(active))
+    errors.extend(variant_problems(apple_variants()))
     errors.extend(temp_store())
     errors.extend(abort_profiles(tomllib.loads((ROOT / "Cargo.toml").read_text())))
     errors.extend(io_access())
@@ -153,7 +160,8 @@ def main():
     print("Active boundary passed: kora-feed, kora-ffi, kora-library, kora-store and "
           "kora-trust-lab only; no lab dependents, file, network or process access in "
           "kora-library, kora-ffi or kora-store, library fault, conformance suite, "
-          "kafkade-testkit or write rendezvous in app builds, temp_store changes, "
+          "kafkade-testkit, write rendezvous or memory backend in app builds, "
+          "temp_store changes, "
           "legacy paths or publishing.")
     return 0
 
@@ -251,6 +259,51 @@ def rendezvous_in_builds(active):
                     and (name, feature) != ("kora-ffi", LIBRARY_FAULT)):
                 errors.append(f"{name}'s {feature!r} feature enables kora-store's "
                               f"{RENDEZVOUS}; only kora-ffi's {LIBRARY_FAULT} may.")
+    return errors
+
+
+def memory_backend_in_builds(active):
+    """kora-ffi's memory-backend only in kora-ffi's tests: no other feature and
+    no dependency enables it."""
+    errors = []
+    for package in active:
+        name = package["name"]
+        for dependency in package["dependencies"]:
+            if (dependency["name"] == "kora-ffi"
+                    and MEMORY_BACKEND in dependency.get("features", [])):
+                errors.append(f"{name} enables kora-ffi's {MEMORY_BACKEND} in a dependency; "
+                              "only kora-ffi's tests may.")
+        for feature, enables in package.get("features", {}).items():
+            if ((name == "kora-ffi" and feature != MEMORY_BACKEND and MEMORY_BACKEND in enables)
+                    or forwards(enables, "kora-ffi", MEMORY_BACKEND)):
+                errors.append(f"{name}'s {feature!r} feature enables kora-ffi's "
+                              f"{MEMORY_BACKEND}; only kora-ffi's tests may.")
+    return errors
+
+
+def apple_variants():
+    """`scripts/apple.py`'s build variants: cargo flags and profile directory."""
+    spec = importlib.util.spec_from_file_location("apple_script", APPLE_SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.VARIANTS
+
+
+def variant_problems(variants):
+    """No build `apple.py` makes enables kora-ffi's memory-backend."""
+    errors = []
+    for variant, (flags, _profile) in variants.items():
+        features = []
+        for index, flag in enumerate(flags):
+            if flag.startswith("--features="):
+                features += flag.split("=", 1)[1].replace(",", " ").split()
+            elif flag in ("--features", "-F") and index + 1 < len(flags):
+                features += flags[index + 1].replace(",", " ").split()
+            elif flag == "--all-features":
+                features.append(MEMORY_BACKEND)
+        if any(feature.split("/")[-1] == MEMORY_BACKEND for feature in features):
+            errors.append(f"scripts/apple.py's {variant} build enables kora-ffi's "
+                          f"{MEMORY_BACKEND}; only kora-ffi's tests may.")
     return errors
 
 

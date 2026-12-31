@@ -1,7 +1,8 @@
 import XCTest
 
 /// Spec 004 Story 1: add a show from its preview, browse it, remove it, and see
-/// that nothing is saved (FR-001, FR-002, FR-005, FR-006, FR-008, FR-034).
+/// where the library is kept (FR-001, FR-002, FR-005, FR-006, FR-034; spec 006
+/// FR-005 replaces FR-008's notice).
 final class LibraryTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -76,15 +77,14 @@ final class LibraryTests: XCTestCase {
     }
 
     func testNoticeIsShown() throws {
-        let notice = "Nothing is saved yet. This build forgets your library when it closes."
-        // On Library, empty and with a show.
-        XCTAssertTrue(app.staticTexts[notice].waitForExistence(timeout: 10))
-        // Where shows are added, before confirming.
+        let notice = app.staticTexts["libraryLocation"]
+        // On Library, empty and with a show; not where shows are added.
+        XCTAssertTrue(notice.waitForExistence(timeout: 10))
         app.openAddShow()
-        XCTAssertTrue(app.staticTexts[notice].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.text(containing: "Nothing is saved").exists)
         app.buttons["Cancel"].tap()
         app.addSyntheticShow("beta.xml", title: "KORA-UITEST Beta Show")
-        XCTAssertTrue(app.staticTexts[notice].exists)
+        XCTAssertTrue(notice.exists)
     }
 
     func testInsecureAddressIsTriedSecurely() throws {

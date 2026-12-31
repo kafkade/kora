@@ -335,7 +335,7 @@ Verification rows (SC-009 to SC-011) are recorded in spec 006's plan instead.
 FR-041, settling D10's identity question before any build saves, continues as
 spec 006's FR-017, which gates its PR 3 on #105.
 
-### Revision 5 (proposed 2026-12-31 by the agent, not accepted)
+### Revision 5 (accepted 2026-12-31)
 
 PR 3 (import and export) differs from the plan in four small ways; no design
 change:
@@ -381,3 +381,4 @@ Two follow-ons, so neither spec drops them:
 | 2026-12-28 | Revision 2 | Accepted by the maintainer: `kora-library`'s opt-in `fault-injection` feature for the closed-failure conformance test. |
 | 2026-12-28 | Implementation | PR 2 authorized by the maintainer (`/speckit-implement` "spec 004 PR2"). PRs 3 and 4 not yet authorized. |
 | 2026-12-30 | Implementation | PR 3 authorized by the maintainer (chosen as the next PR, then `/speckit-implement`). PR 4 not yet authorized. |
+| 2026-12-31 | Revision 5 | Accepted by the maintainer: PR 3's four deviations (the Debug save-dialog label, cleanup through the dialog's binding, symbol toolbar buttons on the import summary, and its audit without Dynamic Type). |

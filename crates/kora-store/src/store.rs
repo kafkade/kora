@@ -705,6 +705,8 @@ fn commit(conn: &mut Connection, batch: Batch, fault: bool) -> Result<(), Fault>
         tx.prepare_cached("UPDATE library SET counter = ?1 WHERE id = 1")?
             .execute([codec::int(last.counter)?])?;
     }
+    #[cfg(feature = "write-rendezvous")]
+    rendezvous::pause_if_due(&tx, &batch)?;
     point("kora.before-commit");
     tx.commit()?;
     point("kora.after-commit");
@@ -954,4 +956,57 @@ fn apply_change(tx: &Transaction<'_>, change: &Change) -> Result<(), Fault> {
     )?
     .execute((id.as_bytes(), member_counter, member, index_counter, index))?;
     Ok(())
+}
+
+/// The Debug UI tests' stopped write (data-model.md `UI test fixture.rendezvous`;
+/// research R27, R31): armed by the launch argument, the next commit whose batch
+/// writes the show titled [`rendezvous::TITLE`] writes its changed pages to the
+/// database file and then pauses inside its transaction until kora is stopped.
+/// The next open must roll the journal back.
+#[cfg(feature = "write-rendezvous")]
+pub mod rendezvous {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::time::Duration;
+
+    use kora_library::change::Batch;
+    use rusqlite::Transaction;
+
+    use super::Fault;
+
+    /// The launch argument that arms the pause.
+    pub const ARM_ARGUMENT: &str = "--kora-ui-test-arm-pause";
+    /// The title of the show whose write pauses.
+    pub const TITLE: &str = "KORA-UITEST-PAUSE";
+
+    static PAUSED: AtomicBool = AtomicBool::new(false);
+    static USED: AtomicBool = AtomicBool::new(false);
+
+    /// Whether a commit is paused at the rendezvous.
+    pub fn paused() -> bool {
+        PAUSED.load(Ordering::SeqCst)
+    }
+
+    fn armed() -> bool {
+        static ARMED: OnceLock<bool> = OnceLock::new();
+        *ARMED.get_or_init(|| std::env::args().any(|argument| argument == ARM_ARGUMENT))
+    }
+
+    /// Whether `batch` writes the paused show.
+    pub(crate) fn due(batch: &Batch) -> bool {
+        batch.write_shows.iter().any(|show| show.title == TITLE)
+    }
+
+    /// Pauses an armed, due commit, once, after its pages reach the file.
+    pub(super) fn pause_if_due(tx: &Transaction<'_>, batch: &Batch) -> Result<(), Fault> {
+        if !armed() || !due(batch) || USED.swap(true, Ordering::SeqCst) {
+            return Ok(());
+        }
+        tx.flush_prepared_statement_cache();
+        tx.cache_flush()?;
+        PAUSED.store(true, Ordering::SeqCst);
+        loop {
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    }
 }

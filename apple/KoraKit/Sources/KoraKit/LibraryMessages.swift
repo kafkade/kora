@@ -83,8 +83,17 @@ extension LibraryFailure {
 /// Fixed wording from contracts/screens.md § Wording.
 public enum LibraryMessages {
     /// The notice on Library, and before adding a show (D2, FR-008).
-    public static let nothingIsSaved =
-        "Nothing is saved yet. This build forgets your library when it closes."
+    /// Where the library lives, on the Library screen until backups (#84)
+    /// exist (spec 006 FR-005, contracts/refusals.md § Notices).
+    public static var libraryLocation: String {
+        #if os(macOS)
+        "Your library is kept only on this Mac. Backups come later."
+        #else
+        "Your library is kept only on this iPhone. Backups come later."
+        #endif
+    }
+    /// Added by whichever of spec 004 PR 3 and spec 006 PR 3 merged second.
+    public static let keepACopy = "Until then, export your subscriptions to keep a copy."
     public static let unavailable =
         "Something went wrong and kora can't use this library. Close kora and open it again."
     /// A failed retrieval of an address that began as `http` (D7).
@@ -278,6 +287,8 @@ extension LibraryMessages {
     }
 
     /// While the key can't be read yet (row A9).
+    public static let opening = "Opening your library…"
+
     public static var waitingForUnlock: String {
         #if os(macOS)
         "kora can't read its key yet. Try again after you sign in."
@@ -319,8 +330,6 @@ extension LibraryMessages {
 extension LibraryMessages {
     public static let importTitle = "Import Subscriptions"
     public static let exportTitle = "Export Subscriptions"
-    /// The link on the notice, from PR 3.
-    public static let exportLink = "Export your subscriptions"
 
     /// "[n] new shows"
     public static func newShows(_ count: Int) -> String {
@@ -344,8 +353,7 @@ extension LibraryMessages {
 
     /// Before confirming: kora reads each new show's feed, and keeps nothing.
     public static let importNotice =
-        "kora reads each new show's feed, a few at a time, which contacts each show's server. "
-        + nothingIsSaved
+        "kora reads each new show's feed, a few at a time, which contacts each show's server."
 
     /// Why an entry can't be imported.
     public static func skipReason(_ reason: SkipReason) -> String {

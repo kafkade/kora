@@ -151,6 +151,18 @@ class SwiftSourceTests(unittest.TestCase):
                 self.assertEqual(APPLE.forbidden_swift(source), expected)
 
 
+class RetiredNoticeTests(unittest.TestCase):
+    def test_spec_004_notice_is_gone(self):
+        # Spec 006 FR-005: the apps save, so "nothing is saved" may not return.
+        self.assertEqual(APPLE.retired_notice(
+            'Text("Nothing is saved yet. This build forgets your library when it closes.")'),
+            ["Nothing is saved yet", "forgets your library"])
+        self.assertEqual(APPLE.retired_notice('"This build forgets your library"'),
+                         ["forgets your library"])
+        self.assertEqual(APPLE.retired_notice('Text("Your library is kept only on this Mac.")'),
+                         [])
+
+
 class StorageSourceTests(unittest.TestCase):
     def test_forbidden_storage(self):
         cases = {
@@ -424,9 +436,72 @@ class ReleaseLinkTests(unittest.TestCase):
         self.assertEqual(APPLE.package_problems(support),
                          ["KafkadeTestSupport reaches a target that isn't a test"])
 
+    def test_memory_backend_symbols(self):
+        # Every final app, Debug and Release: the exported in-memory constructor
+        # and the memory backend's own constructor (spec 006 FR-009).
+        self.assertEqual(APPLE.memory_backend_problems(
+            b"kafkade_store6engine32keep_temporary_storage_in_memory"), [])
+        for marker in (b"7LibraryC8inMemoryACyKFZ", b"7Library15memory_with_ids"):
+            with self.subTest(marker=marker):
+                self.assertEqual(len(APPLE.memory_backend_problems(b"x " + marker + b" y")), 1)
+        # Release apps also lack the in-memory store itself.
+        self.assertEqual(APPLE.symbol_problems(b"12kora_library6memory11MemoryStore3new"),
+                         ["MemoryStore"])
+
     def test_forbidden_symbols(self):
         self.assertEqual(APPLE.symbol_problems(b"kora binary with CCCrypt"), [])
         for marker in APPLE.FORBIDDEN_SYMBOLS:
             with self.subTest(marker=marker):
                 found = APPLE.symbol_problems(b"prefix " + marker + b" suffix")
                 self.assertEqual(len(found), 1)
+
+
+class InterruptionSequenceTests(unittest.TestCase):
+    """spec 006 T060 and T088: the stopped-write sequence and the scan's precondition."""
+
+    def test_ordinary_run_skips_the_sequence(self):
+        command = APPLE.ui_test_command("DEVICE", "com.kafkade.kora", Path("/r.xcresult"))
+        self.assertIn("-skip-testing:KoraUITests/InterruptionTests", command)
+        self.assertEqual(command[:2], ["xcodebuild", "test"])
+        step = APPLE.ui_test_command("DEVICE", "com.kafkade.kora", Path("/r.xcresult"),
+                                     only="testBaseline")
+        self.assertEqual(step[:2], ["xcodebuild", "test-without-building"])
+        self.assertIn("-only-testing:KoraUITests/InterruptionTests/testBaseline", step)
+        self.assertNotIn("-skip-testing:KoraUITests/InterruptionTests", step)
+
+    def test_steps_run_in_order_with_both_variants(self):
+        names = [name for steps in APPLE.INTERRUPTION_STEPS for name in steps]
+        self.assertEqual(names, [
+            "testBaseline", "testRefreshPausesInWrite", "testRecoverAfterPause",
+            "testImportBaseline", "testImportPausesInWrite", "testRecoverAfterImportPause",
+        ])
+
+    def test_fixture_database_must_exist_and_hold_data(self):
+        with tempfile.TemporaryDirectory() as root:
+            container = Path(root)
+            self.assertIsNone(APPLE.fixture_database(container))
+            folder = container / "Library/Application Support/kora-uitest/libraries/abc"
+            folder.mkdir(parents=True)
+            (folder / "library.db").write_bytes(b"")
+            self.assertIsNone(APPLE.fixture_database(container))
+            (folder / "library.db").write_bytes(b"pages")
+            self.assertEqual(APPLE.fixture_database(container), folder / "library.db")
+            # The apps' own library is never the fixture.
+            other = container / "Library/Application Support/kora/libraries/abc"
+            other.mkdir(parents=True)
+            (other / "library.db").write_bytes(b"pages")
+            self.assertEqual(APPLE.fixture_database(container), folder / "library.db")
+
+    def test_a_stopped_write_is_proved_before_recovery(self):
+        good = dict(running=False, journal=b"journal", before="a", after="b")
+        self.assertEqual(APPLE.interruption_problems(**good), [])
+        cases = {
+            "running": dict(good, running=True),
+            "no journal": dict(good, journal=None),
+            "empty journal": dict(good, journal=b""),
+            "database unchanged": dict(good, after="a"),
+            "no database": dict(good, after=None),
+        }
+        for name, case in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(len(APPLE.interruption_problems(**case)), 1, name)

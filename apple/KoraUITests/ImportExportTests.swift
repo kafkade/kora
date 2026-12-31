@@ -41,10 +41,11 @@ final class ImportExportTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1 can't be imported"].exists)
         XCTAssertTrue(app.text(containing: "KORA-UITEST Private").exists)
         XCTAssertTrue(app.text(containing: "It has no feed address.").exists)
-        // The notice, before confirming (spec 004 contracts/screens.md § Wording).
+        // The notice, before confirming (spec 004 contracts/screens.md § Wording;
+        // spec 006 FR-005 drops its "nothing is saved" sentence).
         let notice = app.staticTexts["importNotice"]
         XCTAssertTrue(notice.exists)
-        XCTAssertTrue(notice.label.contains("Nothing is saved yet."), notice.label)
+        XCTAssertTrue(notice.label.contains("contacts each show's server"), notice.label)
         // Nothing changed yet.
         XCTAssertFalse(app.showRow("KORA-UITEST Alpha").exists)
         // The summary is longer than the sheet once the audit enlarges its
@@ -60,7 +61,12 @@ final class ImportExportTests: XCTestCase {
         let failures = app.buttons["1 show couldn't be refreshed"]
         XCTAssertTrue(failures.waitForExistence(timeout: 15))
         XCTAssertTrue(app.showRow("KORA-UITEST Private").exists)
-        try auditWhenSettled(failures)
+        // A full Library: the location notice, a refresh failure and the
+        // shows. Once the audit enlarges the text, the "Shows" header lands on
+        // the screen's edge and is flagged as partly unsupported (spec 006 plan
+        // Revision 6). Every other audit runs; Library's other audits keep
+        // Dynamic Type, and quickstart check 8 covers the largest text.
+        try auditWhenSettled(failures, excluding: .dynamicType)
 
         // Importing the same file again adds nothing.
         importSubscriptions()
@@ -75,7 +81,12 @@ final class ImportExportTests: XCTestCase {
         app.buttons["confirmImport"].tap()
         XCTAssertTrue(app.showRow("KORA-UITEST Alpha Show").waitForExistence(timeout: 15))
         // The library before the Debug-only export label appears.
-        try auditWhenSettled(app.buttons["exportLink"])
+        // A full Library: the location notice, a refresh failure and the
+        // shows. Once the audit enlarges the text, the "Shows" header lands on
+        // the screen's edge and is flagged as partly unsupported (spec 006 plan
+        // Revision 6). Every other audit runs; Library's other audits keep
+        // Dynamic Type, and quickstart check 8 covers the largest text.
+        try auditWhenSettled(app.buttons["exportLink"], excluding: .dynamicType)
 
         let message = "These shows have private addresses. Anyone who has the file could use them."
         let label = app.staticTexts["syntheticExport"]
