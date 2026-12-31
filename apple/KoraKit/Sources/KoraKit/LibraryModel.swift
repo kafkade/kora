@@ -214,6 +214,39 @@ public final class LibraryModel {
         return result
     }
 
+    /// What importing an OPML file would do. Changes nothing and makes no
+    /// request (spec 004 FR-019).
+    public func importSummary(_ data: Data) async -> Result<ImportSummary, LibraryFailure> {
+        guard let service else { return .failure(.unavailable) }
+        return await service.readImport(data)
+    }
+
+    /// Adds the new shows in an OPML file, then reads their feeds, four at a
+    /// time, as one stoppable refresh (D8 A). Returns how many were added.
+    public func importShows(_ data: Data) async -> Result<Int, LibraryFailure> {
+        guard let service else { return .failure(.unavailable) }
+        let result = await service.importShows(data)
+        _ = check(result)
+        await reload()
+        if case let .success(added) = result, !added.isEmpty, !isRefreshingAll {
+            start(added, counted: true)
+        }
+        return result.map(\.count)
+    }
+
+    /// Titles of the shows an export would leave out unless the listener
+    /// includes them.
+    public func privateExportTitles() async -> Result<[String], LibraryFailure> {
+        guard let service else { return .failure(.unavailable) }
+        return await service.privateExportTitles()
+    }
+
+    /// The library as OPML text, with private shows only when chosen.
+    public func exportSubscriptions(includePrivate: Bool) async -> Result<String, LibraryFailure> {
+        guard let service else { return .failure(.unavailable) }
+        return await service.exportSubscriptions(includePrivate: includePrivate)
+    }
+
     /// Refreshes one show, unless it is already refreshing.
     public func refresh(_ show: ShowID) {
         start([show], counted: false)

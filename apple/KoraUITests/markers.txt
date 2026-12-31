@@ -5,3 +5,5 @@
 # trust_scan.py still reads, can't be used as written. Every synthetic episode's
 # GUID holds this one (apple/KoraKit/Sources/KoraKit/UITestSupport.swift).
 KORAUITESTCONTENT
+# The private synthetic feed's token (spec 004 import and export).
+KORAUITESTPRIVATE01

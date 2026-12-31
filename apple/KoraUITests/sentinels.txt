@@ -7,3 +7,5 @@
 KORA-UITEST
 # The synthetic feed host, typed into the address field.
 kora-ui-test.invalid
+# The private synthetic feed's token, from UITestSupport.subscriptions.
+KORAUITESTPRIVATE01

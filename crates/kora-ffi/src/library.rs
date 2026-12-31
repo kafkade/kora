@@ -17,7 +17,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use kora_feed::address::FeedAddress;
+use kora_feed::address::{AddressError, FeedAddress};
+use kora_feed::opml::{self, PrivateFeeds};
 use kora_library::change::Batch;
 use kora_library::model::{self, EpisodeId, FailureReason, QueueEntry, Show, ShowId, Status};
 use kora_library::refresh::{self, RequestKind};
@@ -213,6 +214,44 @@ pub struct RefreshRequest {
     pub kind: RefreshKind,
 }
 
+/// The largest OPML file kora reads (spec 004 data-model.md Limits).
+pub const MAX_OPML_BYTES: usize = 10 * 1024 * 1024;
+
+/// An entry in an OPML file, by its position and title. No address crosses.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ImportEntry {
+    /// Its 1-based position among the file's feed entries.
+    pub position: u64,
+    pub title: String,
+}
+
+/// Why an entry can't be imported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum SkipReason {
+    MissingAddress,
+    AddressEmpty,
+    AddressMalformed,
+    AddressUnsupportedScheme,
+    AddressMissingHost,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SkippedEntry {
+    pub entry: ImportEntry,
+    pub reason: SkipReason,
+}
+
+/// What importing a file would do (spec 004 data-model.md `Import summary`).
+/// Built from the file's bytes, never stored.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct ImportSummary {
+    /// Shows that would be added, in file order.
+    pub new: Vec<ImportEntry>,
+    /// Entries already in the library, or repeated in the file.
+    pub already_present: Vec<ImportEntry>,
+    pub skipped: Vec<SkippedEntry>,
+}
+
 /// What handing back a refresh did.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum RefreshOutcome {
@@ -352,6 +391,60 @@ impl Library {
         })
     }
 
+    /// What importing `bytes` as OPML would do, changing nothing. A file over
+    /// 10 MiB is `OpmlTooLarge`.
+    pub fn read_import(&self, bytes: Vec<u8>) -> Result<ImportSummary, KoraError> {
+        enter();
+        let summary = self.inner.import_summary(opml_bytes(&bytes)?)?;
+        Ok(ImportSummary {
+            new: summary.new.into_iter().map(import_entry).collect(),
+            already_present: summary
+                .already_present
+                .into_iter()
+                .map(import_entry)
+                .collect(),
+            skipped: summary
+                .skipped
+                .into_iter()
+                .map(|skipped| SkippedEntry {
+                    entry: import_entry(skipped.entry),
+                    reason: skipped.reason.into(),
+                })
+                .collect(),
+        })
+    }
+
+    /// Add a show for each new entry in `bytes`, in file order, titled from
+    /// the file and not yet read. Returns the added shows' IDs.
+    pub fn import_shows(&self, bytes: Vec<u8>) -> Result<Vec<Vec<u8>>, KoraError> {
+        enter();
+        let bytes = opml_bytes(&bytes)?;
+        let mut ids = self.ids;
+        Ok(self
+            .inner
+            .import(bytes, &mut ids)?
+            .into_iter()
+            .map(|show| show.as_bytes().to_vec())
+            .collect())
+    }
+
+    /// Titles of the shows whose addresses carry a credential, by title.
+    pub fn private_export_titles(&self) -> Result<Vec<String>, KoraError> {
+        enter();
+        Ok(self.inner.private_export_titles()?)
+    }
+
+    /// Every show as OPML text, with private ones only when `include_private`.
+    /// The listener asked for it, so it holds addresses.
+    pub fn export_subscriptions(&self, include_private: bool) -> Result<String, KoraError> {
+        enter();
+        Ok(self.inner.export(if include_private {
+            PrivateFeeds::Include
+        } else {
+            PrivateFeeds::LeaveOut
+        })?)
+    }
+
     /// Report that retrieving `request` failed. A current address's failure is
     /// recorded and nothing else changes; a request that no longer applies is
     /// ignored.
@@ -426,6 +519,39 @@ impl Library {
             queued_episodes: u64::try_from(record.queued).unwrap_or(u64::MAX),
             played_episodes: u64::try_from(record.played).unwrap_or(u64::MAX),
         })
+    }
+}
+
+fn opml_bytes(bytes: &[u8]) -> Result<&[u8], KoraError> {
+    if bytes.len() > MAX_OPML_BYTES {
+        Err(KoraError::OpmlTooLarge)
+    } else {
+        Ok(bytes)
+    }
+}
+
+fn import_entry(entry: opml::EntryRef) -> ImportEntry {
+    ImportEntry {
+        position: u64::try_from(entry.position).unwrap_or(u64::MAX),
+        title: entry.title,
+    }
+}
+
+impl From<opml::SkipReason> for SkipReason {
+    fn from(reason: opml::SkipReason) -> Self {
+        match reason {
+            opml::SkipReason::MissingAddress => SkipReason::MissingAddress,
+            opml::SkipReason::InvalidAddress(AddressError::Empty) => SkipReason::AddressEmpty,
+            opml::SkipReason::InvalidAddress(AddressError::Malformed) => {
+                SkipReason::AddressMalformed
+            }
+            opml::SkipReason::InvalidAddress(AddressError::UnsupportedScheme) => {
+                SkipReason::AddressUnsupportedScheme
+            }
+            opml::SkipReason::InvalidAddress(AddressError::MissingHost) => {
+                SkipReason::AddressMissingHost
+            }
+        }
     }
 }
 

@@ -50,6 +50,26 @@ public actor LibraryService {
         call { try library.episodes(show: show.bytes) }
     }
 
+    /// What importing an OPML file would do; changes nothing.
+    public func readImport(_ data: Data) -> Result<ImportSummary, LibraryFailure> {
+        call { try library.readImport(bytes: data) }
+    }
+
+    /// Adds the new shows in an OPML file, in file order, not yet read.
+    public func importShows(_ data: Data) -> Result<[ShowID], LibraryFailure> {
+        call { try library.importShows(bytes: data).map(ShowID.init) }
+    }
+
+    /// Titles of the shows whose addresses carry a credential.
+    public func privateExportTitles() -> Result<[String], LibraryFailure> {
+        call { try library.privateExportTitles() }
+    }
+
+    /// Every show as OPML, with private ones only when asked.
+    public func exportSubscriptions(includePrivate: Bool) -> Result<String, LibraryFailure> {
+        call { try library.exportSubscriptions(includePrivate: includePrivate) }
+    }
+
     /// What to retrieve to refresh a show. Its address is wrapped at once in a
     /// redacting `FeedRequest`.
     func beginRefresh(_ show: ShowID) -> Result<RefreshTicket, LibraryFailure> {

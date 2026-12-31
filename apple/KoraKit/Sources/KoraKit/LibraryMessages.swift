@@ -13,6 +13,8 @@ public enum LibraryFailure: Error, Equatable, Hashable, Sendable {
     case feed(PreviewFailure)
     /// An OPML file couldn't be read.
     case opml(OpmlProblem)
+    /// The chosen file couldn't be opened.
+    case fileUnreadable
     /// Anything else, including a Rust panic, whose text is discarded.
     case internalFault
 
@@ -42,6 +44,8 @@ public enum LibraryFailure: Error, Equatable, Hashable, Sendable {
             "This file's text can't be read."
         case .opml(.tooLarge):
             "This file is larger than kora can read (10 MB)."
+        case .fileUnreadable:
+            "kora couldn't open this file."
         case .internalFault:
             PreviewFailure.internalFault.message
         }
@@ -308,4 +312,55 @@ extension LibraryMessages {
     public static let getHelpLinkTitle = "Open kora's wiki"
     public static let getHelpLinkNote = "Nothing is sent unless you follow the link."
     public static let getHelpURL = URL(string: "https://kora.kafkade.com")!
+}
+
+// MARK: Import and export (spec 004 contracts/screens.md)
+
+extension LibraryMessages {
+    public static let importTitle = "Import Subscriptions"
+    public static let exportTitle = "Export Subscriptions"
+    /// The link on the notice, from PR 3.
+    public static let exportLink = "Export your subscriptions"
+
+    /// "[n] new shows"
+    public static func newShows(_ count: Int) -> String {
+        count == 1 ? "1 new show" : "\(count) new shows"
+    }
+
+    /// "[n] already in your library"
+    public static func alreadyPresent(_ count: Int) -> String {
+        "\(count) already in your library"
+    }
+
+    /// "[n] can't be imported"
+    public static func skipped(_ count: Int) -> String {
+        "\(count) can't be imported"
+    }
+
+    /// "Import [n] shows"
+    public static func importAction(_ count: Int) -> String {
+        count == 1 ? "Import 1 Show" : "Import \(count) Shows"
+    }
+
+    /// Before confirming: kora reads each new show's feed, and keeps nothing.
+    public static let importNotice =
+        "kora reads each new show's feed, a few at a time, which contacts each show's server. "
+        + nothingIsSaved
+
+    /// Why an entry can't be imported.
+    public static func skipReason(_ reason: SkipReason) -> String {
+        switch reason {
+        case .missingAddress: "It has no feed address."
+        case .addressEmpty: "Its feed address is empty."
+        case .addressMalformed: "Its feed address isn't a valid web address."
+        case .addressUnsupportedScheme: "Its feed address isn't a web address."
+        case .addressMissingHost: "Its feed address has no host."
+        }
+    }
+
+    /// The private-feeds choice before an export.
+    public static let privateExportMessage =
+        "These shows have private addresses. Anyone who has the file could use them."
+    public static let leaveThemOut = "Leave Them Out"
+    public static let includeThem = "Include Them"
 }

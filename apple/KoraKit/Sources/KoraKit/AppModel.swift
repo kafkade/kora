@@ -17,6 +17,14 @@ public final class AppModel {
     public var selection: ShowID?
     /// The show whose removal is being confirmed.
     public var confirmingRemoval: ShowID?
+    /// Whether the file picker for an import is showing (menus set it).
+    public var showingImport = false
+    /// Set by menus and the notice's link to start an export.
+    public var showingExport = false
+    /// Debug UI tests only: an OPML file that replaces the system file picker,
+    /// and the last export, which replaces the save dialog (research R12).
+    public internal(set) var syntheticImport: Data?
+    public var lastSyntheticExport: String?
 
     /// `makeTransport` is called only when a preview or refresh starts, so
     /// launching the app makes no network request (FR-033).
@@ -46,6 +54,7 @@ extension AppModel {
                       library: LibraryModel(service: try? LibraryService(),
                                             makeTransport: support.makeTransport,
                                             adjustEpisodes: support.adjust))
+            syntheticImport = UITestSupport.subscriptions
             return
         }
         #endif

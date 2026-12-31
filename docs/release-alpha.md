@@ -38,9 +38,10 @@ errors. Credential-bearing URLs require explicit handling; no silent export.
 The shared parser now reads and writes real OPML layouts and passes a sanitized
 Pocket Casts fixture ([spec 001](../specs/001-feed-portability/spec.md)). The apps
 can add a show by its address, trying a plain `http` address over `https` only
-([spec 004](../specs/004-podcast-library/spec.md) PR 2), but cannot import or
-export subscriptions yet, and the library is forgotten when kora closes, so the
-gate stays pending.
+([spec 004](../specs/004-podcast-library/spec.md) PR 2), and import and export
+subscription OPML, with a summary before importing and private addresses left
+out of an export unless the listener includes them (spec 004 PR 3). The library
+is still forgotten when kora closes, so the gate stays pending.
 
 ### R-03
 

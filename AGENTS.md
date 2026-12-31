@@ -10,8 +10,9 @@ multi-source terminal player. Keep the name lowercase.
 Active code today: `crates/kora-feed` (parsing), `crates/kora-library` (the
 library rules over an in-memory store, spec 004), `crates/kora-ffi` (the UniFFI
 boundary) and the iPhone and Mac apps in `apple/`, which add, browse, refresh
-and remove shows in a library held in memory only: it is forgotten when kora
-closes, and nothing is saved. `crates/kora-trust-lab` and `apple/TrustLab` are
+and remove shows, and import and export them as OPML, in a library held in
+memory only: it is forgotten when kora closes, and nothing is saved.
+`crates/kora-trust-lab` and `apple/TrustLab` are
 the spec 003 trust-design prototype: development-only, never linked by the
 apps. Saving the library, playback, encrypted storage and iCloud sync are
 planned, not implemented. Do not report them as working because a document,
