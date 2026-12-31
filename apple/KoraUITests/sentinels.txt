@@ -9,3 +9,5 @@ KORA-UITEST
 kora-ui-test.invalid
 # The private synthetic feed's token, from UITestSupport.subscriptions.
 KORAUITESTPRIVATE01
+# Search terms the UI tests type (SearchTests.swift); never kept.
+KORAUITESTSEARCH01

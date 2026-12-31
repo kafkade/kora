@@ -15,8 +15,21 @@ public final class AppModel {
     public let library: LibraryModel
     /// Whether the "Add a show" sheet is showing (menus and buttons set it).
     public var showingAddShow = false
-    /// The open show: pushed on iPhone, the main area on Mac.
-    public var selection: ShowID?
+    /// The open show: pushed on iPhone, the main area on Mac. Opening one
+    /// leaves Up Next.
+    public var selection: ShowID? {
+        didSet {
+            if selection != nil { showingUpNext = false }
+            if selection != oldValue { selectedEpisode = nil }
+        }
+    }
+    /// Up Next is showing: the second tab on iPhone, the first sidebar item on Mac.
+    public var showingUpNext = false {
+        didSet { if showingUpNext != oldValue { selectedEpisode = nil } }
+    }
+    /// The Mac's selected episode, which the Episode menu acts on. Cleared
+    /// when the main area changes, so the menu never acts on one out of view.
+    public var selectedEpisode: EpisodeID?
     /// The show whose removal is being confirmed.
     public var confirmingRemoval: ShowID?
     /// Whether the file picker for an import is showing (menus set it).
@@ -80,6 +93,8 @@ extension AppModel {
             if arguments.contains(UITestSupport.armPauseArgument) {
                 syntheticImport = UITestSupport.pauseSubscriptions
                 watchForPausedWrite()
+            } else if arguments.contains(UITestSupport.largeLibraryArgument) {
+                syntheticImport = UITestSupport.largeSubscriptions
             } else {
                 syntheticImport = UITestSupport.subscriptions
             }

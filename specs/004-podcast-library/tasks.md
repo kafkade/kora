@@ -242,15 +242,15 @@ touch, keyboard and VoiceOver, mark episodes played and unplayed, compare the or
 
 ### Boundary and KoraKit (PR 4)
 
-- [ ] T082 [US4] Export `up_next`, `play_next`, `add_to_end`, `move_up_next`, `remove_from_up_next`, `mark_played` and `mark_unplayed` with `UpNextItem` in `crates/kora-ffi/src/library.rs`, tested in `crates/kora-ffi/tests/library.rs`
-- [ ] T083 [P] [US4] Add KoraKit tests for the queue and played actions and reloads in `apple/KoraKit/Tests/KoraKitTests/LibraryModelTests.swift`, then implement them in `apple/KoraKit/Sources/KoraKit/LibraryModel.swift` and `LibraryService.swift`
+- [x] T082 [US4] Export `up_next`, `play_next`, `add_to_end`, `move_up_next`, `remove_from_up_next`, `mark_played` and `mark_unplayed` with `UpNextItem` in `crates/kora-ffi/src/library.rs`, tested in `crates/kora-ffi/tests/library.rs` (verified: written first, failing to compile without the exports; then `cargo test -p kora-ffi --locked` passed with `up_next_actions_follow_the_queue_rules`, `played_actions_leave_up_next_and_start_again`, `queue_and_played_actions_need_a_known_episode` and `removing_a_show_empties_its_up_next_entries`; `listening_actions_are_not_exported` lists the new exports. `up_next` returns `EpisodeItem`s, plan.md Revision 6 (proposed))
+- [x] T083 [P] [US4] Add KoraKit tests for the queue and played actions and reloads in `apple/KoraKit/Tests/KoraKitTests/LibraryModelTests.swift`, then implement them in `apple/KoraKit/Sources/KoraKit/LibraryModel.swift` and `LibraryService.swift` (verified: `queueActionsReload` and `playedActionsReload` passed in KoraKit's 93 tests on the Mac and 88 on the iPhone simulator, in `python3 scripts/apple.py test`; Move Up and Move Down are `moveUp` and `moveDown`, and a drag is `move(fromOffsets:toOffset:)`)
 
 ### Screens (PR 4)
 
-- [ ] T084 [US4] Add `apple/Shared/UpNextView.swift`: the notice, the queue, an empty state, drag to reorder, "Move up" and "Move down" accessibility actions, and remove
-- [ ] T085 [US4] Add Play next, Add to end and Mark played or unplayed to episode context menus and swipe actions in `apple/Shared/EpisodeRow.swift`, and the Episode menu with ⌥⌘↑ and ⌥⌘↓ on Mac in `apple/KoraMac/KoraMacApp.swift`; no control plays audio (FR-030)
-- [ ] T086 [US4] Add the iPhone tabs (Library, Up Next) in `apple/Kora/KoraApp.swift` and Up Next as the first sidebar item on Mac in `apple/KoraMac/KoraMacApp.swift` (D1)
-- [ ] T087 [US4] Write UI tests `testBuildAndReorderUpNext` (touch and the accessibility move actions), `testMarkPlayedAndUnplayed` and `testNoticeIsShown` on Up Next in `apple/KoraUITests/UpNextTests.swift`, with accessibility audits
+- [x] T084 [US4] Add `apple/Shared/UpNextView.swift`: the notice, the queue, an empty state, drag to reorder, "Move up" and "Move down" accessibility actions, and remove (verified: `testBuildAndReorderUpNext` passed with audits of Up Next; drag to reorder in edit mode, Move Up and Move Down as VoiceOver actions and in the context menu, a swipe to remove, and "Up Next is empty". No notice on Up Next: spec 006 shows it on Library only, plan.md Revision 6 (proposed))
+- [x] T085 [US4] Add Play next, Add to end and Mark played or unplayed to episode context menus and swipe actions in `apple/Shared/EpisodeRow.swift`, and the Episode menu with ⌥⌘↑ and ⌥⌘↓ on Mac in `apple/KoraMac/KoraMacApp.swift`; no control plays audio (FR-030) (verified: `testBuildAndReorderUpNext` and `testMarkPlayedAndUnplayed` use the context menu and both swipes; the Mac's Episode menu and ⌥⌘↑ and ⌥⌘↓ build in Debug and Release and are quickstart check 6. No playback framework or call in `crates/kora-library`, `crates/kora-ffi`, `crates/kora-store` or `apple/` outside the trust lab (FR-030))
+- [x] T086 [US4] Add the iPhone tabs (Library, Up Next) in `apple/Kora/KoraApp.swift` and Up Next as the first sidebar item on Mac in `apple/KoraMac/KoraMacApp.swift` (D1) (verified: the UI tests use the Library and Up Next tabs; the Mac sidebar lists Up Next first, built in Debug and Release, and is quickstart check 6)
+- [x] T087 [US4] Write UI tests `testBuildAndReorderUpNext` (touch and the accessibility move actions), `testMarkPlayedAndUnplayed` and `testNoticeIsShown` on Up Next in `apple/KoraUITests/UpNextTests.swift`, with accessibility audits (verified: `testBuildAndReorderUpNext` and `testMarkPlayedAndUnplayed` passed with audits; `testNoticeIsShown` on Up Next doesn't apply, plan.md Revision 6 (proposed))
 
 **Checkpoint**: Story 4 passes on both apps.
 
@@ -276,8 +276,8 @@ compare position and played state; show the resulting states using test data.
 
 ### Screens (PR 4)
 
-- [ ] T092 [US5] Show position and time left in `apple/Shared/EpisodeRow.swift` and `apple/Shared/UpNextView.swift`: time left hidden when the duration is unknown or the result isn't above zero, status in words
-- [ ] T093 [US5] Extend `apple/KoraUITests/UpNextTests.swift` with a test that the named episode from the UI test support shows "In progress" and its time left, and that no control suggests playback works
+- [x] T092 [US5] Show position and time left in `apple/Shared/EpisodeRow.swift` and `apple/Shared/UpNextView.swift`: time left hidden when the duration is unknown or the result isn't above zero, status in words (verified: `positionIsWritten` passed: "At [position] · [time] left", with no time left when the duration is unknown or nothing is left, and nothing unless in progress)
+- [x] T093 [US5] Extend `apple/KoraUITests/UpNextTests.swift` with a test that the named episode from the UI test support shows "In progress" and its time left, and that no control suggests playback works (verified: `testProgressShowsWithoutPlayback` passed: the named episode shows "In progress", where it stopped and its time left in Up Next, and no button or text reads Play, Pause or Resume)
 
 **Checkpoint**: Story 5's rules pass in Rust, and progress displays on both apps.
 
@@ -300,14 +300,14 @@ titles with different capitals and accents and compare results.
 
 ### Boundary and KoraKit (PR 4)
 
-- [ ] T096 [US6] Export `search` with `SearchResults` in `crates/kora-ffi/src/library.rs`, tested in `crates/kora-ffi/tests/library.rs`
-- [ ] T097 [P] [US6] Add `searchMakesNoRequests` to `apple/KoraKit/Tests/KoraKitTests/`, and make sure search terms are never kept in `LibraryModel`
+- [x] T096 [US6] Export `search` with `SearchResults` in `crates/kora-ffi/src/library.rs`, tested in `crates/kora-ffi/tests/library.rs` (verified: `search_folds_case_and_accents_and_groups_results` passed in `cargo test -p kora-ffi --locked`)
+- [x] T097 [P] [US6] Add `searchMakesNoRequests` to `apple/KoraKit/Tests/KoraKitTests/`, and make sure search terms are never kept in `LibraryModel` (verified: `searchMakesNoRequests` passed: no request, the library's revision unchanged, and no search text in the model's stored properties)
 
 ### Screens (PR 4)
 
-- [ ] T098 [US6] Add search in `apple/Shared/SearchView.swift`: the field at the top of Library on iPhone and in the toolbar on Mac, without autocorrection; grouped results with the same actions as the library; "No matches in your library"
-- [ ] T099 [US6] Write a UI search test in `apple/KoraUITests/SearchTests.swift` with an accessibility audit, and add its search terms to `apple/KoraUITests/sentinels.txt`
-- [ ] T100 [US6] Add the large synthetic library (200 shows, 50,000 episodes) to the Debug UI test support in `apple/KoraKit/Sources/KoraKit/UITestSupport.swift` for quickstart manual check 10
+- [x] T098 [US6] Add search in `apple/Shared/SearchView.swift`: the field at the top of Library on iPhone and in the toolbar on Mac, without autocorrection; grouped results with the same actions as the library; "No matches in your library" (verified: `testSearchFoldsCaseAndAccents` passed on iPhone; the Mac's toolbar field builds in Debug and Release and is quickstart check 6. The field's prompt is "Search": "Search your library" failed every Library audit, clipped at large Dynamic Type sizes)
+- [x] T099 [US6] Write a UI search test in `apple/KoraUITests/SearchTests.swift` with an accessibility audit, and add its search terms to `apple/KoraUITests/sentinels.txt` (verified: `testSearchFoldsCaseAndAccents` passed with audits that skip only the system Clear text button's hit area, plan.md Revision 6 (proposed); `KORAUITESTSEARCH01` is in `sentinels.txt`, and the storage scans after `python3 scripts/apple.py test` found 0 matches for 4 sentinels)
+- [x] T100 [US6] Add the large synthetic library (200 shows, 50,000 episodes) to the Debug UI test support in `apple/KoraKit/Sources/KoraKit/UITestSupport.swift` for quickstart manual check 10 (verified: `largeLibraryIsTwoHundredShowsOf250Episodes` passed; launched with `--kora-ui-test-support --kora-ui-test-large-library`, importing from the **+** menu reads 200 shows of 250 episodes each. The timings are quickstart check 10, for the maintainer)
 
 **Checkpoint**: Stories 1–6 pass on both apps; Stage 1 is complete. #78 stays open for Stage 2.
 
@@ -315,11 +315,11 @@ titles with different capitals and accents and compare results.
 
 ## Phase 9: Polish & Cross-Cutting Concerns
 
-- [ ] T101 Update `AGENTS.md` ("Active code today"), `PRODUCT.md` and `docs/release-alpha.md` (R-02, R-03, R-06 status) to describe the in-memory library accurately, without claiming saving (plan policy change 5) (PR 2 part done: AGENTS.md, PRODUCT.md, README.md, and `docs/release-alpha.md`'s status, R-02 and R-03 describe add, browse, refresh and remove in a library held in memory and forgotten on close; PR 3 adds import and export to them and to R-02; R-06 unchanged until Up Next exists)
+- [x] T101 Update `AGENTS.md` ("Active code today"), `PRODUCT.md` and `docs/release-alpha.md` (R-02, R-03, R-06 status) to describe the in-memory library accurately, without claiming saving (plan policy change 5) (PR 2 part done: AGENTS.md, PRODUCT.md, README.md, and `docs/release-alpha.md`'s status, R-02 and R-03 describe add, browse, refresh and remove in a library held in memory and forgotten on close; PR 3 adds import and export to them and to R-02; PR 4 adds search and Up Next and played state to AGENTS.md, PRODUCT.md and README.md, search to R-03, and Up Next, played state and progress display to R-06, each gate still pending) (verified: every PR's part is in; spec 006 since saves the library, and the documents say so; `npx --no-install markdownlint-cli2@0.24.2` passed)
 - [x] T102 [P] Note in spec 002's contract `specs/002-apple-foundation/contracts/kora-ffi.md` that ADR-017 amends "exports hold no state" and that the preview now accepts `http` (verified: note added above its rules, which stay as accepted; `npx --no-install markdownlint-cli2@0.24.2` passed)
-- [ ] T103 [P] Add `Unreleased` entries to `CHANGELOG.md` for the in-memory library, add by address, refresh, import and export, Up Next, played state, progress display and search, each saying nothing is saved yet (PR 2 part done: the library with add and browse, remove, refresh, and `http` addresses tried over `https`; PR 3: import and export)
+- [x] T103 [P] Add `Unreleased` entries to `CHANGELOG.md` for the in-memory library, add by address, refresh, import and export, Up Next, played state, progress display and search, each saying nothing is saved yet (PR 2 part done: the library with add and browse, remove, refresh, and `http` addresses tried over `https`; PR 3: import and export; PR 4: Up Next, played state, progress display and search. Spec 006 now saves the library, so no entry says nothing is saved) (verified: `npx --no-install markdownlint-cli2@0.24.2` passed)
 - [ ] T104 Run [quickstart.md](quickstart.md) manual checks 1 and 4–10 on iPhone and Mac and record device, OS, build and results
-- [ ] T105 Run every check in `AGENTS.md` § Changes and checks, including `python3 scripts/apple.py test` (it ends with the storage scan), and `npx --no-install markdownlint-cli2@0.24.2`
+- [ ] T105 Run every check in `AGENTS.md` § Changes and checks, including `python3 scripts/apple.py test` (it ends with the storage scan), and `npx --no-install markdownlint-cli2@0.24.2` (PR 4: `cargo fmt --all -- --check`, both `cargo test --workspace` runs (303 and 304 tests), `cargo clippy … -D warnings`, `cargo build`, `python3 scripts/check-boundaries.py`, `python3 -m unittest discover -s scripts` (65 tests), `python3 scripts/apple.py test` ("All Apple checks passed."), `cargo deny check`, `actionlint` and markdownlint passed; `zizmor` isn't installed on this Mac and no workflow changed, so it stays open for CI)
 
 ## Dependencies & Execution Order
 
@@ -395,6 +395,6 @@ Task: "Add the initials tile and episode row (T036)"
 
 ## Phase N+1: Verification and documentation
 
-- [ ] TV01 Fill the plan's Verification table in `specs/004-podcast-library/plan.md` with each command, result, and evidence; Stage 2 rows stay `Blocked: Stage 2 (#82)`
-- [ ] TV02 Update directly related documentation and the changelog's Unreleased section (T101–T103)
-- [ ] TV03 Update `docs/release-alpha.md` and #77's and #78's checklists only as far as the evidence supports; Stage 1 alone doesn't satisfy R-03, R-06 or N-03
+- [ ] TV01 Fill the plan's Verification table in `specs/004-podcast-library/plan.md` with each command, result, and evidence; Stage 2 rows stay `Blocked: Stage 2 (#82)` (PR 4 rows filled; manual rows stay Pending for the maintainer)
+- [x] TV02 Update directly related documentation and the changelog's Unreleased section (T101–T103) (verified: T101 and T103)
+- [ ] TV03 Update `docs/release-alpha.md` and #77's and #78's checklists only as far as the evidence supports; Stage 1 alone doesn't satisfy R-03, R-06 or N-03 (PR 4: `docs/release-alpha.md` R-03 and R-06 updated, gates pending; #77's and #78's checklists are the maintainer's to change)

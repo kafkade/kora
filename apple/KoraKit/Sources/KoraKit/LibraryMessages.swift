@@ -100,6 +100,36 @@ public enum LibraryMessages {
     public static let insecureServer =
         "This show's server may not offer a secure connection."
     public static let noLongerInFeed = "No longer in the feed"
+    /// Search found nothing (contracts/screens.md § Wording).
+    public static let noMatches = "No matches in your library"
+    public static let upNextEmpty = "Up Next is empty"
+    public static let upNextHint = "Choose Play Next or Add to End on an episode to queue it."
+
+    /// "Showing 200 of 1,234 episodes", when a search found more than it lists.
+    public static func moreEpisodes(shown: Int, total: Int) -> String? {
+        guard total > shown else { return nil }
+        return "Showing \(shown.formatted()) of \(total.formatted()) episodes"
+    }
+
+    /// Where an episode in progress stopped, and the time left when the
+    /// duration is known and something is left: "At 30 min · 30 min left".
+    /// Nil unless the episode is in progress (FR-005, D3).
+    public static func position(of episode: EpisodeItem) -> String? {
+        guard episode.status == .inProgress else { return nil }
+        var parts = ["At \(duration(milliseconds: episode.positionMs))"]
+        if let left = episode.timeLeftMs, left > 0 {
+            parts.append("\(duration(milliseconds: left)) left")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// A length in hours, minutes and seconds, at most two units, in the
+    /// device's language: "1 hr, 5 min".
+    public static func duration(milliseconds: UInt64) -> String {
+        Duration.seconds(Int64(clamping: milliseconds / 1000))
+            .formatted(.units(allowed: [.hours, .minutes, .seconds], width: .abbreviated,
+                              maximumUnitCount: 2))
+    }
 
     /// An episode's state in words, never colour alone (FR-005, FR-034).
     public static func status(of episode: EpisodeItem) -> String {

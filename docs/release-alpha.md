@@ -52,8 +52,9 @@ refresh reconciliation and removal behavior. Changing enclosure URLs must not
 duplicate episodes or erase edits. The provisional parser is not this schema.
 Spec 004 Stage 1 builds the rules: the apps add, browse, refresh and remove
 shows with stable kora-allocated IDs, matching episodes on refresh. The apps
-keep the library encrypted on the device (spec 006). Search in the apps is
-still missing, so the gate stays pending.
+keep the library encrypted on the device (spec 006), and search it by show and
+episode title, ignoring capitals and accents, without the network (spec 004
+PR 4). The gate stays pending until its evidence is recorded.
 
 ### R-04
 
@@ -78,6 +79,12 @@ No downloaded audio is sent through state sync.
 progress survive relaunch/offline operation. Distinguish forward progress from
 explicit backward seeks; concurrent playback must not cause another device to
 auto-play. Importing another app's historical queue/positions is not required.
+The apps keep an Up Next queue built and reordered by hand, mark episodes
+played or unplayed, and show where an episode stopped and the time left
+([spec 004](../specs/004-podcast-library/spec.md) PR 4), saved encrypted on the
+device (spec 006). The rules for progress and backward seeks exist in the
+shared core, but nothing records progress until the player (#79), so the gate
+stays pending.
 
 ### R-07
 

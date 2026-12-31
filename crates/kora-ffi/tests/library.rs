@@ -600,3 +600,153 @@ fn bad_opml_is_its_category() {
     );
     assert!(library.shows().expect("shows").is_empty());
 }
+
+/// The episodes of a newly added `rss_mixed.xml`: "Episode Two", then
+/// "Episode One".
+fn two_episodes(library: &Library) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+    let added = library.add_show(ADDRESS.to_string(), mixed()).expect("add");
+    let episodes = library.episodes(added.show.clone()).expect("episodes");
+    (added.show, episodes[0].id.clone(), episodes[1].id.clone())
+}
+
+fn queue(library: &Library) -> Vec<Vec<u8>> {
+    library
+        .up_next()
+        .expect("up next")
+        .into_iter()
+        .map(|item| item.id)
+        .collect()
+}
+
+#[test]
+fn up_next_actions_follow_the_queue_rules() {
+    let library = library();
+    let (show, two, one) = two_episodes(&library);
+    assert!(queue(&library).is_empty());
+
+    library.add_to_end(one.clone()).expect("add to end");
+    library.play_next(two.clone()).expect("play next");
+    assert_eq!(queue(&library), [two.clone(), one.clone()]);
+    let items = library.up_next().expect("up next");
+    assert!(items.iter().all(|item| item.in_up_next));
+    assert_eq!(items[0].show, show);
+    assert_eq!(items[0].show_title, "Mixed Example Show");
+    assert_eq!(items[0].title, "Episode Two");
+
+    library
+        .move_up_next(two.clone(), None)
+        .expect("move to end");
+    assert_eq!(queue(&library), [one.clone(), two.clone()]);
+    library
+        .move_up_next(two.clone(), Some(one.clone()))
+        .expect("move before");
+    assert_eq!(queue(&library), [two.clone(), one.clone()]);
+    // Adding a queued episode again moves it; it is never queued twice.
+    library.add_to_end(two.clone()).expect("add to end");
+    assert_eq!(queue(&library), [one.clone(), two.clone()]);
+    assert_eq!(library.shows().expect("shows")[0].queued_episodes, 2);
+
+    library.remove_from_up_next(one.clone()).expect("remove");
+    assert_eq!(queue(&library), std::slice::from_ref(&two));
+    // Removing what isn't queued changes nothing.
+    library.remove_from_up_next(one.clone()).expect("remove");
+    // Moving what isn't queued, or before what isn't queued, isn't found.
+    assert_eq!(
+        library.move_up_next(one.clone(), None).unwrap_err(),
+        KoraError::NotFound
+    );
+    assert_eq!(
+        library
+            .move_up_next(two.clone(), Some(one.clone()))
+            .unwrap_err(),
+        KoraError::NotFound
+    );
+    assert_eq!(queue(&library), [two]);
+}
+
+#[test]
+fn played_actions_leave_up_next_and_start_again() {
+    let library = library();
+    let (show, two, one) = two_episodes(&library);
+    library.add_to_end(two.clone()).expect("queue");
+    library.add_to_end(one.clone()).expect("queue");
+
+    library.mark_played(two.clone()).expect("played");
+    assert_eq!(queue(&library), std::slice::from_ref(&one));
+    let episodes = library.episodes(show.clone()).expect("episodes");
+    assert_eq!(episodes[0].status, EpisodeStatus::Played);
+    assert!(!episodes[0].in_up_next);
+    assert_eq!(library.shows().expect("shows")[0].played_episodes, 1);
+
+    library.mark_unplayed(two.clone()).expect("unplayed");
+    let episodes = library.episodes(show).expect("episodes");
+    assert_eq!(episodes[0].status, EpisodeStatus::Unplayed);
+    assert_eq!(episodes[0].position_ms, 0);
+    // Marking unplayed doesn't queue it again.
+    assert_eq!(queue(&library), [one]);
+}
+
+#[test]
+fn queue_and_played_actions_need_a_known_episode() {
+    let library = library();
+    two_episodes(&library);
+    for id in [Vec::new(), vec![0; 15], vec![0; 16]] {
+        assert_eq!(
+            library.play_next(id.clone()).unwrap_err(),
+            KoraError::NotFound
+        );
+        assert_eq!(
+            library.add_to_end(id.clone()).unwrap_err(),
+            KoraError::NotFound
+        );
+        assert_eq!(
+            library.move_up_next(id.clone(), None).unwrap_err(),
+            KoraError::NotFound
+        );
+        assert_eq!(
+            library.remove_from_up_next(id.clone()).unwrap_err(),
+            KoraError::NotFound
+        );
+        assert_eq!(
+            library.mark_played(id.clone()).unwrap_err(),
+            KoraError::NotFound
+        );
+        assert_eq!(library.mark_unplayed(id).unwrap_err(), KoraError::NotFound);
+    }
+    assert!(queue(&library).is_empty());
+}
+
+#[test]
+fn removing_a_show_empties_its_up_next_entries() {
+    let library = library();
+    let (show, two, _) = two_episodes(&library);
+    library.play_next(two).expect("queue");
+    library.remove_show(show).expect("remove");
+    assert!(queue(&library).is_empty());
+}
+
+#[test]
+fn search_folds_case_and_accents_and_groups_results() {
+    let library = library();
+    let (show, two, _) = two_episodes(&library);
+
+    let results = library.search("  mIxEd  ".to_string()).expect("search");
+    assert_eq!(results.shows.len(), 1);
+    assert_eq!(results.shows[0].id, show);
+    assert!(results.episodes.is_empty());
+    assert_eq!(results.total_episodes, 0);
+
+    let results = library.search("ÉPISODE two".to_string()).expect("search");
+    assert!(results.shows.is_empty());
+    assert_eq!(results.total_episodes, 1);
+    assert_eq!(results.episodes.len(), 1);
+    assert_eq!(results.episodes[0].id, two);
+    assert_eq!(results.episodes[0].show_title, "Mixed Example Show");
+
+    for nothing in ["", "   ", "nothing like this"] {
+        let results = library.search(nothing.to_string()).expect("search");
+        assert!(results.shows.is_empty(), "{nothing:?}");
+        assert!(results.episodes.is_empty(), "{nothing:?}");
+        assert_eq!(results.total_episodes, 0, "{nothing:?}");
+    }
+}

@@ -10,8 +10,9 @@ multi-source terminal player. Keep the name lowercase.
 Active code today: `crates/kora-feed` (parsing), `crates/kora-library` (the
 library rules, spec 004), `crates/kora-store` (the encrypted library store on
 kafkade-core, spec 006), `crates/kora-ffi` (the UniFFI boundary) and the
-iPhone and Mac apps in `apple/`, which add, browse, refresh and remove shows,
-and import and export them as OPML, in a library saved encrypted on the device.
+iPhone and Mac apps in `apple/`, which add, browse, search, refresh and remove
+shows, import and export them as OPML, and keep an Up Next queue and played
+state, in a library saved encrypted on the device.
 `crates/kora-trust-lab` and `apple/TrustLab` are the spec 003 trust-design
 prototype: development-only, never linked by the apps. Playback, iCloud sync,
 backups and erasing are planned, not implemented. Do not report them as working because a document,

@@ -22,6 +22,11 @@ public struct UITestSupport: Sendable {
     /// `UI test fixture.rendezvous`). Rust reads it from the process's
     /// arguments; it matches `kora_store::rendezvous::ARM_ARGUMENT`.
     public static let armPauseArgument = "--kora-ui-test-arm-pause"
+    /// The import file is the large synthetic library instead: 200 shows of
+    /// 250 episodes each, 50,000 in all, for quickstart check 10 (SC-007).
+    public static let largeLibraryArgument = "--kora-ui-test-large-library"
+    static let largeShows = 200
+    static let largeEpisodesPerShow = 250
     /// The episode that gets a position.
     static let halfwayEpisode = "KORA-UITEST Alpha Halfway"
     static let halfwayPositionMs: UInt64 = 1_800_000
@@ -41,6 +46,18 @@ public struct UITestSupport: Sendable {
         <outline text="KORA-UITEST No Address" type="rss"/>
         </body></opml>
         """.utf8)
+
+    /// The OPML file for the large synthetic library: `KORA-UITEST Large 001`
+    /// to `200`, at `/large/001.xml` and so on.
+    static let largeSubscriptions: Data = {
+        let outlines = (1...largeShows).map { show in
+            let number = String(format: "%03d", show)
+            return "<outline text=\"KORA-UITEST Large \(number)\" type=\"rss\" "
+                + "xmlUrl=\"https://kora-ui-test.invalid/large/\(number).xml\"/>"
+        }
+        return Data(("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<opml version=\"2.0\"><body>\n"
+            + outlines.joined(separator: "\n") + "\n</body></opml>\n").utf8)
+    }()
 
     /// The OPML file for the import variant of the stopped write: it holds the
     /// show titled `KORA-UITEST-PAUSE`, whose write pauses.
@@ -88,6 +105,7 @@ public struct UITestSupport: Sendable {
 /// | `/flaky.xml` | One episode | Retrieval 2 fails with status 503, then works |
 /// | `/pause.xml` | `KORA-UITEST-PAUSE`, one episode; once the write rendezvous is armed, a new description and episode, so a refresh writes the show | The same |
 /// | `/offline.xml` | Offline | Offline |
+/// | `/large/NNN.xml` | `KORA-UITEST Large NNN`, 250 episodes | The same |
 /// | anything else | Can't reach the server | The same |
 final class SyntheticTransport: FeedTransport, @unchecked Sendable {
     private let lock = NSLock()
@@ -140,6 +158,14 @@ final class SyntheticTransport: FeedTransport, @unchecked Sendable {
             return .success(Self.feed("Flaky", [("Only", 1_767_052_800, 600)]))
         case ("/offline.xml", _):
             return .failure(.offline)
+        case let (path, _) where path.hasPrefix("/large/") && path.hasSuffix(".xml"):
+            let number = path.dropFirst("/large/".count).dropLast(".xml".count)
+            // One a day, newest first, each 30 minutes long.
+            let episodes = (1...UITestSupport.largeEpisodesPerShow).map { episode in
+                ("\(number) Episode \(String(format: "%03d", episode))",
+                 1_767_225_600 - episode * 86_400, Optional(1800))
+            }
+            return .success(Self.feed("Large", episodes, titleSuffix: " Large \(number)"))
         default:
             return .failure(.cannotReachServer)
         }
