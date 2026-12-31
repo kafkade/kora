@@ -70,6 +70,16 @@ C header, module map and copied test fixtures are ignored by Git; never edit or
 commit them. The app icons in `apple/Shared/Assets.xcassets` are copies of the
 brand outputs; refresh them with `python3 scripts/apple.py icons`.
 
+UI tests launch with `launchWithSyntheticFeeds()`: synthetic feeds and the Debug
+UI test fixture, an encrypted library in its own folder and Keychain service,
+emptied at each launch unless a test passes `reset: false` to relaunch with the
+same library. The ordinary UI run skips `InterruptionTests`; `apple.py test`
+runs its steps in order, one `xcodebuild` run each, with
+`TEST_RUNNER_KORA_INTERRUPTIONS=1`, and checks the stopped write between them.
+Accessibility audits enlarge the text, then flag whatever text the screen's or
+sheet's edge cuts, a different element from run to run: keep a screen short
+enough to fit, or record a narrow exception in the spec's plan.
+
 The simulator and unsigned builds need no Apple account. To run on a device,
 create `apple/Config/Local.xcconfig` (ignored) with your
 `DEVELOPMENT_TEAM = <team ID>`. Outside the maintainer's team, also set your own
