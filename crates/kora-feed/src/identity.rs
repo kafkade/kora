@@ -123,36 +123,9 @@ pub fn reconcile(
 ) -> Reconciliation {
     let (feed, entries) = snapshot;
     let entry_keys: Vec<EpisodeKeys> = entries.iter().map(EpisodeKeys::from_episode).collect();
-    let mut entry_match: Vec<Option<(usize, MatchTier)>> = vec![None; entries.len()];
-    let mut known_matched = vec![false; known.len()];
-
-    match_tier(
-        MatchTier::PublisherId,
-        &entry_keys,
-        known,
-        &mut entry_match,
-        &mut known_matched,
-        |keys| keys.publisher_id.clone(),
-    );
-    match_tier(
-        MatchTier::Enclosure,
-        &entry_keys,
-        known,
-        &mut entry_match,
-        &mut known_matched,
-        |keys| Some(keys.enclosure.equivalence_key().to_string()),
-    );
-    match_tier(
-        MatchTier::TitleAndDate,
-        &entry_keys,
-        known,
-        &mut entry_match,
-        &mut known_matched,
-        |keys| {
-            keys.published_day
-                .map(|day| (keys.normalized_title.clone(), day))
-        },
-    );
+    let known_keys: Vec<&EpisodeKeys> = known.iter().map(|episode| &episode.keys).collect();
+    let (entry_match, known_matched) =
+        match_tiers(&entry_keys.iter().collect::<Vec<_>>(), &known_keys);
 
     let mut result = Reconciliation {
         matched: Vec::new(),
@@ -182,41 +155,95 @@ pub fn reconcile(
     result
 }
 
-/// Match still-unmatched entries and stored episodes that share a key, but
-/// only where exactly one entry and one stored episode have that key.
+/// Match two lists of episodes' keys by ADR-009's tiers in order: publisher
+/// ID, then enclosure address, then normalized title plus UTC publication day.
+/// For each `left` entry, the `right` index and tier it matched; and which
+/// `right` entries matched. Shared by `reconcile` and `match_known`.
+fn match_tiers(
+    left: &[&EpisodeKeys],
+    right: &[&EpisodeKeys],
+) -> (Vec<Option<(usize, MatchTier)>>, Vec<bool>) {
+    let mut left_match = vec![None; left.len()];
+    let mut right_matched = vec![false; right.len()];
+    match_tier(
+        MatchTier::PublisherId,
+        left,
+        right,
+        &mut left_match,
+        &mut right_matched,
+        |keys| keys.publisher_id.clone(),
+    );
+    match_tier(
+        MatchTier::Enclosure,
+        left,
+        right,
+        &mut left_match,
+        &mut right_matched,
+        |keys| Some(keys.enclosure.equivalence_key().to_string()),
+    );
+    match_tier(
+        MatchTier::TitleAndDate,
+        left,
+        right,
+        &mut left_match,
+        &mut right_matched,
+        |keys| {
+            keys.published_day
+                .map(|day| (keys.normalized_title.clone(), day))
+        },
+    );
+    (left_match, right_matched)
+}
+
+/// Match still-unmatched entries on both sides that share a key, but only
+/// where exactly one entry on each side has that key.
 fn match_tier<K: Hash + Eq>(
     tier: MatchTier,
-    entry_keys: &[EpisodeKeys],
-    known: &[KnownEpisode],
-    entry_match: &mut [Option<(usize, MatchTier)>],
-    known_matched: &mut [bool],
+    left: &[&EpisodeKeys],
+    right: &[&EpisodeKeys],
+    left_match: &mut [Option<(usize, MatchTier)>],
+    right_matched: &mut [bool],
     key: impl Fn(&EpisodeKeys) -> Option<K>,
 ) {
-    let mut entries_by_key: HashMap<K, Vec<usize>> = HashMap::new();
-    for (index, keys) in entry_keys.iter().enumerate() {
-        if entry_match[index].is_none()
+    let mut left_by_key: HashMap<K, Vec<usize>> = HashMap::new();
+    for (index, keys) in left.iter().enumerate() {
+        if left_match[index].is_none()
             && let Some(key) = key(keys)
         {
-            entries_by_key.entry(key).or_default().push(index);
+            left_by_key.entry(key).or_default().push(index);
         }
     }
-    let mut known_by_key: HashMap<K, Vec<usize>> = HashMap::new();
-    for (index, episode) in known.iter().enumerate() {
-        if !known_matched[index]
-            && let Some(key) = key(&episode.keys)
+    let mut right_by_key: HashMap<K, Vec<usize>> = HashMap::new();
+    for (index, keys) in right.iter().enumerate() {
+        if !right_matched[index]
+            && let Some(key) = key(keys)
         {
-            known_by_key.entry(key).or_default().push(index);
+            right_by_key.entry(key).or_default().push(index);
         }
     }
-    for (key, entries) in entries_by_key {
+    for (key, entries) in left_by_key {
         if let ([entry], Some([stored])) = (
             entries.as_slice(),
-            known_by_key.get(&key).map(Vec::as_slice),
+            right_by_key.get(&key).map(Vec::as_slice),
         ) {
-            entry_match[*entry] = Some((*stored, tier));
-            known_matched[*stored] = true;
+            left_match[*entry] = Some((*stored, tier));
+            right_matched[*stored] = true;
         }
     }
+}
+
+/// Match one device's stored episodes of a show against another device's
+/// (spec 007, ADR-019), by the same tiers `reconcile` uses: each identity is
+/// paired at most once, and a key shared by more than one candidate on either
+/// side matches nothing at that tier. Pairs `(left, right)`, in `left`'s order.
+pub fn match_known(left: &[KnownEpisode], right: &[KnownEpisode]) -> Vec<(EpisodeId, EpisodeId)> {
+    let left_keys: Vec<&EpisodeKeys> = left.iter().map(|episode| &episode.keys).collect();
+    let right_keys: Vec<&EpisodeKeys> = right.iter().map(|episode| &episode.keys).collect();
+    let (left_match, _) = match_tiers(&left_keys, &right_keys);
+    left.iter()
+        .zip(left_match)
+        .filter_map(|(episode, matched)| matched.map(|(index, _)| (episode.id, right[index].id)))
+        .collect()
 }
 
 /// Trim, collapse internal whitespace and lowercase (Unicode-aware).

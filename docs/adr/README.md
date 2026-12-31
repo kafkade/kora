@@ -28,3 +28,4 @@ understand why things are built the way they are.
 | [ADR-016](016-shared-vault-format.md) | The shared kafkade vault format | Accepted; implementation pending |
 | [ADR-017](017-library-core-and-storage-boundary.md) | Library core and storage boundary | Accepted; implementation pending |
 | [ADR-018](018-encrypted-library-store.md) | Encrypted library store on kafkade-core | Accepted; implementation pending |
+| [ADR-019](019-joining-identities-across-devices.md) | Joining identities across devices | Proposed |
