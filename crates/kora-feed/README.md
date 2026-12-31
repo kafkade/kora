@@ -33,6 +33,10 @@ itself still uses serde transitively). All packages are non-publishable.
   episodes by publisher ID, then enclosure address, then title plus UTC date,
   refuses ambiguous matches and never deletes
   ([ADR-009](../../docs/adr/009-podcast-identity-and-reconciliation.md)).
+  `identity::match_known` runs the same tiers, through the same code, between
+  two devices' stored episodes of one show, to recognize the same episode found
+  on both ([spec 007](../../specs/007-cross-device-identity/spec.md),
+  [ADR-019](../../docs/adr/019-joining-identities-across-devices.md), Proposed).
   Storing IDs and keys belongs to the library and vault (#78, #82).
 
 This work is tracked by [R-02/R-03](../../docs/release-alpha.md#r-02) and

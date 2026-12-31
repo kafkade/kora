@@ -10,6 +10,13 @@
 //! passed, [`Replica::compact`] drops tombstones and changes at or below it;
 //! a device that hasn't caught up to that point must restore a snapshot
 //! (D3 A, research R6).
+//!
+//! Joins (spec 007, ADR-019): when two identities are found to be one show or
+//! one episode, a `Join` change records it. Joins form a grow-only set; an
+//! identity resolves to the lowest identity it is joined with, every change is
+//! applied to its identity's survivor, and on a join the absorbed identity's
+//! registers merge into the survivor's by the same rules, so the result is the
+//! same as if the two had always been one.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,6 +39,13 @@ pub enum SettingField {
     PlaybackSpeedPercent,
     SkipStartSeconds,
     AutoDownload,
+}
+
+/// What a `Join` joins (spec 007 data-model.md `Join.kind`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum JoinKind {
+    Show,
+    Episode,
 }
 
 /// One edit (data-model.md "Change").
@@ -77,6 +91,13 @@ pub enum Op {
     /// The listener deleted the cloud data; devices that see this don't
     /// upload their state again without an explicit choice.
     CloudDeleted,
+    /// Two identities are one show or one episode (spec 007 data-model.md
+    /// `Join.kind`, `Join.a`, `Join.b`); order doesn't matter.
+    Join {
+        kind: JoinKind,
+        a: [u8; 16],
+        b: [u8; 16],
+    },
 }
 
 /// data-model.md `Change.id`, `Change.clock`, `Change.op`.
@@ -106,6 +127,17 @@ struct Progress {
 }
 
 impl Progress {
+    /// Combines two identities' progress as if every change had been made to
+    /// one: the later explicit seek, and the advances after it.
+    fn merge(&mut self, other: Progress) {
+        if let Some((clock, position)) = other.seek {
+            self.apply(clock, position, true);
+        }
+        for (clock, position) in other.advances {
+            self.apply(clock, position, false);
+        }
+    }
+
     fn apply(&mut self, clock: Clock, position: u64, is_seek: bool) {
         if is_seek {
             if self.seek.is_none_or(|(current, _)| clock > current) {
@@ -139,6 +171,13 @@ fn write<K: Ord, T>(map: &mut BTreeMap<K, Register<T>>, key: K, clock: Clock, va
     }
 }
 
+/// Moves `from`'s register to `to`, keeping the later of the two.
+fn merge<K: Ord, T>(map: &mut BTreeMap<K, Register<T>>, from: K, to: K) {
+    if let Some(register) = map.remove(&from) {
+        write(map, to, register.clock, register.value);
+    }
+}
+
 /// The outcome of restoring a snapshot (R6): local changes older than the
 /// horizon are dropped, with a visible notice; newer ones are replayed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -162,6 +201,12 @@ pub struct Replica {
     played: BTreeMap<EpisodeId, Register<bool>>,
     queue_member: BTreeMap<EpisodeId, Register<bool>>,
     queue_index: BTreeMap<EpisodeId, Register<String>>,
+    /// Every replaced show and its survivor (spec 007 data-model.md
+    /// `Resolution.replaced`, `Resolution.survivor`); kept for the life of the
+    /// replica and carried in snapshots.
+    joined_shows: BTreeMap<ShowId, ShowId>,
+    /// The same for episodes.
+    joined_episodes: BTreeMap<EpisodeId, EpisodeId>,
     cloud_deleted: bool,
     playing: Option<EpisodeId>,
     wall_clock_offset_ms: i64,
@@ -182,6 +227,8 @@ impl Replica {
             played: BTreeMap::new(),
             queue_member: BTreeMap::new(),
             queue_index: BTreeMap::new(),
+            joined_shows: BTreeMap::new(),
+            joined_episodes: BTreeMap::new(),
             cloud_deleted: false,
             playing: None,
             wall_clock_offset_ms: 0,
@@ -216,41 +263,161 @@ impl Replica {
         self.counter = self.counter.max(change.clock.counter);
         self.log.push(change.clone());
         let clock = change.clock;
-        match &change.op {
-            Op::Subscribe { show } => write(&mut self.subscriptions, *show, clock, true),
-            Op::Unsubscribe { show } => write(&mut self.subscriptions, *show, clock, false),
+        match self.resolved(&change.op) {
+            Op::Subscribe { show } => write(&mut self.subscriptions, show, clock, true),
+            Op::Unsubscribe { show } => write(&mut self.subscriptions, show, clock, false),
             Op::SetShowSetting { show, field, value } => {
-                write(&mut self.settings, (*show, *field), clock, *value)
+                write(&mut self.settings, (show, field), clock, value)
             }
             Op::Advance {
                 episode,
                 position_ms,
             } => self
                 .progress
-                .entry(*episode)
+                .entry(episode)
                 .or_default()
-                .apply(clock, *position_ms, false),
+                .apply(clock, position_ms, false),
             Op::Seek {
                 episode,
                 position_ms,
             } => self
                 .progress
-                .entry(*episode)
+                .entry(episode)
                 .or_default()
-                .apply(clock, *position_ms, true),
-            Op::MarkPlayed { episode } => write(&mut self.played, *episode, clock, true),
-            Op::MarkUnplayed { episode } => write(&mut self.played, *episode, clock, false),
+                .apply(clock, position_ms, true),
+            Op::MarkPlayed { episode } => write(&mut self.played, episode, clock, true),
+            Op::MarkUnplayed { episode } => write(&mut self.played, episode, clock, false),
             Op::QueueInsert { episode, index } => {
-                write(&mut self.queue_member, *episode, clock, true);
-                write(&mut self.queue_index, *episode, clock, index.clone());
+                write(&mut self.queue_member, episode, clock, true);
+                write(&mut self.queue_index, episode, clock, index);
             }
-            Op::QueueMove { episode, index } => {
-                write(&mut self.queue_index, *episode, clock, index.clone())
-            }
-            Op::QueueRemove { episode } => write(&mut self.queue_member, *episode, clock, false),
+            Op::QueueMove { episode, index } => write(&mut self.queue_index, episode, clock, index),
+            Op::QueueRemove { episode } => write(&mut self.queue_member, episode, clock, false),
             Op::CloudDeleted => self.cloud_deleted = true,
+            Op::Join { kind, a, b } => self.join(kind, a, b),
         }
         true
+    }
+
+    /// `op` with every show and episode replaced by its survivor. A `Join`
+    /// resolves its own identities when applied.
+    fn resolved(&self, op: &Op) -> Op {
+        let show = |id: &ShowId| self.survivor(JoinKind::Show, *id);
+        let episode = |id: &EpisodeId| self.survivor(JoinKind::Episode, *id);
+        match op {
+            Op::Subscribe { show: id } => Op::Subscribe { show: show(id) },
+            Op::Unsubscribe { show: id } => Op::Unsubscribe { show: show(id) },
+            Op::SetShowSetting {
+                show: id,
+                field,
+                value,
+            } => Op::SetShowSetting {
+                show: show(id),
+                field: *field,
+                value: *value,
+            },
+            Op::Advance {
+                episode: id,
+                position_ms,
+            } => Op::Advance {
+                episode: episode(id),
+                position_ms: *position_ms,
+            },
+            Op::Seek {
+                episode: id,
+                position_ms,
+            } => Op::Seek {
+                episode: episode(id),
+                position_ms: *position_ms,
+            },
+            Op::MarkPlayed { episode: id } => Op::MarkPlayed {
+                episode: episode(id),
+            },
+            Op::MarkUnplayed { episode: id } => Op::MarkUnplayed {
+                episode: episode(id),
+            },
+            Op::QueueInsert { episode: id, index } => Op::QueueInsert {
+                episode: episode(id),
+                index: index.clone(),
+            },
+            Op::QueueMove { episode: id, index } => Op::QueueMove {
+                episode: episode(id),
+                index: index.clone(),
+            },
+            Op::QueueRemove { episode: id } => Op::QueueRemove {
+                episode: episode(id),
+            },
+            Op::CloudDeleted | Op::Join { .. } => op.clone(),
+        }
+    }
+
+    /// The identity `id` resolves to: the lowest identity it is joined with
+    /// (spec 007 data-model.md `Resolution.survivor`), or itself.
+    pub fn survivor(&self, kind: JoinKind, id: [u8; 16]) -> [u8; 16] {
+        let joined = match kind {
+            JoinKind::Show => &self.joined_shows,
+            JoinKind::Episode => &self.joined_episodes,
+        };
+        joined.get(&id).copied().unwrap_or(id)
+    }
+
+    /// Every replaced identity and its survivor.
+    pub fn joins(&self) -> Vec<(JoinKind, [u8; 16], [u8; 16])> {
+        let shows = self
+            .joined_shows
+            .iter()
+            .map(|(replaced, survivor)| (JoinKind::Show, *replaced, *survivor));
+        let episodes = self
+            .joined_episodes
+            .iter()
+            .map(|(replaced, survivor)| (JoinKind::Episode, *replaced, *survivor));
+        shows.chain(episodes).collect()
+    }
+
+    /// Joins two identities: the higher of their survivors is replaced by the
+    /// lower, and its registers merge into the survivor's.
+    fn join(&mut self, kind: JoinKind, a: [u8; 16], b: [u8; 16]) {
+        let (a, b) = (self.survivor(kind, a), self.survivor(kind, b));
+        if a == b {
+            return;
+        }
+        let (survivor, replaced) = (a.min(b), a.max(b));
+        let joined = match kind {
+            JoinKind::Show => &mut self.joined_shows,
+            JoinKind::Episode => &mut self.joined_episodes,
+        };
+        // Every lookup stays one step.
+        for target in joined.values_mut() {
+            if *target == replaced {
+                *target = survivor;
+            }
+        }
+        joined.insert(replaced, survivor);
+        match kind {
+            JoinKind::Show => {
+                merge(&mut self.subscriptions, replaced, survivor);
+                let fields: Vec<SettingField> = self
+                    .settings
+                    .range((replaced, SettingField::PlaybackSpeedPercent)..)
+                    .take_while(|((show, _), _)| *show == replaced)
+                    .map(|((_, field), _)| *field)
+                    .collect();
+                for field in fields {
+                    merge(&mut self.settings, (replaced, field), (survivor, field));
+                }
+            }
+            JoinKind::Episode => {
+                if let Some(progress) = self.progress.remove(&replaced) {
+                    self.progress.entry(survivor).or_default().merge(progress);
+                }
+                merge(&mut self.played, replaced, survivor);
+                merge(&mut self.queue_member, replaced, survivor);
+                merge(&mut self.queue_index, replaced, survivor);
+                if self.playing == Some(replaced) {
+                    self.playing = Some(survivor);
+                }
+            }
+        }
     }
 
     /// Applies a complete fetch of the zone and records how far it reached
@@ -280,7 +447,22 @@ impl Replica {
     }
 
     pub fn latest_seek_clock(&self, episode: EpisodeId) -> Option<Clock> {
+        let episode = self.survivor(JoinKind::Episode, episode);
         self.progress.get(&episode)?.seek.map(|(clock, _)| clock)
+    }
+
+    /// Each queued episode's fractional index, for checks that compare queues
+    /// whose identities differ.
+    pub fn queue_positions(&self) -> BTreeMap<EpisodeId, String> {
+        self.queue_member
+            .iter()
+            .filter(|(_, member)| member.value)
+            .filter_map(|(episode, _)| {
+                self.queue_index
+                    .get(episode)
+                    .map(|index| (*episode, index.value.clone()))
+            })
+            .collect()
     }
 
     pub fn state(&self) -> State {
@@ -441,6 +623,14 @@ impl Replica {
             encode_text(&mut out, &self.queue_index[episode].value);
         }
         out.push(u8::from(state.cloud_deleted));
+        // Replaced identities travel with the snapshot (spec 007 research R6).
+        let joins = self.joins();
+        out.extend_from_slice(&(joins.len() as u32).to_be_bytes());
+        for (kind, replaced, survivor) in joins {
+            out.push(kind as u8);
+            out.extend_from_slice(&replaced);
+            out.extend_from_slice(&survivor);
+        }
         out
     }
 }
@@ -487,6 +677,12 @@ pub fn encode_changes(changes: &[Change]) -> Vec<u8> {
             }
             Op::QueueRemove { episode } => tagged(&mut out, 10, episode),
             Op::CloudDeleted => out.push(11),
+            Op::Join { kind, a, b } => {
+                out.push(12);
+                out.push(*kind as u8);
+                out.extend_from_slice(a);
+                out.extend_from_slice(b);
+            }
         }
     }
     out
@@ -542,4 +738,209 @@ pub fn between(low: Option<&str>, high: Option<&str>) -> String {
         high_open |= h > d;
     }
     unreachable!("the loop returns")
+}
+
+#[cfg(test)]
+mod tests {
+    //! Joins (spec 007 contracts/simulator.md P5, P6; FR-005, FR-010).
+
+    use super::*;
+
+    const A: [u8; 16] = [0x30; 16];
+    const B: [u8; 16] = [0x10; 16];
+    const C: [u8; 16] = [0x20; 16];
+    const D: [u8; 16] = [0x40; 16];
+
+    fn join(kind: JoinKind, a: [u8; 16], b: [u8; 16]) -> Op {
+        Op::Join { kind, a, b }
+    }
+
+    fn permutations(items: &[Op]) -> Vec<Vec<Op>> {
+        if items.len() <= 1 {
+            return vec![items.to_vec()];
+        }
+        let mut out = Vec::new();
+        for i in 0..items.len() {
+            let mut rest = items.to_vec();
+            let first = rest.remove(i);
+            for mut tail in permutations(&rest) {
+                tail.insert(0, first.clone());
+                out.push(tail);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn survivor_is_the_lowest_in_every_order() {
+        let joins = [
+            join(JoinKind::Episode, A, C),
+            join(JoinKind::Episode, C, B),
+            join(JoinKind::Episode, D, A),
+        ];
+        for order in permutations(&joins) {
+            let mut replica = Replica::new([1; 16]);
+            for op in order {
+                replica.make(op);
+            }
+            for id in [A, B, C, D] {
+                assert_eq!(replica.survivor(JoinKind::Episode, id), B);
+            }
+            // Shows and episodes are separate.
+            assert_eq!(replica.survivor(JoinKind::Show, A), A);
+        }
+    }
+
+    #[test]
+    fn a_join_already_made_changes_nothing() {
+        let mut replica = Replica::new([1; 16]);
+        replica.make(join(JoinKind::Show, A, B));
+        replica.make(Op::Subscribe { show: A });
+        let before = (replica.state(), replica.joins());
+        replica.make(join(JoinKind::Show, B, A));
+        replica.make(join(JoinKind::Show, A, A));
+        assert_eq!((replica.state(), replica.joins()), before);
+    }
+
+    #[test]
+    fn joins_only_grow() {
+        let mut replica = Replica::new([1; 16]);
+        replica.make(join(JoinKind::Episode, A, B));
+        replica.make(Op::Advance {
+            episode: A,
+            position_ms: 10,
+        });
+        let through = replica.log().last().unwrap().clock.counter;
+        replica.compact(through);
+        assert_eq!(replica.survivor(JoinKind::Episode, A), B);
+        let mut restored = Replica::new([2; 16]);
+        restored.restore(&replica);
+        assert_eq!(restored.survivor(JoinKind::Episode, A), B);
+        assert_eq!(restored.joins(), replica.joins());
+    }
+
+    /// Every combination rule, with changes on both identities before and
+    /// after the join, applied in every order: the result is the same as
+    /// replaying the changes with every identity already resolved (P5).
+    #[test]
+    fn merging_on_a_join_equals_replay_under_the_resolution() {
+        let mut source = Replica::new([9; 16]);
+        let changes: Vec<Change> = [
+            Op::Subscribe { show: A },
+            Op::Unsubscribe { show: B },
+            Op::SetShowSetting {
+                show: B,
+                field: SettingField::SkipStartSeconds,
+                value: 30,
+            },
+            Op::SetShowSetting {
+                show: A,
+                field: SettingField::SkipStartSeconds,
+                value: 15,
+            },
+            Op::Advance {
+                episode: C,
+                position_ms: 50,
+            },
+            Op::Seek {
+                episode: D,
+                position_ms: 20,
+            },
+            Op::Advance {
+                episode: D,
+                position_ms: 40,
+            },
+            Op::MarkPlayed { episode: D },
+            Op::MarkUnplayed { episode: C },
+            Op::QueueInsert {
+                episode: C,
+                index: "m".into(),
+            },
+            Op::QueueMove {
+                episode: D,
+                index: "q".into(),
+            },
+            join(JoinKind::Show, A, B),
+            join(JoinKind::Episode, C, D),
+        ]
+        .into_iter()
+        .map(|op| source.make(op))
+        .collect();
+
+        // Resolved: every identity replaced by its survivor, no joins.
+        let resolve = |id: [u8; 16]| {
+            if id == A {
+                B
+            } else if id == D {
+                C
+            } else {
+                id
+            }
+        };
+        let mut resolved = Replica::new([8; 16]);
+        for change in &changes {
+            let op = match &change.op {
+                Op::Join { .. } => continue,
+                Op::Subscribe { show } => Op::Subscribe {
+                    show: resolve(*show),
+                },
+                Op::Unsubscribe { show } => Op::Unsubscribe {
+                    show: resolve(*show),
+                },
+                Op::SetShowSetting { show, field, value } => Op::SetShowSetting {
+                    show: resolve(*show),
+                    field: *field,
+                    value: *value,
+                },
+                Op::Advance {
+                    episode,
+                    position_ms,
+                } => Op::Advance {
+                    episode: resolve(*episode),
+                    position_ms: *position_ms,
+                },
+                Op::Seek {
+                    episode,
+                    position_ms,
+                } => Op::Seek {
+                    episode: resolve(*episode),
+                    position_ms: *position_ms,
+                },
+                Op::MarkPlayed { episode } => Op::MarkPlayed {
+                    episode: resolve(*episode),
+                },
+                Op::MarkUnplayed { episode } => Op::MarkUnplayed {
+                    episode: resolve(*episode),
+                },
+                Op::QueueInsert { episode, index } => Op::QueueInsert {
+                    episode: resolve(*episode),
+                    index: index.clone(),
+                },
+                Op::QueueMove { episode, index } => Op::QueueMove {
+                    episode: resolve(*episode),
+                    index: index.clone(),
+                },
+                Op::QueueRemove { episode } => Op::QueueRemove {
+                    episode: resolve(*episode),
+                },
+                Op::CloudDeleted => Op::CloudDeleted,
+            };
+            resolved.apply(&Change {
+                id: change.id,
+                clock: change.clock,
+                op,
+            });
+        }
+        let expected = resolved.state();
+        assert_eq!(source.state(), expected);
+
+        // Joins first, last, and in the middle: 13 rotations of the log.
+        for start in 0..changes.len() {
+            let mut replica = Replica::new([7; 16]);
+            for change in changes[start..].iter().chain(&changes[..start]) {
+                replica.apply(change);
+            }
+            assert_eq!(replica.state(), expected, "rotation {start}");
+        }
+    }
 }
