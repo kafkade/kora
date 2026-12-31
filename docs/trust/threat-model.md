@@ -3,9 +3,10 @@
 ## Status
 
 **Draft**, written with spec 003 (the trust-design spike, #81). It describes
-the design the spike is proving, not shipped behaviour: the apps don't yet
-store a library, encrypt anything or sync. Host evidence exists from the
-prototype crate `crates/kora-trust-lab`. Device and iCloud evidence is pending;
+the design the spike is proving. Since spec 006 the apps keep the library
+encrypted on the device (see "On this device"); they don't sync, back up or
+erase it yet. Host evidence exists from the prototype crate
+`crates/kora-trust-lab` and from `crates/kora-store`. Device and iCloud evidence is pending;
 rows that depend on it say so. Since 2026-12-26 kora follows the shared
 kafkade vault format
 ([ADR-016](../adr/016-shared-vault-format.md)), which isn't built yet; the
@@ -66,7 +67,7 @@ device-local key (DLK) held only in the Keychain.
 | Recovery code | 30 characters, shown when sync is turned on and typed back; only its public recipient is stored, inside encrypted records. Optional only with iCloud Keychain on | Everyone without the listener's saved copy | Anyone who finds the listener's saved copy, with access to their CloudKit data |
 | Backups (from #84) | age with a passphrase the listener chooses (scrypt); no keys or codes inside | Anyone holding the backup file without the passphrase | A weak passphrase; earlier backups stay readable with their own passphrase |
 | Sync records | Client-encrypted (XChaCha20-Poly1305) and padded; only `kind` and `payload` fields | Apple and anyone controlling CloudKit: no titles, addresses, positions or keys are visible | Counts, size buckets, timing and `kind` are visible |
-| Temporary, journal and crash files | The vault keeps temporary storage in memory; SQLCipher encrypts every page of the database and its WAL; a crash leaves only ciphertext | Storage copies | None found on host; device scan pending (SC-002) |
+| Temporary, journal and crash files | Temporary storage stays in memory, through kafkade-store; the library uses a rollback journal, never a write-ahead log, and SQLCipher encrypts every page of the database and its journal; a write stopped part way leaves only ciphertext and is rolled back at the next open, only once the key is confirmed | Storage copies | None found on host or in the iPhone Simulator, including with a write stopped part way (spec 006); device scan pending (Manual 7) |
 | Diagnostics and logs | kora logs no titles, addresses, positions or keys; errors carry no text | Log collection, crash reports | None by design; the network audit is pending (SC-010) |
 | Downloaded audio | OS file protection only; opaque file names whose mapping is in the vault | Learning which episodes are on the device from file names | Audio and embedded tags reveal the show to anyone who can read the files |
 
@@ -90,6 +91,34 @@ kora sends nothing of its own anywhere.
 | Apple (iCloud Keychain) | That kora items exist | While the listener keeps the sync key in iCloud Keychain | None | Item contents are end-to-end encrypted by iCloud Keychain |
 | Share recipient and receiving app | Only the shared item's titles, the publisher's public link, and the position if the listener included it | Each share | None | See "Sharing" |
 | Publisher | Whatever its own link and analytics record when the recipient opens it | When a shared link is opened | None | kora shares the publisher's link as published and adds nothing |
+
+## On this device
+
+How spec 006 keeps the library on an iPhone or Mac
+([ADR-018](../adr/018-encrypted-library-store.md)):
+
+- **One encrypted database per device**, in `Application Support/kora/`,
+  through kafkade-core's store; its key is a device-only Keychain item, never
+  in a file.
+- **Excluded from device backups.** The library's folder and every file in it
+  are excluded from device backups, checked at every launch. The folder is
+  also kora's record that a creation began on this device and didn't finish:
+  a backup never restores it, so a restored device never takes a half-made
+  library for its own.
+- **The pointer**, the small file that says which library is this device's, is
+  not excluded. It holds no secret, but it is metadata that can link a backup
+  to a device's library.
+- **One copy of kora at a time.** A lock file keeps a second copy from opening
+  the library while the first has it.
+- **Rollback, not loss.** A write is saved completely or not at all. An
+  unfinished write is rolled back only once the key is confirmed, and the
+  listener is told. The one exception that kafkade-core can't yet avoid: a
+  library needing that rollback and then found to be newer or not kora's is
+  rolled back before it is refused (no saved data is lost), and the message
+  says so.
+- **Test data only, for now.** Until the shared vault format's outside review
+  in kafkade-core's Phase 4, builds that save run only on the maintainer's
+  devices with the maintainer's own test data.
 
 ## Limits
 

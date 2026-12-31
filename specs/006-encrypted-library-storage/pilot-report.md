@@ -45,3 +45,13 @@ Candidates for kafkade-core#25; T097 confirms them with PR 3's evidence.
 | --- | --- | --- |
 | P20 | While another process writes to a library, `inspect` or `open` from a process that bypasses the app's lock sometimes reports a category other than `Busy` (kora sees `Failed`), from SQLite's error during the read. kafkade-store doesn't hold an exclusive lock on an idle connection, so an app's own lock is what keeps a second process out (P11) | kora never opens the library outside its lock. Its two-process test accepts `Busy` or `Failed` there, never a damage category, and checks the holder's library reopens intact |
 | P21 | `KafkadeTestSupport`'s `KeychainDouble` lives in one process, so two processes can't share it for a launch test | kora's test-only `KoraKitProbe` keeps its key items as files, saved with `O_EXCL` |
+
+## Found while implementing PR 3
+
+P16 to P21 still hold in v0.3.0 with PR 3's evidence: the apps save through
+the same store, and nothing in PR 3 changed how kora reaches kafkade-store.
+
+| # | Case | What kora did instead |
+| --- | --- | --- |
+| P22 | `kafkade_testkit::interrupt::point` exists only in test builds, so an app's UI tests can't stop the real app part way through a write with it, and kafkade-store offers no hook that pauses a commit once its pages reach the file | kora's own Debug-only `write-rendezvous` feature: armed by a launch argument, one commit writes its pages (`cache_flush`) and pauses inside its transaction; `scripts/apple.py` then stops kora, checks the journal and the changed database, scans, and relaunches |
+| P23 | `MigrationSet` gives each step's fingerprint but not its SQL, so an app's own schema tests that run a step on a plain connection must include the step's file a second time | kora's `tests/schema.rs` includes `migrations/001_initial_schema.sql` directly and pins step 1's fingerprint |

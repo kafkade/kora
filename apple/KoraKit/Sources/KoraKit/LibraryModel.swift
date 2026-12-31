@@ -22,8 +22,7 @@ public struct StartupState: Equatable, Sendable {
 
 /// What the library screens observe (contracts/library-boundary.md `KoraKit`).
 /// It holds copies of what the shared core returned and reloads them after
-/// each change. A library in memory is forgotten when kora closes, as the
-/// notice says (spec 004 FR-008); one `LibraryVault` opened is kept encrypted
+/// each change. The library is the one `LibraryVault` opened, kept encrypted
 /// on the device (spec 006).
 @MainActor
 @Observable
@@ -52,6 +51,8 @@ public final class LibraryModel {
     public private(set) var failedShows: [ShowID] = []
     /// Opening the library, and the notices to show once it is open.
     public private(set) var startup = StartupState(phase: .open, notices: [])
+    /// Whether the library is open, so its screens and menus can be used.
+    public var isOpen: Bool { startup.phase == .open }
 
     @ObservationIgnored private var service: LibraryService?
     @ObservationIgnored private var coordinator: RefreshCoordinator?
@@ -80,11 +81,6 @@ public final class LibraryModel {
         self.makeTransport = makeTransport
         self.adjustEpisodes = adjustEpisodes
         startup = StartupState(phase: .opening, notices: [])
-    }
-
-    /// A new, empty library in memory.
-    public convenience init(makeTransport: @escaping @MainActor () -> any FeedTransport) {
-        self.init(service: try? LibraryService(), makeTransport: makeTransport)
     }
 
     /// Opens the library through `vault`, at launch and on Try again. Every

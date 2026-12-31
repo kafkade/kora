@@ -229,3 +229,39 @@ struct VaultDevice {
         return files
     }
 }
+
+/// An encrypted library in its own temporary folder, for the tests that used
+/// a library in memory before spec 006 PR 3. The folders are removed when the
+/// test process exits.
+enum TestLibrary {
+    /// A made-up key; never a real one.
+    static let key = Data(repeating: 0x6b, count: 32)
+
+    private static let parent: URL = {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("kora-korakit-tests-\(getpid())", isDirectory: true)
+        atexit { try? FileManager.default.removeItem(at: TestLibrary.parent) }
+        return url
+    }()
+
+    /// A new, empty library over the encrypted store.
+    static func library() throws -> Library {
+        let folder = parent.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return try Library.create(folder: folder.path, key: key)
+    }
+
+    static func service() throws -> LibraryService {
+        LibraryService(library: try library())
+    }
+
+    /// A model over a new library, as the apps' model is once opened.
+    @MainActor
+    static func model(makeTransport: @escaping @MainActor () -> any FeedTransport,
+                      adjustEpisodes: @escaping @MainActor ([EpisodeItem]) -> [EpisodeItem] = { $0 })
+        -> LibraryModel
+    {
+        LibraryModel(service: try? service(), makeTransport: makeTransport,
+                     adjustEpisodes: adjustEpisodes)
+    }
+}

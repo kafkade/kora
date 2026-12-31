@@ -92,7 +92,13 @@ LINK_INPUTS = FFI_OUT / "link-inputs.json"
 # Debug UI test fixture.
 FORBIDDEN_SYMBOLS = (b"OPENSSL_init", b"EVP_CIPHER_CTX_new", b"KeychainDouble",
                      b"kafkade_testkit", b"--kora-ui-test-reset", b"kora-uitest",
-                     b"kora.library.uitest")
+                     b"kora.library.uitest", b"MemoryStore", b"--kora-ui-test-offline",
+                     b"--kora-ui-test-remove-key", b"--kora-ui-test-arm-pause")
+# Names of kora-ffi's memory backend, which no app may contain, Debug or
+# Release (spec 006 FR-009): the exported in-memory constructor and the
+# Rust-only one `memory-backend` builds. Debug apps aren't dead-stripped, so
+# they still hold kora-library's own MemoryStore; only Release is checked for it.
+MEMORY_BACKEND_SYMBOLS = (b"inMemory", b"memory_with_ids")
 
 XCODEGEN_VERSION = "2.49.1"
 XCODEGEN_URL = (
@@ -145,6 +151,12 @@ FORBIDDEN_STORAGE = [
     ("CloudKit", re.compile(r"\bCloudKit\b|\bCKContainer\b")),
     ("NSUbiquitousKeyValueStore", re.compile(r"\bNSUbiquitousKeyValueStore\b")),
     ("NSKeyedArchiver", re.compile(r"\bNSKeyedArchiver\b")),
+]
+# Spec 004's notice that nothing is saved; spec 006 FR-005 retired it once the
+# apps save.
+RETIRED_NOTICE = [
+    ("Nothing is saved yet", re.compile(r"Nothing is saved yet", re.IGNORECASE)),
+    ("forgets your library", re.compile(r"forgets your library", re.IGNORECASE)),
 ]
 BUNDLE_ID = re.compile(r"^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$")
 
@@ -219,6 +231,10 @@ def nonthrowing_exports(swift: str, objects: bool = True) -> list:
 
 def forbidden_swift(source: str) -> list:
     return [name for name, pattern in FORBIDDEN_SWIFT if pattern.search(source)]
+
+
+def retired_notice(source: str) -> list:
+    return [name for name, pattern in RETIRED_NOTICE if pattern.search(source)]
 
 
 def forbidden_storage(source: str) -> list:
@@ -306,6 +322,10 @@ def package_problems(package_swift: str) -> list:
 
 def symbol_problems(data: bytes) -> list:
     return [marker.decode() for marker in FORBIDDEN_SYMBOLS if marker in data]
+
+
+def memory_backend_problems(data: bytes) -> list:
+    return [marker.decode() for marker in MEMORY_BACKEND_SYMBOLS if marker in data]
 
 
 def bundle_contains(root: Path, marker: bytes) -> bool:
@@ -638,6 +658,11 @@ def check_sources() -> None:
         raise Failure("nothing from the library may be kept on the device: no preferences, "
                       "saved state, user activities, system search or storage frameworks "
                       "(spec 004 FR-009):\n  " + "\n  ".join(problems))
+    problems = [f"{path.relative_to(ROOT)}: {name}" for path in app_swift_sources()
+                for name in retired_notice(path.read_text(errors="replace"))]
+    if problems:
+        raise Failure("spec 004's notice that nothing is saved is retired now that the apps "
+                      "save (spec 006 FR-005):\n  " + "\n  ".join(problems))
     problems = raw_presentation_problems(SHARED)
     if problems:
         raise Failure("present sheets with .koraSheet, which covers them on iPhone while kora "
@@ -713,13 +738,23 @@ def app_paths():
     }
 
 
+def ui_test_command(device: str, identifier: str, bundle: Path, only: str | None = None) -> list:
+    """The iPhone UI tests: the ordinary run, which skips the ordered
+    interruption sequence, or one step of that sequence on the build it made."""
+    action = "test-without-building" if only else "test"
+    selection = ([f"-only-testing:KoraUITests/InterruptionTests/{only}"] if only
+                 else ["-skip-testing:KoraUITests/InterruptionTests"])
+    return ["xcodebuild", action, "-quiet", "-project", str(PROJECT), "-scheme", "Kora",
+            "-destination", f"platform=iOS Simulator,id={device}",
+            "-derivedDataPath", str(DERIVED / "ios-test"), "-resultBundlePath", str(bundle),
+            *selection, f"KORA_BUNDLE_ID={identifier}"]
+
+
 def test_apps(device: str, identifier: str) -> None:
     setting = f"KORA_BUNDLE_ID={identifier}"
     step("iPhone app UI tests on the simulator")
-    run(["xcodebuild", "test", "-quiet", "-project", PROJECT, "-scheme", "Kora",
-         "-destination", f"platform=iOS Simulator,id={device}",
-         "-derivedDataPath", DERIVED / "ios-test", "-resultBundlePath", result_bundle("kora-ui"),
-         setting])
+    run(ui_test_command(device, identifier, result_bundle("kora-ui")))
+    interruption_sequence(device, identifier)
     for scheme, destination, derived in (("Kora", "generic/platform=iOS", "ios-release"),
                                          ("KoraMac", "generic/platform=macOS", "mac-release")):
         step(f"Unsigned Release build of {scheme}")
@@ -729,17 +764,95 @@ def test_apps(device: str, identifier: str) -> None:
     release_checks(identifier)
 
 
+# The stopped-write sequence (spec 006 T058, T060): a baseline, a write paused
+# inside its transaction and stopped there, then the recovery, for a refresh
+# and for an import.
+INTERRUPTION_STEPS = (
+    ("testBaseline", "testRefreshPausesInWrite", "testRecoverAfterPause"),
+    ("testImportBaseline", "testImportPausesInWrite", "testRecoverAfterImportPause"),
+)
+FIXTURE_LIBRARIES = Path("Library/Application Support/kora-uitest/libraries")
+
+
+def fixture_database(container: Path) -> Path | None:
+    """The UI test fixture's database in an app container, if it holds data."""
+    for database in sorted((container / FIXTURE_LIBRARIES).glob("*/library.db")):
+        if database.is_file() and database.stat().st_size > 0:
+            return database
+    return None
+
+
+def interruption_problems(running: bool, journal: bytes | None, before: str | None,
+                          after: str | None) -> list:
+    """What must hold once a write was stopped inside its transaction."""
+    problems = []
+    if running:
+        problems.append("kora is still running after it was stopped mid-write")
+    if not journal:
+        problems.append("the fixture's rollback journal is missing or empty, so no write "
+                        "was stopped part way")
+    if after is None:
+        problems.append("the fixture's database is missing or empty")
+    elif after == before:
+        problems.append("the fixture's database didn't change on disk, so the stopped write "
+                        "wrote nothing for the recovery to roll back")
+    return problems
+
+
+def interruption_sequence(device: str, identifier: str) -> None:
+    """Runs each variant's steps in order, proving between them that kora was
+    stopped with a write part way on disk, and scanning the container then."""
+    def ui_step(name: str) -> None:
+        env = dict(os.environ, TEST_RUNNER_KORA_INTERRUPTIONS="1")
+        run(ui_test_command(device, identifier, result_bundle(f"kora-ui-{name}"), only=name),
+            env=env)
+
+    def digest(path: Path | None) -> str | None:
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path else None
+
+    for baseline, pause, recover in INTERRUPTION_STEPS:
+        step(f"Stopped write: {baseline}, {pause}, {recover}")
+        ui_step(baseline)
+        before = digest(fixture_database(app_container(device, identifier)))
+        if before is None:
+            raise Failure(f"{baseline} left no fixture database to compare against")
+        ui_step(pause)
+        # Each run reinstalls kora, which can move its container.
+        container = app_container(device, identifier)
+        database = fixture_database(container)
+        journal_path = database.with_name("library.db-journal") if database else None
+        journal = journal_path.read_bytes() if journal_path and journal_path.is_file() else None
+        running = probe(["pgrep", "-f", f"{device}/.*/kora\\.app/kora"]) is not None
+        problems = interruption_problems(running, journal, before, digest(database))
+        if problems:
+            raise Failure(f"{pause}: " + "; ".join(problems))
+        scan_container(container)
+        ui_step(recover)
+
+
+def app_container(device: str, identifier: str) -> Path:
+    return Path(run(["xcrun", "simctl", "get_app_container", device, identifier, "data"],
+                    capture=True).strip())
+
+
 def storage_scan(device: str, identifier: str) -> None:
     """Search the simulator app's container for every synthetic title, address
-    and search the UI tests used: nothing from the library may be left (SC-003)."""
+    and search the UI tests used: nothing from the library may be left (SC-003).
+    A scan proves something only once the fixture's encrypted library holds
+    data (T088)."""
+    container = app_container(device, identifier)
+    if fixture_database(container) is None:
+        raise Failure("the UI test fixture holds no saved library, so a scan of the "
+                      "container would prove nothing (spec 006 T088)")
+    scan_container(container)
+
+
+def scan_container(container: Path) -> None:
     step("Storage scan of the iPhone app's container")
-    container = run(["xcrun", "simctl", "get_app_container", device, identifier, "data"],
-                    capture=True).strip()
     result = subprocess.run([sys.executable, str(TRUST_SCAN), container, str(SENTINELS)])
     if result.returncode:
         raise Failure("the storage scan found library content in the app's container "
                       "(spec 004 FR-009, SC-003); see the paths above.")
-    # Plumbing in spec 006 PR 2: the apps still keep their library in memory.
     step("kafkade-scan of the iPhone app's container")
     scanner = install_kafkade_scan()
     result = subprocess.run([str(scanner), "--markers", str(MARKERS), "--secrets",
@@ -825,8 +938,13 @@ def release_checks(identifier: str) -> None:
     problems += link_checks()
     for os_name, (binary, _info) in app_paths().items():
         if binary.is_file():
-            for marker in symbol_problems(binary.read_bytes()):
+            data = binary.read_bytes()
+            for marker in symbol_problems(data) + memory_backend_problems(data):
                 problems.append(f"the Release {os_name} app contains {marker!r}")
+    for path in sorted(DEBUG_APP.rglob("*")) if DEBUG_APP.is_dir() else []:
+        if path.is_file() and not path.is_symlink():
+            for marker in memory_backend_problems(path.read_bytes()):
+                problems.append(f"the Debug iOS app's {path.name} contains {marker!r}")
     if problems:
         raise Failure("Release checks failed:\n  - " + "\n  - ".join(problems))
     print("Release checks passed.")

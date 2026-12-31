@@ -2,9 +2,8 @@
 //! ([contracts/library-boundary.md], [ADR-017]).
 //!
 //! It wraps `kora-library` over [`Store`]: the encrypted library on the device
-//! (`kora-store`, spec 006) or, until the apps open it (spec 006 PR 3), the
-//! in-memory store, which is forgotten when the app closes. Every constructor
-//! and method returns `Result`. IDs cross as 16 bytes; any other length is `NotFound`. No record
+//! (`kora-store`, spec 006), or, only with the tests' `memory-backend` feature,
+//! the in-memory store. Every constructor and method returns `Result`. IDs cross as 16 bytes; any other length is `NotFound`. No record
 //! holds an audio address, match keys, a publisher ID or a feed address, except
 //! `RefreshRequest.url`, which Swift wraps at once in a redacting type.
 //!
@@ -19,11 +18,13 @@ use std::sync::Arc;
 
 use kora_feed::address::{AddressError, FeedAddress};
 use kora_feed::opml::{self, PrivateFeeds};
+use kora_library::EpisodeView;
+#[cfg(feature = "memory-backend")]
+use kora_library::MemoryStore;
 use kora_library::change::Batch;
 use kora_library::model::{self, EpisodeId, FailureReason, QueueEntry, Show, ShowId, Status};
 use kora_library::refresh::{self, RequestKind};
 use kora_library::store::{EpisodeRecord, LibraryStore, SearchHits, ShowRecord, StoreError};
-use kora_library::{EpisodeView, MemoryStore};
 use kora_store::EncryptedStore;
 
 use crate::launch::{OpenFailure, OpenNotices};
@@ -46,7 +47,8 @@ fn random_id() -> Option<[u8; 16]> {
 pub enum Store {
     /// The encrypted library on the device.
     Encrypted(EncryptedStore),
-    /// In memory only: forgotten when the app closes.
+    /// In memory only, for `kora-ffi`'s tests (`memory-backend`).
+    #[cfg(feature = "memory-backend")]
     Memory(Box<MemoryStore>),
 }
 
@@ -54,6 +56,7 @@ impl LibraryStore for Store {
     fn shows(&self) -> Result<Vec<ShowRecord>, StoreError> {
         match self {
             Store::Encrypted(store) => store.shows(),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.shows(),
         }
     }
@@ -61,6 +64,7 @@ impl LibraryStore for Store {
     fn show(&self, id: ShowId) -> Result<Option<Show>, StoreError> {
         match self {
             Store::Encrypted(store) => store.show(id),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.show(id),
         }
     }
@@ -68,6 +72,7 @@ impl LibraryStore for Store {
     fn show_by_address(&self, address: &FeedAddress) -> Result<Option<Show>, StoreError> {
         match self {
             Store::Encrypted(store) => store.show_by_address(address),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.show_by_address(address),
         }
     }
@@ -75,6 +80,7 @@ impl LibraryStore for Store {
     fn episodes(&self, show: ShowId) -> Result<Vec<EpisodeRecord>, StoreError> {
         match self {
             Store::Encrypted(store) => store.episodes(show),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.episodes(show),
         }
     }
@@ -82,6 +88,7 @@ impl LibraryStore for Store {
     fn episode(&self, id: EpisodeId) -> Result<Option<EpisodeRecord>, StoreError> {
         match self {
             Store::Encrypted(store) => store.episode(id),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.episode(id),
         }
     }
@@ -89,6 +96,7 @@ impl LibraryStore for Store {
     fn queue(&self) -> Result<Vec<QueueEntry>, StoreError> {
         match self {
             Store::Encrypted(store) => store.queue(),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.queue(),
         }
     }
@@ -96,6 +104,7 @@ impl LibraryStore for Store {
     fn search(&self, folded_text: &str, limit: usize) -> Result<SearchHits, StoreError> {
         match self {
             Store::Encrypted(store) => store.search(folded_text, limit),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.search(folded_text, limit),
         }
     }
@@ -103,6 +112,7 @@ impl LibraryStore for Store {
     fn counter(&self) -> Result<u64, StoreError> {
         match self {
             Store::Encrypted(store) => store.counter(),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.counter(),
         }
     }
@@ -110,6 +120,7 @@ impl LibraryStore for Store {
     fn commit(&self, batch: Batch) -> Result<(), StoreError> {
         match self {
             Store::Encrypted(store) => store.commit(batch),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(store) => store.commit(batch),
         }
     }
@@ -270,14 +281,6 @@ pub enum RefreshOutcome {
 
 #[uniffi::export]
 impl Library {
-    /// An empty library, kept in memory only. Removed when the apps open the
-    /// encrypted library (spec 006 PR 3).
-    #[uniffi::constructor]
-    pub fn in_memory() -> Result<Arc<Self>, KoraError> {
-        enter();
-        Ok(Library::with_id_source(random_id))
-    }
-
     /// Make the library in `folder`, which holds none of its files, with the
     /// 32-byte `key` (contracts/launch.md create step 4). Every failure is
     /// `CreationFailed`; the next launch decides again from the disk.
@@ -297,12 +300,12 @@ impl Library {
         Library::open_with_ids(&folder, key, random_id)
     }
 
-    /// What opening did that the listener is told once; then cleared. Always
-    /// empty for a library in memory.
+    /// What opening did that the listener is told once; then cleared.
     pub fn notices(&self) -> Result<OpenNotices, KoraError> {
         enter();
         Ok(match self.inner.store() {
             Store::Encrypted(store) => store.notices().into(),
+            #[cfg(feature = "memory-backend")]
             Store::Memory(_) => OpenNotices::default(),
         })
     }
@@ -462,9 +465,11 @@ impl Library {
 
 /// Rust-only helpers, not part of the bindings.
 impl Library {
-    /// A library in memory whose new IDs come from `ids` (tests).
+    /// A library in memory whose new IDs come from `ids` (tests, with
+    /// `memory-backend`). Never exported.
+    #[cfg(feature = "memory-backend")]
     #[doc(hidden)]
-    pub fn with_id_source(ids: IdSource) -> Arc<Self> {
+    pub fn memory_with_ids(ids: IdSource) -> Arc<Self> {
         Library::over(Store::Memory(Box::new(MemoryStore::new())), ids)
     }
 
@@ -483,6 +488,7 @@ impl Library {
 
     /// The in-memory store underneath, so tests can inject a fault into its
     /// commit; `None` for the encrypted library.
+    #[cfg(feature = "memory-backend")]
     #[doc(hidden)]
     pub fn memory_store(&self) -> Option<&MemoryStore> {
         match self.inner.store() {

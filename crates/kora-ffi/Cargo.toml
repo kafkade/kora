@@ -14,7 +14,13 @@ crate-type = ["staticlib", "cdylib", "lib"]
 bindgen = ["uniffi/cli"]
 # Debug and test builds only: a sentinel input makes read_feed_preview panic,
 # so tests can prove panics reach Swift as errors (research R3).
-fault-injection = []
+# It also builds in kora-store's write rendezvous for the UI tests' stopped
+# write (spec 006 data-model.md `UI test fixture.rendezvous`).
+fault-injection = ["kora-store/write-rendezvous"]
+# Tests only: the in-memory store, for the one test that needs its fault
+# (spec 006 contracts/library-boundary.md). No app build, Debug or Release,
+# enables it; `scripts/check-boundaries.py` and `scripts/apple.py` check.
+memory-backend = []
 
 [[bin]]
 name = "uniffi-bindgen"

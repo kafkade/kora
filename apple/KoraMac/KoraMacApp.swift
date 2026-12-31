@@ -15,28 +15,30 @@ struct KoraMacApp: App {
     var body: some Scene {
         // One main window with the standard app, Edit, Window and Help menus.
         Window("kora", id: "library") {
-            NavigationSplitView {
-                LibrarySidebar()
-                    .navigationSplitViewColumnWidth(min: 200, ideal: 240)
-            } detail: {
-                if let show = model.selection {
-                    ShowView(show: show)
-                } else {
-                    Text(model.library.shows.isEmpty ? "Add a show to begin." : "Choose a show.")
-                        .foregroundStyle(.secondary)
+            StartupGate {
+                NavigationSplitView {
+                    LibrarySidebar()
+                        .navigationSplitViewColumnWidth(min: 200, ideal: 240)
+                } detail: {
+                    if let show = model.selection {
+                        ShowView(show: show)
+                    } else {
+                        Text(model.library.shows.isEmpty ? "Add a show to begin." : "Choose a show.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .toolbar {
+                    ToolbarItemGroup(placement: .navigation) {
+                        AddMenu()
+                        Button("Refresh All", systemImage: "arrow.clockwise") {
+                            model.library.refreshAll()
+                        }
+                        .help("Refresh every show")
+                        .disabled(model.library.shows.isEmpty || model.library.isRefreshingAll)
+                    }
                 }
             }
             .frame(minWidth: 640, minHeight: 400)
-            .toolbar {
-                ToolbarItemGroup(placement: .navigation) {
-                    AddMenu()
-                    Button("Refresh All", systemImage: "arrow.clockwise") {
-                        model.library.refreshAll()
-                    }
-                    .help("Refresh every show")
-                    .disabled(model.library.shows.isEmpty || model.library.isRefreshingAll)
-                }
-            }
             .libraryPresentations()
             .background(NotRestorable())
             .environment(model)
@@ -45,8 +47,10 @@ struct KoraMacApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Add a Show…") { model.showingAddShow = true }
                     .keyboardShortcut("n")
+                    .disabled(!model.library.isOpen)
                 Button("Import Subscriptions…") { model.showingImport = true }
                     .keyboardShortcut("i", modifiers: [.command, .shift])
+                    .disabled(!model.library.isOpen)
                 Button("Export Subscriptions…") { model.showingExport = true }
                     .keyboardShortcut("e", modifiers: [.command, .shift])
                     .disabled(model.library.shows.isEmpty)

@@ -12,7 +12,7 @@ import Testing
                          address: (Int) -> String = { "https://example.com/\($0).xml" })
         async throws -> LibraryModel
     {
-        let library = LibraryModel(makeTransport: { server })
+        let library = TestLibrary.model(makeTransport: { server })
         for index in 0..<count {
             _ = try await library.add(address: address(index),
                                       feed: rss("Show \(index)", episodes: ["One"])).get()
@@ -207,7 +207,7 @@ import Testing
 
     @Test func nothingRefreshesUnasked() async throws {
         let factory = RecordingFactory()
-        let library = LibraryModel(makeTransport: factory.make)
+        let library = TestLibrary.model(makeTransport: factory.make)
         _ = try await library.add(address: "https://example.com/feed.xml",
                                   feed: try fixture("rss_mixed.xml")).get()
         await library.reload()
@@ -231,7 +231,7 @@ import Testing
     @Test func failureMessagesNeverContainAddress() async throws {
         let server = FeedServer()
         let address = "https://private.example.com/feed?token=abc123def456ghi789"
-        let library = LibraryModel(makeTransport: { server })
+        let library = TestLibrary.model(makeTransport: { server })
         _ = try await library.add(address: address, feed: rss("Private", episodes: ["One"])).get()
         for failure in [PreviewFailure.serverError(403), .offline, .cannotReachServer, .tooLarge] {
             server.serve(address, .failure(failure))
@@ -251,7 +251,7 @@ import Testing
     }
 
     @Test func feedRequestRedactsAddress() async throws {
-        let library = try LibraryService()
+        let library = try TestLibrary.service()
         let address = "https://private.example.com/feed?token=abc123def456ghi789"
         let show = try await library.add(address: address, feed: rss("P", episodes: ["One"])).get()
         let ticket = try await library.beginRefresh(show.show).get()

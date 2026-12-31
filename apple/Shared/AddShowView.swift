@@ -36,8 +36,6 @@ struct AddShowView: View {
                         submit()
                     }
                 Button("Preview", action: submit)
-            } footer: {
-                SavedNotice()
             }
             if let model {
                 result(model.state)

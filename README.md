@@ -21,14 +21,15 @@ or a kora account. No telemetry, activity sales, or app-inserted sponsored disco
 - `crates/kora-feed/`: provisional RSS/Atom, OPML and chapter parsers with tests.
   These are not a production-ready library, vault, playback engine or sync system.
 - `crates/kora-library/`: the library rules (shows, episodes, refresh, Up Next,
-  played state, resume and search) over an in-memory store
+  played state, resume and search)
   ([spec 004](specs/004-podcast-library/spec.md)).
+- `crates/kora-store/`: the encrypted library store on kafkade-core
+  ([spec 006](specs/006-encrypted-library-storage/spec.md)).
 - `crates/kora-ffi/` and `apple/`: native iPhone and Mac apps over a tested,
   panic-safe Swift/Rust boundary ([spec 002](specs/002-apple-foundation/spec.md)).
   They add shows from their feed address, browse, refresh and remove them, and
-  import and export subscriptions as OPML; the library is held in memory and
-  forgotten when kora closes. They don't save, play, download or sync anything
-  yet.
+  import and export subscriptions as OPML; the library is saved encrypted on
+  the device. They don't play, download, sync, back up or erase anything yet.
 - `crates/kora-trust-lab/`: the trust-design prototype for the encrypted vault,
   keys, merging and sharing ([spec 003](specs/003-trust-design/spec.md)). It is
   development-only and never part of the apps.

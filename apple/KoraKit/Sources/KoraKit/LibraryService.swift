@@ -6,17 +6,6 @@ import Foundation
 public actor LibraryService {
     private let library: Library
 
-    /// An empty library in memory, forgotten when kora closes. Makes no
-    /// network request. Removed when the apps open the encrypted library
-    /// (spec 006 PR 3).
-    public init() throws(LibraryFailure) {
-        do {
-            library = try Library.inMemory()
-        } catch {
-            throw LibraryFailure(boundaryError: error)
-        }
-    }
-
     /// A library `LibraryVault` opened (spec 006).
     public init(library: Library) {
         self.library = library

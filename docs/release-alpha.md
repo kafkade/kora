@@ -4,8 +4,8 @@
 
 This is the release contract, not a claim that the features exist. **No Apple
 alpha is available.** The active code is the shared parsers, the library
-rules, a Swift/Rust boundary and apps that keep a library in memory only and
-save nothing. All gates below are pending until their linked [roadmap issues](../ROADMAP.md)
+rules, the encrypted library store, a Swift/Rust boundary and apps that keep
+a library encrypted on the device, with no sync or backups yet. All gates below are pending until their linked [roadmap issues](../ROADMAP.md)
 contain reproducible evidence reviewed by the maintainer.
 
 Evidence means exact commands/results, app and OS versions, relevant device runs,
@@ -40,8 +40,9 @@ Pocket Casts fixture ([spec 001](../specs/001-feed-portability/spec.md)). The ap
 can add a show by its address, trying a plain `http` address over `https` only
 ([spec 004](../specs/004-podcast-library/spec.md) PR 2), and import and export
 subscription OPML, with a summary before importing and private addresses left
-out of an export unless the listener includes them (spec 004 PR 3). The library
-is still forgotten when kora closes, so the gate stays pending.
+out of an export unless the listener includes them (spec 004 PR 3). The apps keep
+the library encrypted on the device (spec 006); the gate stays pending until
+its evidence is recorded.
 
 ### R-03
 
@@ -50,9 +51,9 @@ library. Separate source metadata from user state; define stable show/episode ID
 refresh reconciliation and removal behavior. Changing enclosure URLs must not
 duplicate episodes or erase edits. The provisional parser is not this schema.
 Spec 004 Stage 1 builds the rules: the apps add, browse, refresh and remove
-shows with stable kora-allocated IDs, matching episodes on refresh. Search in the
-apps and saving are still missing: the library lives in memory and is forgotten when
-kora closes, so the gate stays pending until Stage 2 (#82).
+shows with stable kora-allocated IDs, matching episodes on refresh. The apps
+keep the library encrypted on the device (spec 006). Search in the apps is
+still missing, so the gate stays pending.
 
 ### R-04
 
@@ -88,8 +89,11 @@ fallback, silent replacement vault or keys stored beside ciphertext.
 The trust-design spike proves the vault design on host and in the iOS
 simulator: it fails closed, keeps temporary storage in memory and leaves only
 ciphertext after a crash
-([spec 003](../specs/003-trust-design/spec.md), ADR-011). The apps don't store a
-library yet, and device evidence is pending, so the gate stays pending.
+([spec 003](../specs/003-trust-design/spec.md), ADR-011). The apps keep their
+library in kafkade-core's encrypted store, refuse rather than replace a library
+they can't open, and roll back a write stopped part way, in the iPhone
+Simulator ([spec 006](../specs/006-encrypted-library-storage/spec.md)). Device
+evidence is pending, so the gate stays pending.
 
 ### R-08
 

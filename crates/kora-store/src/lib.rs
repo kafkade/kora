@@ -46,6 +46,8 @@ pub use launch::{
 };
 pub use pointer::{PointerKind, PointerRead, PointerState, pointer_bytes, read_pointer};
 pub use schema::SET;
+#[cfg(feature = "write-rendezvous")]
+pub use store::rendezvous;
 pub use store::{DATABASE, EncryptedStore};
 
 /// Why kora didn't open or make its library (contracts/refusals.md): a

@@ -56,7 +56,8 @@ class BoundaryTests(unittest.TestCase):
                     {"name": "kora-library", "optional": False, "kind": "dev",
                      "features": ["fault-injection"]},
                 ],
-                "features": {"bindgen": ["uniffi/cli"], "fault-injection": []},
+                "features": {"bindgen": ["uniffi/cli"], "fault-injection": [],
+                             "memory-backend": []},
                 "targets": [
                     {"kind": ["staticlib", "cdylib", "lib"], "name": "kora_ffi"},
                     {"kind": ["bin"], "name": "uniffi-bindgen",
@@ -283,6 +284,47 @@ class BoundaryTests(unittest.TestCase):
         ffi_with_store({"fault-injection": ["kora-store/write-rendezvous"]})(allowed)
         code, output = self.check(allowed)
         self.assertEqual(code, 0, output)
+
+    def test_memory_backend_only_in_ffi_tests(self):
+        def ffi_features(features):
+            return lambda m: m["packages"][1]["features"].update(features)
+
+        rejected = {
+            "default feature": ffi_features({"default": ["memory-backend"]}),
+            "fault injection": ffi_features({"fault-injection": ["memory-backend"]}),
+            "another package forwards it": lambda m: m["packages"][4].setdefault(
+                "features", {}).update({"debug": ["kora-ffi/memory-backend"]}),
+            "normal dependency": lambda m: m["packages"][4]["dependencies"].append(
+                {"name": "kora-ffi", "optional": False, "kind": None,
+                 "features": ["memory-backend"]}),
+        }
+        for name, mutate in rejected.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata)
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertIn("memory-backend", output)
+
+        code, output = self.check()
+        self.assertEqual(code, 0, output)
+
+    def test_no_apple_build_enables_memory_backend(self):
+        variants = {
+            "debug": (["--features", "fault-injection,memory-backend"], "debug"),
+            "release": (["--release"], "release"),
+        }
+        with patch.object(BOUNDARIES, "apple_variants", return_value=variants):
+            code, output = self.check()
+        self.assertEqual(code, 1, output)
+        self.assertIn("memory-backend", output)
+        self.assertEqual(BOUNDARIES.variant_problems(
+            {"debug": (["--features=memory-backend"], "debug")}),
+            ["scripts/apple.py's debug build enables kora-ffi's memory-backend; "
+             "only kora-ffi's tests may."])
+        self.assertEqual(BOUNDARIES.variant_problems(
+            {"debug": (["--features", "fault-injection"], "debug"),
+             "release": (["--release"], "release")}), [])
 
     def test_library_dependencies_are_exactly_approved(self):
         mutations = {

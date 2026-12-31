@@ -11,7 +11,7 @@ struct LibraryView: View {
         List {
             Section {
                 NoticeBanner()
-                SavedNotice(showsExportLink: true)
+                LibraryLocationNotice()
                 if library.failure != nil {
                     Text(LibraryMessages.unavailable)
                 }
@@ -92,7 +92,7 @@ struct LibrarySidebar: View {
                     Text(LibraryMessages.unavailable)
                         .font(.footnote)
                 }
-                SavedNotice(showsExportLink: true)
+                LibraryLocationNotice()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)

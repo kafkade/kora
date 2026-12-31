@@ -1,12 +1,18 @@
 import XCTest
 
 /// Launches kora with the Debug-only UI test support: synthetic feeds at
-/// https://kora-ui-test.invalid/ instead of the network (research R12). The
-/// paths it serves are listed in UITestSupport.swift.
-func launchWithSyntheticFeeds() -> XCUIApplication {
+/// https://kora-ui-test.invalid/ instead of the network (research R12), and the
+/// UI test fixture's encrypted library (spec 006). The paths it serves are
+/// listed in UITestSupport.swift. `reset` empties the fixture first; a relaunch
+/// without it keeps the library. `offline` makes every feed report offline.
+func launchWithSyntheticFeeds(reset: Bool = true, offline: Bool = false,
+                              arguments: [String] = []) -> XCUIApplication {
     prepareTouchInput()
     let app = XCUIApplication()
     app.launchArguments = ["--kora-ui-test-support"]
+        + (reset ? ["--kora-ui-test-reset"] : [])
+        + (offline ? ["--kora-ui-test-offline"] : [])
+        + arguments
     app.launch()
     return app
 }
@@ -57,8 +63,10 @@ extension XCUIApplication {
         staticTexts.matching(NSPredicate(format: "label CONTAINS %@", fragment)).firstMatch
     }
 
-    func audit(file: StaticString = #filePath, line: UInt = #line) throws {
-        try performAccessibilityAudit(for: auditedTypes) { issue in
+    /// Every audit but contrast, less `excluding`.
+    func audit(excluding: XCUIAccessibilityAuditType = [],
+               file: StaticString = #filePath, line: UInt = #line) throws {
+        try performAccessibilityAudit(for: auditedTypes.subtracting(excluding)) { issue in
             XCTFail(auditDescription(issue), file: file, line: line)
             return true
         }

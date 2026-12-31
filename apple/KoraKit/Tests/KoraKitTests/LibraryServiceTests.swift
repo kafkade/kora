@@ -6,7 +6,7 @@ import Testing
 /// thread, with typed failures and fixed messages.
 @Suite struct LibraryServiceTests {
     @Test func addListAndRemove() async throws {
-        let service = try LibraryService()
+        let service = try TestLibrary.service()
         let feed = try fixture("rss_mixed.xml")
         let added = try await service.add(address: "https://example.com/feed.xml", feed: feed).get()
         #expect(!added.alreadyPresent)
@@ -30,7 +30,7 @@ import Testing
     }
 
     @Test func failuresAreTyped() async throws {
-        let service = try LibraryService()
+        let service = try TestLibrary.service()
         let feed = try fixture("rss_mixed.xml")
         #expect(await service.add(address: "not a url", feed: feed).failure
             == .feed(.invalidAddress(.malformed)))
@@ -65,8 +65,10 @@ import Testing
     @Test func messagesAreFixed() {
         #expect(LibraryFailure.unavailable.message
             == "Something went wrong and kora can't use this library. Close kora and open it again.")
-        #expect(LibraryMessages.nothingIsSaved
-            == "Nothing is saved yet. This build forgets your library when it closes.")
+        #expect(LibraryMessages.libraryLocation.hasPrefix("Your library is kept only on this "))
+        #expect(LibraryMessages.keepACopy
+            == "Until then, export your subscriptions to keep a copy.")
+        #expect(!LibraryMessages.importNotice.contains("saved"))
         let failures: [LibraryFailure] = [
             .notFound, .unavailable, .randomnessUnavailable, .internalFault,
             .opml(.notXml), .opml(.truncated), .opml(.encoding), .opml(.tooLarge),

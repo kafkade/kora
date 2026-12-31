@@ -2,18 +2,27 @@ import Foundation
 import Testing
 @testable import KoraKit
 
-/// FR-004 (spec 002) and FR-033 (spec 004): creating the app's model and its
-/// empty library makes no network request. The only networking is the
-/// preview and refresh transport, created on first use (research R12).
+/// FR-004 (spec 002) and FR-033 (spec 004): launching, which creates and opens
+/// the encrypted library (spec 006), makes no network request. The only
+/// networking is the preview and refresh transport, created on first use
+/// (research R12).
 @MainActor
 @Test func launchMakesNoRequests() async {
     let factory = RecordingFactory()
-    let model = AppModel(makeTransport: factory.make)
-    await model.library.reload()
+    let device = VaultDevice()
+    let model = AppModel(makeTransport: factory.make,
+                         library: LibraryModel(opening: factory.make),
+                         vault: device.vault())
+    #expect(model.library.startup.phase == .opening)
+    await model.start()
+    #expect(model.library.startup.phase == .open)
     #expect(model.library.shows.isEmpty)
     #expect(model.library.failure == nil)
     #expect(model.library.progress == nil)
     #expect(factory.count == 0)
+    // Starting again doesn't open a second time.
+    await model.start()
+    #expect(model.library.startup.phase == .open)
 }
 
 @MainActor

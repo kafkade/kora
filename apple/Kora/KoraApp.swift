@@ -12,11 +12,13 @@ struct KoraApp: App {
 
     var body: some Scene {
         WindowGroup {
-            NavigationStack(path: path) {
-                LibraryView()
-                    .navigationDestination(for: ShowID.self) { show in
-                        ShowView(show: show)
-                    }
+            StartupGate {
+                NavigationStack(path: path) {
+                    LibraryView()
+                        .navigationDestination(for: ShowID.self) { show in
+                            ShowView(show: show)
+                        }
+                }
             }
             .libraryPresentations()
             .koraCovered()
