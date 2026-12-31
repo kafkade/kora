@@ -3,7 +3,10 @@
 ## Status
 
 Accepted 2026-12-14 with the [spec 001 plan](../../specs/001-feed-portability/plan.md).
-Implementation pending.
+Implementation pending. Amended by
+[ADR-019](019-joining-identities-across-devices.md) (accepted 2026-12-30): two
+identities that devices allocated for one show or episode may be joined, by these
+matching rules applied between devices.
 
 ## Context
 

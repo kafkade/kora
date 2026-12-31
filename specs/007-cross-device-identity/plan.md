@@ -47,8 +47,9 @@ join fixtures), seeded and replayable ([contracts/simulator.md](contracts/simula
 
 **Project Type**: Shared Rust library rules plus a development-only simulator
 
-**Performance Goals**: The default 10,000-seed run fits ordinary CI's existing
-`Validate` job; a 100,000-seed release run is recorded once.
+**Performance Goals**: The default 10,000-seed run stays under 15 s in a debug
+build, well inside ordinary CI's `Validate` job (Revision 2 item 1; measured
+5.94 s); a 100,000-seed release run is recorded once.
 
 **Constraints**: Identities stay random (FR-013); no I/O in `kora-feed`; the trust
 lab stays out of every app; made-up data only.
@@ -163,7 +164,7 @@ No violations.
 | FR-011 | Review: `Join` holds only kind and identities; data-model.md § Shared records | Pass | Review (T020): `Op::Join` holds only `kind`, `a`, `b` (`crates/kora-trust-lab/src/merge.rs`); matching details are only in the simulator's records, standing for sync's encrypted records (data-model.md `Show.addresses`, `Show.podcast_guid`, `Episode.keys`) |
 | FR-012 | Review: spec 006 Revision 5 adds `identity_join` and the `episode.show` rule to step 1 | Pass (proposed for spec 006) | Spec 006 plan Revision 5 (proposed) adds `identity_join` and the `episode.show` rule to migration step 1, reviewed against every step 1 table; spec 006 T101 builds it before T092 freezes step 1, once Revision 5 is accepted |
 | FR-013 | Review: no identity derived from source data in ADR-019 or code | Pass | Review (T020): identities come only from a random source (`World::new_id`, `kora-ffi`'s `random_id`); `match_known` returns the caller's identities; ADR-019 says none is derived |
-| FR-014 | ADR-019 accepted by the maintainer; ADR-009 and ADR-013 point to it | Blocked: awaiting the maintainer's acceptance of ADR-019 (T022) |  |
+| FR-014 | ADR-019 accepted by the maintainer; ADR-009 and ADR-013 point to it | Pass (2026-12-30) | ADR-019 accepted by the maintainer; ADR-009 and ADR-013 carry status notes pointing to it, and the ADR index row says Accepted |
 | FR-015 | `cargo test -p kora-trust-lab --locked --test merge_simulator` | Pass | macOS 27.3, Apple Silicon, Rust 1.100.1, 2026-12-30: `cargo test -p kora-trust-lab --locked --test merge_simulator` 20 passed (16 `join_` fixtures, `merge_simulator_joins`, and the three earlier tests unchanged) |
 | SC-001 | P1 over 10,000 seeds | Pass | macOS 27.3, Apple Silicon, Rust 1.100.1, 2026-12-30: P1 over 10,000 seeds (default, debug 5.94 s) and 100,000 seeds (release, 8.89 s) |
 | SC-002 | P2 over 10,000 seeds | Pass | P2 over 10,000 and 100,000 seeds: every matchable entry is one identity (277,879 found more than once at 100,000) |
@@ -186,7 +187,7 @@ decision (D1–D5 stay option A); the rest are corrections.
 | 4 | U3: a removed show's records weren't said to be kept | They stay shared until the tombstone horizon; keeping them is #83's, an additive change that touches no identity (data-model.md § Shared records) |
 | – | I2, C1, C2, I3, I4, G1, A1, T1 | Snapshots carry replaced identities (T005, data-model § Resolution); shared-record fields named and cited (T006, T020); a restore-after-join fixture (T013); `--test match_known`; five more fixtures (15); a grow-only check (T003); a time budget (T015); "matching details" used in prose |
 
-### Revision 2 (proposed 2026-12-30 by the agent during implementation; not accepted)
+### Revision 2 (proposed 2026-12-30 by the agent during implementation; accepted 2026-12-30)
 
 | # | Found | Built | Proposed change |
 | --- | --- | --- | --- |
@@ -207,3 +208,5 @@ decision (D1–D5 stay option A); the rest are corrections.
 | 2026-12-30 | Plan | Accepted by the maintainer; then `/speckit-tasks` requested. ADR-019 stays Proposed until the evidence is in. Implementation not yet authorized. |
 | 2026-12-30 | Revision 1 | Accepted by the maintainer after `/speckit-analyze`: items 1–4 and the corrections, with U3 left to #83. Implementation not yet authorized. |
 | 2026-12-30 | Implementation | Authorized by the maintainer (`/speckit-implement`). |
+| 2026-12-30 | ADR-019 | Accepted by the maintainer, after the evidence in PR #128. |
+| 2026-12-30 | Revision 2 | Accepted by the maintainer: items 1–4 as built. |
