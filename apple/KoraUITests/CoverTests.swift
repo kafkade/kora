@@ -56,17 +56,30 @@ final class CoverTests: XCTestCase {
     /// Pulls down Notification Center, which makes kora's scene inactive while
     /// it can still be queried, as when iOS takes the app switcher's picture;
     /// runs `check` with the number of covers showing, then returns to kora.
+    ///
+    /// SpringBoard doesn't always recognize a synthesized edge swipe: on CI
+    /// run 52843307354 the first pull left Notification Center closed (its
+    /// screen recording shows kora's Library throughout). So the pull is
+    /// repeated until SpringBoard shows its cover sheet window, and only then
+    /// is kora's cover checked, once.
     private func whileInactive(_ check: (Int) -> Void) {
-        let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.001))
-        top.press(forDuration: 0.1,
-                  thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7)))
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let notificationCenter = springboard.windows["SBCoverSheetWindow"]
+        for _ in 0..<3 where !notificationCenter.exists {
+            let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.001))
+            top.press(forDuration: 0.1,
+                      thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7)))
+            _ = notificationCenter.waitForExistence(timeout: 3)
+        }
+        XCTAssertTrue(notificationCenter.exists, "Notification Center opened")
         let cover = app.staticTexts["koraCover"]
         XCTAssertTrue(cover.waitForExistence(timeout: 5), "the cover is shown")
         check(app.staticTexts.matching(identifier: "koraCover").count)
-        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.999))
             .press(forDuration: 0.1,
                    thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)))
+        XCTAssertTrue(notificationCenter.waitForNonExistence(timeout: 5),
+                      "Notification Center closed")
         XCTAssertTrue(cover.waitForNonExistence(timeout: 5), "the cover leaves")
     }
 }
