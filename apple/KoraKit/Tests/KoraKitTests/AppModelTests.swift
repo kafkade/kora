@@ -25,6 +25,31 @@ import Testing
     #expect(model.library.startup.phase == .open)
 }
 
+/// The Mac's Episode menu acts on the selected episode only while it is in
+/// view: opening Up Next or another show clears it.
+@MainActor
+@Test func leavingAPlaceClearsTheSelectedEpisode() {
+    let factory = RecordingFactory()
+    let model = AppModel(makeTransport: factory.make,
+                         library: LibraryModel(opening: factory.make),
+                         vault: VaultDevice().vault())
+    let show = ShowID(Data(repeating: 1, count: 16))
+    let episode = EpisodeID(Data(repeating: 2, count: 16))
+
+    model.selection = show
+    model.selectedEpisode = episode
+    model.selection = show
+    #expect(model.selectedEpisode == episode)
+    model.showingUpNext = true
+    #expect(model.selection == show)
+    #expect(model.selectedEpisode == nil)
+
+    model.selectedEpisode = episode
+    model.selection = ShowID(Data(repeating: 3, count: 16))
+    #expect(!model.showingUpNext)
+    #expect(model.selectedEpisode == nil)
+}
+
 @MainActor
 final class RecordingFactory {
     private(set) var count = 0

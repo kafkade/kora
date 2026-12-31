@@ -2,7 +2,8 @@ import KoraKit
 import SwiftUI
 
 /// One show: its description, then its episodes, newest first (Story 1), with
-/// refresh and remove (FR-006, FR-011). System components only.
+/// refresh and remove (FR-006, FR-011), and each episode's Up Next and played
+/// actions (FR-024, FR-026). System components only.
 struct ShowView: View {
     @Environment(AppModel.self) private var app
     let show: ShowID
@@ -11,7 +12,7 @@ struct ShowView: View {
         let library = app.library
         Group {
             if let item = library.show(show) {
-                List {
+                EpisodeList {
                     Section {
                         ShowHeader(show: item, refreshing: library.refreshing.contains(show))
                     }
@@ -23,6 +24,8 @@ struct ShowView: View {
                             }
                             ForEach(episodes) { episode in
                                 EpisodeRow(episode: episode)
+                                    .tag(episode.episodeID)
+                                    .episodeActions(episode)
                             }
                         } else {
                             ProgressView()

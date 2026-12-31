@@ -39,6 +39,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kora warns that anyone who has the file could use it and leaves those shows
   out unless you include them. On iPhone from the **+** and **…** menus, on Mac
   also from the File menu, and from the notice on Library (spec 004).
+- Up Next, a queue you build by hand: Play Next and Add to End from an
+  episode's menu or a swipe, reorder by dragging, with Move Up and Move Down
+  (also for VoiceOver), or on Mac with ⌥⌘↑ and ⌥⌘↓, and remove. Up Next is the
+  second tab on iPhone and the first item in the Mac's sidebar, and the Mac has
+  an Episode menu. Nothing plays yet: "Play Next" only changes the queue
+  (spec 004).
+- Mark an episode played, which takes it out of Up Next, or unplayed, which
+  starts it again from the beginning. An episode in progress shows where it
+  stopped and the time left, when its length is known (spec 004).
+- Search your library by show and episode title, ignoring capitals and
+  accents, without the network: at the top of Library on iPhone, in the toolbar
+  on Mac. Results are grouped into shows and episodes, with the same actions as
+  the library, and the search text isn't kept (spec 004).
 - Your library is saved on the device, encrypted with a key kept in this
   device's Keychain, and is there the next time kora opens; a change is saved
   completely or not at all. A notice on Library says the library is kept only

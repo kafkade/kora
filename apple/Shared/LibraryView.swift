@@ -1,14 +1,54 @@
 import KoraKit
 import SwiftUI
 
-/// The iPhone's Library screen: the notice, then shows by title (D1, D2).
+/// The iPhone's Library screen: the search field, the notice, then shows by
+/// title (D1, D2). While searching it lists the results instead (FR-032).
 /// System components only.
 struct LibraryView: View {
     @Environment(AppModel.self) private var app
+    /// The search text, kept only by this screen while it shows.
+    @State private var query = ""
 
     var body: some View {
+        Group {
+            if query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                shows
+            } else {
+                SearchView(text: query) { app.selection = $0 }
+            }
+        }
+        #if os(iOS)
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always),
+                    prompt: "Search")
+        .textInputAutocapitalization(.never)
+        #else
+        .searchable(text: $query, prompt: "Search")
+        #endif
+        .autocorrectionDisabled()
+        .navigationTitle("Library")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Menu {
+                    Button("Refresh All", systemImage: "arrow.clockwise") {
+                        app.library.refreshAll()
+                    }
+                    .disabled(app.library.shows.isEmpty || app.library.isRefreshingAll)
+                    Button("Export Subscriptions…", systemImage: "square.and.arrow.up") {
+                        app.showingExport = true
+                    }
+                    .disabled(app.library.shows.isEmpty)
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
+                }
+                .accessibilityIdentifier("libraryMore")
+                AddMenu()
+            }
+        }
+    }
+
+    private var shows: some View {
         let library = app.library
-        List {
+        return List {
             Section {
                 NoticeBanner()
                 LibraryLocationNotice()
@@ -36,52 +76,32 @@ struct LibraryView: View {
                 }
             }
         }
-        .navigationTitle("Library")
         .refreshable {
             library.refreshAll()
             await library.waitForRefreshes()
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Menu {
-                    Button("Refresh All", systemImage: "arrow.clockwise") {
-                        library.refreshAll()
-                    }
-                    .disabled(library.shows.isEmpty || library.isRefreshingAll)
-                    Button("Export Subscriptions…", systemImage: "square.and.arrow.up") {
-                        app.showingExport = true
-                    }
-                    .disabled(library.shows.isEmpty)
-                } label: {
-                    Label("More", systemImage: "ellipsis.circle")
-                }
-                .accessibilityIdentifier("libraryMore")
-                AddMenu()
-            }
-        }
     }
 }
 
-/// The Mac's sidebar: the shows, then the notice at the bottom (D1, D2).
+/// The Mac's sidebar: Up Next, the shows, then the notice at the bottom (D1, D2).
 struct LibrarySidebar: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
-        @Bindable var app = app
         let library = app.library
-        List(selection: $app.selection) {
+        List(selection: selection) {
+            Label("Up Next", systemImage: "list.bullet")
+                .badge(library.upNext.count)
+                .tag(SidebarItem.upNext)
             Section("Shows") {
+                if library.shows.isEmpty {
+                    EmptyLibrary()
+                }
                 ForEach(library.shows) { show in
                     ShowRow(show: show)
-                        .tag(show.showID)
+                        .tag(SidebarItem.show(show.showID))
                         .contextMenu { ShowActions(show: show.showID) }
                 }
-            }
-        }
-        .overlay {
-            if library.shows.isEmpty {
-                EmptyLibrary()
-                    .padding()
             }
         }
         .safeAreaInset(edge: .bottom) {
@@ -99,6 +119,30 @@ struct LibrarySidebar: View {
         }
         .navigationTitle("Library")
     }
+
+    /// Up Next or the open show.
+    private var selection: Binding<SidebarItem?> {
+        Binding(get: {
+            app.showingUpNext ? .upNext : app.selection.map(SidebarItem.show)
+        }, set: { item in
+            switch item {
+            case .upNext:
+                app.selection = nil
+                app.showingUpNext = true
+            case let .show(show):
+                app.selection = show
+            case nil:
+                app.selection = nil
+                app.showingUpNext = false
+            }
+        })
+    }
+}
+
+/// What the Mac's sidebar lists: Up Next first, then the shows (D1).
+enum SidebarItem: Hashable {
+    case upNext
+    case show(ShowID)
 }
 
 /// What the library says when it has no shows.

@@ -66,6 +66,121 @@ import Testing
         #expect(server.requests.map(\.absoluteString) == ["https://example.com/old.xml"])
     }
 
+    /// A show with episodes A, B and C, opened, so its episodes are loaded.
+    private func queueable(_ library: LibraryModel) async throws -> (ShowID, [EpisodeID]) {
+        let show = try await library.add(address: "https://example.com/q.xml",
+                                         feed: rss("Queue", episodes: ["A", "B", "C"])).get()
+        await library.loadEpisodes(of: show)
+        let ids = try #require(library.episodes[show]).map(\.episodeID)
+        #expect(ids.count == 3)
+        return (show, ids)
+    }
+
+    @Test func queueActionsReload() async throws {
+        let library = model()
+        let (show, ids) = try await queueable(library)
+        let (a, b, c) = (ids[0], ids[1], ids[2])
+        func titles() -> [String] { library.upNext.map(\.title) }
+
+        try await library.addToEnd(a).get()
+        try await library.addToEnd(b).get()
+        try await library.playNext(c).get()
+        #expect(titles() == ["C", "A", "B"])
+        #expect(library.upNext.allSatisfy { $0.inUpNext })
+        #expect(library.episodes[show]?.allSatisfy { $0.inUpNext } == true)
+        #expect(library.shows.first?.queuedEpisodes == 3)
+        #expect(library.upNext.first?.showTitle == "Queue")
+
+        // The accessibility actions and the Mac's ⌥⌘↑ and ⌥⌘↓.
+        try await library.moveDown(c).get()
+        #expect(titles() == ["A", "C", "B"])
+        try await library.moveDown(c).get()
+        #expect(titles() == ["A", "B", "C"])
+        try await library.moveDown(c).get()
+        #expect(titles() == ["A", "B", "C"])
+        try await library.moveUp(b).get()
+        #expect(titles() == ["B", "A", "C"])
+        try await library.moveUp(b).get()
+        #expect(titles() == ["B", "A", "C"])
+
+        // A drag, as the list reports it.
+        try await library.move(fromOffsets: [0], toOffset: 3).get()
+        #expect(titles() == ["A", "C", "B"])
+        try await library.move(fromOffsets: [2], toOffset: 0).get()
+        #expect(titles() == ["B", "A", "C"])
+        try await library.move(fromOffsets: [1], toOffset: 1).get()
+        #expect(titles() == ["B", "A", "C"])
+
+        try await library.removeFromUpNext(a).get()
+        #expect(titles() == ["B", "C"])
+        #expect(library.episodes[show]?.first { $0.episodeID == a }?.inUpNext == false)
+        #expect(await library.moveUp(a).failure == .notFound)
+
+        try await library.remove(show).get()
+        #expect(library.upNext.isEmpty)
+    }
+
+    @Test func playedActionsReload() async throws {
+        let library = model()
+        let (show, ids) = try await queueable(library)
+        try await library.addToEnd(ids[0]).get()
+        try await library.addToEnd(ids[1]).get()
+
+        try await library.markPlayed(ids[0]).get()
+        #expect(library.upNext.map(\.title) == ["B"])
+        #expect(library.episodes[show]?.first?.status == .played)
+        #expect(library.shows.first?.playedEpisodes == 1)
+
+        try await library.markUnplayed(ids[0]).get()
+        #expect(library.episodes[show]?.first?.status == .unplayed)
+        #expect(library.shows.first?.playedEpisodes == 0)
+        // Marking unplayed doesn't queue it again.
+        #expect(library.upNext.map(\.title) == ["B"])
+    }
+
+    @Test func searchMakesNoRequests() async throws {
+        let server = FeedServer()
+        let library = model(server)
+        _ = try await queueable(library)
+        let revision = library.revision
+
+        // The show is titled "Queue": only the search text is in capitals.
+        let term = "QUEUE"
+        let found = try await library.search(term).get()
+        #expect(found.shows.map(\.title) == ["Queue"])
+        #expect(found.episodes.isEmpty)
+        let episodes = try await library.search("b").get()
+        #expect(episodes.episodes.map(\.title) == ["B"])
+        #expect(episodes.totalEpisodes == 1)
+        #expect(try await library.search("   ").get().shows.isEmpty)
+
+        #expect(server.requests.isEmpty)
+        // Searching changes nothing, and the model keeps no search text.
+        #expect(library.revision == revision)
+        let kept = String(describing: Mirror(reflecting: library).children.map(\.value))
+        #expect(!kept.contains(term))
+    }
+
+    @Test func positionIsWritten() {
+        func episode(_ status: EpisodeStatus, position: UInt64, left: UInt64?) -> EpisodeItem {
+            EpisodeItem(id: Data(count: 16), show: Data(count: 16), showTitle: "S", title: "E",
+                        publishedUtcSecs: nil, durationSecs: nil, status: status,
+                        positionMs: position, timeLeftMs: left, inUpNext: false, inFeed: true)
+        }
+        let minutes30: UInt64 = 1_800_000
+        let at30 = LibraryMessages.duration(milliseconds: minutes30)
+        #expect(LibraryMessages.position(of: episode(.inProgress, position: minutes30,
+                                                     left: minutes30))
+            == "At \(at30) · \(at30) left")
+        // Unknown duration, or nothing left: no time left.
+        #expect(LibraryMessages.position(of: episode(.inProgress, position: minutes30, left: nil))
+            == "At \(at30)")
+        #expect(LibraryMessages.position(of: episode(.inProgress, position: minutes30, left: 0))
+            == "At \(at30)")
+        #expect(LibraryMessages.position(of: episode(.unplayed, position: 0, left: 60_000)) == nil)
+        #expect(LibraryMessages.position(of: episode(.played, position: minutes30, left: 0)) == nil)
+    }
+
     @Test func episodeStatusIsWritten() {
         func episode(_ status: EpisodeStatus, upNext: Bool = false, inFeed: Bool = true)
             -> EpisodeItem

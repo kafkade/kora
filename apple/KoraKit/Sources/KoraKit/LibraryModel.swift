@@ -37,6 +37,11 @@ public final class LibraryModel {
     public private(set) var shows: [ShowItem] = []
     /// Episodes of the shows that have been opened, newest first.
     public private(set) var episodes: [ShowID: [EpisodeItem]] = [:]
+    /// Up Next, in order.
+    public private(set) var upNext: [EpisodeItem] = []
+    /// Rises each time the library is reloaded, so a screen that asked the
+    /// library something (a search) can ask again.
+    public private(set) var revision = 0
     /// Set once the library can't be used; every screen shows its message.
     public private(set) var failure: LibraryFailure?
     /// Shows whose refresh is running.
@@ -147,6 +152,12 @@ public final class LibraryModel {
         shows.first { $0.showID == id }
     }
 
+    /// An episode in Up Next or in a show that has been opened.
+    public func episode(_ id: EpisodeID) -> EpisodeItem? {
+        upNext.first { $0.episodeID == id }
+            ?? episodes.values.lazy.compactMap { $0.first { $0.episodeID == id } }.first
+    }
+
     /// The shows that failed in the last refresh of several, with their reasons.
     public var failedShowItems: [ShowItem] {
         failedShows.compactMap { id in
@@ -167,6 +178,10 @@ public final class LibraryModel {
         for show in episodes.keys {
             await loadEpisodes(of: show)
         }
+        if let upNext = check(await service.upNext()) {
+            self.upNext = adjustEpisodes(upNext)
+        }
+        revision += 1
     }
 
     public func loadEpisodes(of show: ShowID) async {
@@ -241,6 +256,103 @@ public final class LibraryModel {
     public func exportSubscriptions(includePrivate: Bool) async -> Result<String, LibraryFailure> {
         guard let service else { return .failure(.unavailable) }
         return await service.exportSubscriptions(includePrivate: includePrivate)
+    }
+
+    /// Puts the episode first in Up Next (FR-024). Only the queue changes:
+    /// nothing plays (FR-030).
+    @discardableResult
+    public func playNext(_ episode: EpisodeID) async -> Result<Void, LibraryFailure> {
+        await change { await $0.playNext(episode) }
+    }
+
+    /// Puts the episode last in Up Next (FR-024).
+    @discardableResult
+    public func addToEnd(_ episode: EpisodeID) async -> Result<Void, LibraryFailure> {
+        await change { await $0.addToEnd(episode) }
+    }
+
+    /// Moves a queued episode before another, or to the end when `before` is nil.
+    @discardableResult
+    public func move(_ episode: EpisodeID, before: EpisodeID?) async
+        -> Result<Void, LibraryFailure>
+    {
+        await change { await $0.move(episode, before: before) }
+    }
+
+    /// Moves a queued episode one place towards the top; nothing if it's first.
+    @discardableResult
+    public func moveUp(_ episode: EpisodeID) async -> Result<Void, LibraryFailure> {
+        guard let at = upNext.firstIndex(where: { $0.episodeID == episode }) else {
+            return .failure(.notFound)
+        }
+        guard at > 0 else { return .success(()) }
+        return await move(episode, before: upNext[at - 1].episodeID)
+    }
+
+    /// Moves a queued episode one place towards the end; nothing if it's last.
+    @discardableResult
+    public func moveDown(_ episode: EpisodeID) async -> Result<Void, LibraryFailure> {
+        guard let at = upNext.firstIndex(where: { $0.episodeID == episode }) else {
+            return .failure(.notFound)
+        }
+        guard at + 1 < upNext.count else { return .success(()) }
+        let before = at + 2 < upNext.count ? upNext[at + 2].episodeID : nil
+        return await move(episode, before: before)
+    }
+
+    /// Moves a dragged entry, as a list reports it: `offset` is the position
+    /// before which it was dropped, counted before the move.
+    @discardableResult
+    public func move(fromOffsets source: IndexSet, toOffset offset: Int) async
+        -> Result<Void, LibraryFailure>
+    {
+        guard source.count == 1, let from = source.first, upNext.indices.contains(from) else {
+            return .success(())
+        }
+        guard offset != from, offset != from + 1 else { return .success(()) }
+        let before = offset < upNext.count ? upNext[offset].episodeID : nil
+        return await move(upNext[from].episodeID, before: before)
+    }
+
+    @discardableResult
+    public func removeFromUpNext(_ episode: EpisodeID) async -> Result<Void, LibraryFailure> {
+        await change { await $0.removeFromUpNext(episode) }
+    }
+
+    /// Marks the episode played; it leaves Up Next (FR-026).
+    @discardableResult
+    public func markPlayed(_ episode: EpisodeID) async -> Result<Void, LibraryFailure> {
+        await change { await $0.markPlayed(episode) }
+    }
+
+    /// Marks the episode unplayed, from the start (FR-026).
+    @discardableResult
+    public func markUnplayed(_ episode: EpisodeID) async -> Result<Void, LibraryFailure> {
+        await change { await $0.markUnplayed(episode) }
+    }
+
+    /// Shows and episodes whose titles contain `text`, ignoring capitals and
+    /// accents (FR-032). Makes no request, and the text isn't kept here.
+    public func search(_ text: String) async -> Result<SearchResults, LibraryFailure> {
+        guard let service else { return .failure(.unavailable) }
+        let result = await service.search(text)
+        _ = check(result)
+        return result.map { results in
+            var adjusted = results
+            adjusted.episodes = adjustEpisodes(results.episodes)
+            return adjusted
+        }
+    }
+
+    /// Runs one change, then reloads what the screens show.
+    private func change(_ body: (LibraryService) async -> Result<Void, LibraryFailure>) async
+        -> Result<Void, LibraryFailure>
+    {
+        guard let service else { return .failure(.unavailable) }
+        let result = await body(service)
+        _ = check(result)
+        await reload()
+        return result
     }
 
     /// Refreshes one show, unless it is already refreshing.
