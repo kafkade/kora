@@ -206,7 +206,7 @@ the exact next step and one library and key item at every stop.
 ### Implementation for User Story 2 (PR 1)
 
 - [X] T054 [US2] Add the `cfg(test)` kora-owned points of contracts/shared-checks.md and a hook installing SQLite's progress handler on kora's connection in `crates/kora-store/src/store.rs`, and set data-model.md `OpenNotices.journal_repaired` only from `Opened.repaired` after B11; until T050–T053 pass (verified: T050–T053 pass; the progress handler fires on every instruction, pilot report P17)
-- [ ] T055 [US2] Run the SC-002 command of contracts/shared-checks.md once on macOS and once on Linux; with `-- --show-output`, sum the printed `points` and `runs` of the qualifying tests (at least 1,000 each), note ordinary CI's measured stops and wall time, and record SC-002 in plan.md § Verification (macOS: 1,452 stops, recorded in plan.md § Verification SC-002; Linux: pending, run the command once in CI or on Linux)
+- [X] T055 [US2] Run the SC-002 command of contracts/shared-checks.md once on macOS and once on Linux; with `-- --show-output`, sum the printed `points` and `runs` of the qualifying tests (at least 1,000 each), note ordinary CI's measured stops and wall time, and record SC-002 in plan.md § Verification (macOS: 1,452 stops, 2026-12-29; Linux: 1,452 stops, 2026-12-30, Ubuntu 24.04 in a container on the Mac; both recorded in plan.md § Verification SC-002)
 
 ### Tests for User Story 2 (PR 2)
 
