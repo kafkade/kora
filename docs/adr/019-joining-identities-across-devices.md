@@ -2,11 +2,11 @@
 
 ## Status
 
-Proposed 2026-12-30 with the
-[spec 007 plan](../../specs/007-cross-device-identity/plan.md) (issue #105; spec
-decisions D1 to D5 as option A). Amends
+Accepted 2026-12-30 by the maintainer, after the evidence below. Proposed
+2026-12-30 with the [spec 007 plan](../../specs/007-cross-device-identity/plan.md)
+(issue #105; spec decisions D1 to D5 as option A). Amends
 [ADR-009](009-podcast-identity-and-reconciliation.md) and
-[ADR-013](013-merge-rules-tombstones-and-deletion.md) once accepted.
+[ADR-013](013-merge-rules-tombstones-and-deletion.md).
 
 ## Context
 

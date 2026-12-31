@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-30
 
-**Status**: Accepted
+**Status**: Implemented
 
 **Input**: User description: "#105 — design(sync): recognize the same show or
 episode across devices", to unblock spec 006 PR 3 (its FR-017).
