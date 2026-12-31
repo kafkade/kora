@@ -479,3 +479,126 @@ fn a_wrong_length_key_is_unreadable() {
     }
     assert_eq!(snapshot(folder.path()), before);
 }
+
+fn opml(name: &str) -> Vec<u8> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../kora-feed/tests/fixtures/opml")
+        .join(name);
+    std::fs::read(path).expect("fixture")
+}
+
+#[test]
+fn import_summary_changes_nothing_then_import_adds() {
+    use kora_ffi::library::SkipReason;
+    let library = library();
+    let summary = library.read_import(opml("skipped.opml")).expect("summary");
+    let new: Vec<_> = summary
+        .new
+        .iter()
+        .map(|e| (e.position, e.title.as_str()))
+        .collect();
+    assert_eq!(new[0], (1, "Good Show"));
+    assert!(
+        summary
+            .skipped
+            .iter()
+            .any(|s| s.reason == SkipReason::MissingAddress)
+    );
+    assert!(
+        summary
+            .skipped
+            .iter()
+            .any(|s| s.reason == SkipReason::AddressUnsupportedScheme)
+    );
+    assert!(
+        library.shows().expect("shows").is_empty(),
+        "reading changed nothing"
+    );
+
+    let added = library.import_shows(opml("skipped.opml")).expect("import");
+    assert_eq!(added.len(), summary.new.len());
+    assert!(added.iter().all(|id| id.len() == 16));
+    let shows = library.shows().expect("shows");
+    assert_eq!(shows.len(), added.len());
+    assert!(
+        shows
+            .iter()
+            .all(|show| show.last_refresh == LastRefresh::NeverRead)
+    );
+
+    // Importing again: everything is already present, nothing is added.
+    let again = library.read_import(opml("skipped.opml")).expect("summary");
+    assert!(again.new.is_empty());
+    assert_eq!(again.already_present.len(), added.len());
+    assert!(
+        library
+            .import_shows(opml("skipped.opml"))
+            .expect("import")
+            .is_empty()
+    );
+}
+
+#[test]
+fn export_round_trips_and_leaves_private_shows_out_by_default() {
+    let library = library();
+    let added = library
+        .import_shows(opml("pocket_casts.opml"))
+        .expect("import");
+    assert_eq!(added.len(), 172);
+    library
+        .add_show(
+            "https://example.com/feed?token=abc123def456ghi789".to_string(),
+            mixed(),
+        )
+        .expect("add a private show");
+    assert_eq!(
+        library.private_export_titles().expect("titles"),
+        ["Mixed Example Show"]
+    );
+    let public = library.export_subscriptions(false).expect("export");
+    assert!(!public.contains("abc123def456ghi789"));
+    let everything = library.export_subscriptions(true).expect("export");
+    assert!(everything.contains("abc123def456ghi789"));
+
+    // The export imports into a new library as the same 173 shows.
+    let other = Library::in_memory().expect("library");
+    assert_eq!(
+        other
+            .import_shows(everything.into_bytes())
+            .expect("import")
+            .len(),
+        173
+    );
+}
+
+#[test]
+fn oversized_opml_is_refused_and_changes_nothing() {
+    use kora_ffi::library::MAX_OPML_BYTES;
+    let library = library();
+    let mut bytes = opml("skipped.opml");
+    bytes.resize(MAX_OPML_BYTES + 1, b' ');
+    assert_eq!(
+        library.read_import(bytes.clone()).unwrap_err(),
+        KoraError::OpmlTooLarge
+    );
+    assert_eq!(
+        library.import_shows(bytes).unwrap_err(),
+        KoraError::OpmlTooLarge
+    );
+    assert!(library.shows().expect("shows").is_empty());
+    let mut at_limit = opml("skipped.opml");
+    at_limit.resize(MAX_OPML_BYTES, b' ');
+    assert!(library.read_import(at_limit).is_ok());
+}
+
+#[test]
+fn bad_opml_is_its_category() {
+    let library = library();
+    assert_eq!(
+        library
+            .read_import(b"not xml at all <".to_vec())
+            .unwrap_err(),
+        KoraError::OpmlNotXml
+    );
+    assert!(library.shows().expect("shows").is_empty());
+}

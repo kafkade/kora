@@ -34,6 +34,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   couldn't be refreshed with their reasons and a retry. A show follows its
   feed's announced new address once that address works. Nothing is saved yet
   (spec 004).
+- Import subscriptions from an OPML or XML file. kora first shows what it will
+  add, what is already in your library and what it can't import, with the
+  reason, and changes nothing until you confirm; then it reads the new shows'
+  feeds, at most four at once. Files over 10 MiB are refused. Export your
+  subscriptions as `kora subscriptions.opml`: if any show's address is private,
+  kora warns that anyone who has the file could use it and leaves those shows
+  out unless you include them. On iPhone from the **+** and **…** menus, on Mac
+  also from the File menu, and from the notice. Nothing is saved yet
+  (spec 004).
 - On iPhone, the app switcher shows kora's name instead of your library while
   kora isn't in use, over every sheet too, and the confirmation to remove a
   show, which names it, closes (spec 006).

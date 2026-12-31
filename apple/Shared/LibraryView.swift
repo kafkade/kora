@@ -11,10 +11,15 @@ struct LibraryView: View {
         List {
             Section {
                 NoticeBanner()
-                SavedNotice()
+                SavedNotice(showsExportLink: true)
                 if library.failure != nil {
                     Text(LibraryMessages.unavailable)
                 }
+                #if DEBUG
+                if let export = app.lastSyntheticExport {
+                    Text(export).accessibilityIdentifier("syntheticExport")
+                }
+                #endif
             }
             RefreshStatus()
             if library.shows.isEmpty {
@@ -43,6 +48,10 @@ struct LibraryView: View {
                         library.refreshAll()
                     }
                     .disabled(library.shows.isEmpty || library.isRefreshingAll)
+                    Button("Export Subscriptions…", systemImage: "square.and.arrow.up") {
+                        app.showingExport = true
+                    }
+                    .disabled(library.shows.isEmpty)
                 } label: {
                     Label("More", systemImage: "ellipsis.circle")
                 }
@@ -83,7 +92,7 @@ struct LibrarySidebar: View {
                     Text(LibraryMessages.unavailable)
                         .font(.footnote)
                 }
-                SavedNotice()
+                SavedNotice(showsExportLink: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
@@ -119,6 +128,9 @@ struct AddMenu: View {
     var body: some View {
         Menu {
             Button("Add a Show…", systemImage: "link") { app.showingAddShow = true }
+            Button("Import Subscriptions…", systemImage: "square.and.arrow.down") {
+                app.showingImport = true
+            }
         } label: {
             Label("Add", systemImage: "plus")
         }
@@ -256,6 +268,8 @@ struct LibraryPresentations: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var app = app
         content
+            .modifier(ImportPresentations())
+            .modifier(ExportPresentations())
             .koraSheet(isPresented: $app.showingAddShow) {
                 NavigationStack {
                     AddShowView()

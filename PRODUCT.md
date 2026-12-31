@@ -27,8 +27,9 @@ are alpha requirements.
 The [alpha contract](docs/release-alpha.md) defines acceptance, not this aspirational
 summary. Today the active code is the shared parsers, the library rules, a
 tested Swift/Rust boundary and native iPhone and Mac apps that add, browse,
-refresh and remove shows in a library held in memory only, which is forgotten
-when kora closes; the terminal CLI is dormant. Saving the library, playback,
+refresh and remove shows, and import and export them as OPML, in a library
+held in memory only, which is forgotten when kora closes; the terminal CLI is
+dormant. Saving the library, playback,
 downloads, encrypted persistence and sync are not implemented.
 
 ## Listener sovereignty

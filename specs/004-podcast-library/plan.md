@@ -224,7 +224,7 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-005 | Rust: `shows_and_episodes_are_ordered`; Apple: `episodeStatusIsWritten` | Pass | `shows_and_episodes_are_ordered` (PR 1) and `episodeStatusIsWritten` passed; `python3 scripts/apple.py test` passed (2026-12-28, PR 2) |
 | FR-006 | Rust: `removing_a_show_removes_everything`; Apple: UI test `testRemoveShowAsksFirst` | Pass | `removing_a_show_removes_everything` (PR 1) and UI test `testRemoveShowAsksFirst` passed (2026-12-28, PR 2) |
 | FR-007 | Rust: `late_refresh_cannot_restore_a_show`; generated sequences | Pass | `late_refresh_cannot_restore_a_show` and `generated_sequences_match_the_model` passed (2026-12-28, PR 1) |
-| FR-008 | Apple: UI test `testNoticeIsShown` on Library, Up Next, add and import; Manual 1 | Pending | |
+| FR-008 | Apple: UI test `testNoticeIsShown` on Library, Up Next, add and import; Manual 1 | Pending | Import: UI test `testImportShowsSummaryFirst` finds the notice on the import summary before confirming (2026-12-31, PR 3) |
 | FR-009 | Apple: source check and storage scan; Manual 9 | Pending | |
 | FR-010 | `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts` | Pass | `python3 scripts/check-boundaries.py` passed; `python3 -m unittest discover -s scripts` passed, 39 tests (2026-12-28, PR 2) |
 | FR-011 | Apple: `refreshesOneShowOrAll`, `nothingRefreshesUnasked` | Pass | `refreshesOneShowOrAll` and `nothingRefreshesUnasked` passed (2026-12-28, PR 2) |
@@ -234,12 +234,12 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-015 | Apple: `retrievesAtMostFourAtOnce`, `stopsAndContinuesPastFailures` | Pass | `retrievesAtMostFourAtOnce` and `stopsAndContinuesPastFailures` passed (2026-12-28, PR 2) |
 | FR-016 | Rust: `announced_address_table`; Apple: `followsOneMovePerRefresh` | Pass | `announced_address_table` (PR 1) and `followsOneMovePerRefresh` passed (2026-12-28, PR 2) |
 | FR-017 | `cargo test -p kora-feed --locked` `secured_addresses`; Apple: `insecureAddressesAreRetrievedSecurely` and spec 002's transport tests | Pass | `secured_addresses` (PR 1), `insecureAddressesAreRetrievedSecurely` and spec 002's `FeedPreviewServiceTests` passed (2026-12-28, PR 2) |
-| FR-018 | Apple: UI test `testImportShowsSummaryFirst`; `summaryMakesNoRequests`; Manual 2 | Pending | |
-| FR-019 | Rust: `import_adds_new_shows_only`; Apple: `importedShowsAreRead` | Pending | |
-| FR-020 | Rust: `bad_opml_changes_nothing`; Apple: `oversizedFileIsRefusedBeforeReading` | Pending | |
-| FR-021 | Rust: `export_uses_current_titles_and_addresses`; Manual 2 | Pending | |
-| FR-022 | Rust: `private_shows_are_left_out_by_default`; Apple: UI test `testPrivateExportChoice`; Manual 3 | Pending | |
-| FR-023 | Apple: `temporaryFilesAreRemoved`, storage scan; Manual 9 | Pending | |
+| FR-018 | Apple: UI test `testImportShowsSummaryFirst`; `summaryMakesNoRequests`; Manual 2 | Pending: Manual 2 | UI test `testImportShowsSummaryFirst` (summary and notice before anything changes) and `summaryMakesNoRequests` passed; `python3 scripts/apple.py test` passed (2026-12-31, PR 3) |
+| FR-019 | Rust: `import_adds_new_shows_only`; Apple: `importedShowsAreRead` | Pass | `import_adds_new_shows_only` (PR 1), `cargo test -p kora-ffi --locked` `import_summary_changes_nothing_then_import_adds`, and `importedShowsAreRead` (at most four feeds at once, D8) passed (2026-12-31, PR 3) |
+| FR-020 | Rust: `bad_opml_changes_nothing`; Apple: `oversizedFileIsRefusedBeforeReading` | Pass | `bad_opml_changes_nothing` (PR 1), `kora-ffi`'s `oversized_opml_is_refused_and_changes_nothing` and `bad_opml_is_its_category`, and `oversizedFileIsRefusedBeforeReading` passed; removing the size check makes the last fail (2026-12-31, PR 3) |
+| FR-021 | Rust: `export_uses_current_titles_and_addresses`; Manual 2 | Pending: Manual 2 | `export_uses_current_titles_and_addresses` (PR 1) and `kora-ffi`'s `export_round_trips_and_leaves_private_shows_out_by_default` passed (2026-12-31, PR 3) |
+| FR-022 | Rust: `private_shows_are_left_out_by_default`; Apple: UI test `testPrivateExportChoice`; Manual 3 | Pending: Manual 3 | `private_shows_are_left_out_by_default` (PR 1), `exportLeavesPrivateShowsOutUnlessChosen` and UI test `testPrivateExportChoice` (the wording, Leave Them Out as default, Include Them, Cancel) passed (2026-12-31, PR 3) |
+| FR-023 | Apple: `temporaryFilesAreRemoved`, storage scan; Manual 9 | Pending: T074, Manual 9 | `temporaryFilesAreRemoved` passed; the storage scan and kafkade-scan of the simulator container passed, including the private test address's token (2026-12-31, PR 3). The save dialog's leftovers (research R9) need T074 on a device |
 | FR-024 | Rust: `queue_actions_table`; Apple: UI test `testBuildAndReorderUpNext` | Pending | |
 | FR-025 | Rust: `refresh_and_import_leave_up_next_alone`; generated sequences | Pending | |
 | FR-026 | Rust: `played_actions_table`; Apple: UI test `testMarkPlayedAndUnplayed` | Pending | |
@@ -259,7 +259,7 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-040 | Wrong-key, locked and damaged library tests | Blocked: Stage 2 (#82) | |
 | FR-041 | #105 closed, with its ADR accepted, before PR 5 | Blocked: Stage 2 (#82) | |
 | SC-001 | Rust: `refresh_fixtures_keep_identity_and_state`, `unchanged_feed_writes_nothing` | Pass | `refresh_fixtures_keep_identity_and_state` and `unchanged_feed_writes_nothing` passed (2026-12-28, PR 1) |
-| SC-002 | Rust: `pocket_casts_round_trip`; Manual 2 | Pending | |
+| SC-002 | Rust: `pocket_casts_round_trip`; Manual 2 | Pending: Manual 2 | `pocket_casts_round_trip` (PR 1) and `kora-ffi`'s `export_round_trips_and_leaves_private_shows_out_by_default` (172 shows in, 173 back out) passed (2026-12-31, PR 3) |
 | SC-003 | Apple: storage scan after the scripted UI session; Manual 9 | Pending | |
 | SC-004 | Rust: `generated_sequences_match_the_model` (10,000 seeds) | Pass | `generated_sequences_match_the_model` passed: 10,000 seeds, every tenth up to 200 actions and the rest up to 50, compared after every action (2026-12-28, PR 1) |
 | SC-005 | Apple: `requestsGoOnlyToTheShowsInvolved`; Manual 5 | Pending | |
@@ -335,6 +335,27 @@ Verification rows (SC-009 to SC-011) are recorded in spec 006's plan instead.
 FR-041, settling D10's identity question before any build saves, continues as
 spec 006's FR-017, which gates its PR 3 on #105.
 
+### Revision 5 (proposed 2026-12-31 by the agent, not accepted)
+
+PR 3 (import and export) differs from the plan in four small ways; no design
+change:
+
+1. The Debug UI test support replaces the system save dialog as well as the file
+   picker (T072 named only the picker): after the private-feeds choice, a
+   Debug-only label on Library names it ("Left out private shows" or "Included
+   private shows"). The save dialog itself, and research R9's leftover check
+   (T074), stay manual (quickstart checks 2, 3 and 9).
+2. With this SDK, SwiftUI's save dialog offers its cancellation callback only for
+   its newer document type, so the export empties kora's temporary folder
+   whenever the dialog closes (saved, cancelled or failed) through its
+   presentation binding, rather than in a separate cancellation callback.
+3. The import summary's **Cancel** and **Import** buttons are symbols with those
+   names, as on Add Show: navigation bar text doesn't grow with Dynamic Type.
+4. The import summary's accessibility audit leaves out Dynamic Type. Once the
+   audit enlarges the text, the summary is longer than the sheet, and the audit
+   flags whichever text the sheet's edge cuts (a different one each run).
+   Quickstart check 8 covers the largest text on that sheet.
+
 Two follow-ons, so neither spec drops them:
 
 - The unsubscribe marker and the operation log that this spec's data model
@@ -359,3 +380,4 @@ Two follow-ons, so neither spec drops them:
 | 2026-12-28 | Implementation | PR 1 authorized by the maintainer (`/speckit-implement` "spec 004 PR 1"). Later PRs not yet authorized. |
 | 2026-12-28 | Revision 2 | Accepted by the maintainer: `kora-library`'s opt-in `fault-injection` feature for the closed-failure conformance test. |
 | 2026-12-28 | Implementation | PR 2 authorized by the maintainer (`/speckit-implement` "spec 004 PR2"). PRs 3 and 4 not yet authorized. |
+| 2026-12-30 | Implementation | PR 3 authorized by the maintainer (chosen as the next PR, then `/speckit-implement`). PR 4 not yet authorized. |

@@ -7,6 +7,11 @@ struct KoraMacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model = AppModel()
 
+    init() {
+        // Nothing from an earlier import or export stays behind (spec 004).
+        TemporaryFiles.emptyOwnFolder()
+    }
+
     var body: some Scene {
         // One main window with the standard app, Edit, Window and Help menus.
         Window("kora", id: "library") {
@@ -40,6 +45,11 @@ struct KoraMacApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Add a Show…") { model.showingAddShow = true }
                     .keyboardShortcut("n")
+                Button("Import Subscriptions…") { model.showingImport = true }
+                    .keyboardShortcut("i", modifiers: [.command, .shift])
+                Button("Export Subscriptions…") { model.showingExport = true }
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                    .disabled(model.library.shows.isEmpty)
             }
             CommandGroup(after: .newItem) {
                 Divider()

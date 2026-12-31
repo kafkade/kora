@@ -5,6 +5,11 @@ import SwiftUI
 struct KoraApp: App {
     @State private var model = AppModel()
 
+    init() {
+        // Nothing from an earlier import or export stays behind (spec 004).
+        TemporaryFiles.emptyOwnFolder()
+    }
+
     var body: some Scene {
         WindowGroup {
             NavigationStack(path: path) {

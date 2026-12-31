@@ -21,6 +21,20 @@ public struct UITestSupport: Sendable {
 
     private let transport = SyntheticTransport()
 
+    /// The OPML file that replaces the system file picker: two shows the
+    /// synthetic transport serves, one private show it can't reach (its token
+    /// is in the scans' markers), one entry without an address.
+    static let subscriptions = Data("""
+        <?xml version="1.0" encoding="UTF-8"?>
+        <opml version="2.0"><body>
+        <outline text="KORA-UITEST Alpha" type="rss" xmlUrl="https://kora-ui-test.invalid/alpha.xml"/>
+        <outline text="KORA-UITEST Beta" type="rss" xmlUrl="https://kora-ui-test.invalid/beta.xml"/>
+        <outline text="KORA-UITEST Private" type="rss" \
+        xmlUrl="https://kora-ui-test.invalid/private.xml?token=KORAUITESTPRIVATE01"/>
+        <outline text="KORA-UITEST No Address" type="rss"/>
+        </body></opml>
+        """.utf8)
+
     static func fromLaunchArguments() -> UITestSupport? {
         ProcessInfo.processInfo.arguments.contains(launchArgument) ? UITestSupport() : nil
     }
