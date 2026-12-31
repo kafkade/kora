@@ -94,36 +94,14 @@ podcast feature.
 
 ## Design context
 
-Use the established [kafkade app system](https://github.com/kafkade/brand/blob/main/docs/app-system.md),
-closest to toku and kento: a flat, precise geometric mark, a functional ember
-dot, one distinct registered tile colour, lowercase outlined Space Grotesk
-wordmark and **by kafkade** endorsement. Native app UI uses system typography.
-No microphones/waveforms as category shorthand, gradients, shadows or ornamental
-references to the musical instrument behind the name.
+kora's mark is **the listening fold**: paper on deep teal, holding the kafkade
+ember, with a lowercase wordmark and the **by kafkade** endorsement. Its curved,
+turning silhouette holds the ember: a voice within an unfolding story. The name
+keeps the earlier project's reference to the West African kora and its
+connection with musicians and storytellers; the mark is abstract, not an
+instrument illustration.
 
-Logo exploration must show rendered options beside siblings and at 60/29/16 px.
-Neither shape nor colour is approved by creating a contact sheet. No app UI
-visual system is being selected in the logo round.
-
-The first two logo rounds were rejected: utility symbols and clever explanations
-did not establish an identity. The mark should convey storytelling or listening,
-or succeed as compelling expressive abstraction. Visual references supplied by
-the owner: Pocket Casts, Apple Podcasts, Hark Audio, Nintendo Switch, tonies and
-Claude. Use their clarity and character as calibration, not their actual marks.
-Direction sketches can precede exact SVG; they do not waive the final family rules.
-
-The owner approved **C with the paper/control palette** from round five.
-Its curved, turning silhouette holds the ember: a voice within an unfolding story.
-The name retains the earlier project's reference to the West African kora and its
-connection with musicians and storytellers. The mark is abstract, not an instrument
-illustration. [Brand guidelines](brand/brand-guidelines.md) own the exact geometry,
-palette, assets and regeneration.
-
-Purple, E and the later alternative fills did not advance. Orange and ember felt
-too similar despite the paper seat; do not confuse numerical contrast with perceived
-separation. No app UI colour system is selected by approving the brand.
-
-**A is retained as an unassigned reserve concept** for a possible future app or
-redesign, not discarded or allocated now. Its source sketch and provenance remain
-in the central brand archive. It is not a second kora identity; future reuse needs
-separate approval.
+The mark and icons are drawn in kafkade's brand repository and copied into
+[`brand/`](brand/brand-guidelines.md); they aren't edited here. Native app UI
+uses system typography. No app UI colour system has been chosen: approving the
+mark didn't select one.

@@ -82,10 +82,11 @@ from elsewhere keeps its own terms and is listed in
 The workflow guard deliberately rejects any `tags:` key, including non-publishing
 metadata uses. Such an addition requires an explicit policy review.
 
-Use [the family brand rules](https://github.com/kafkade/brand/blob/main/AGENTS.md)
-for visual work and the approved [kora identity](brand/brand-guidelines.md).
-Regenerate assets from `brand/build.py`; do not edit outputs. Future explorations
-still need user approval. Native interfaces use system type.
+The files in `brand/` ([what they are](brand/brand-guidelines.md)) are
+generated in kafkade's private brand repository and copied in. Never edit,
+regenerate or add to them here; CI checks them against `brand/SHA256SUMS`.
+Request mark or icon changes from the maintainer. Native interfaces use system
+type.
 
 ## Spec-Driven Workflow
 
