@@ -38,7 +38,7 @@ Delivery table, not the phase order, when building a PR.
 | 0 | T001 (the maintainer merges `main`, with spec 004 PR 2 #121, into this branch) | `kora-library` and the `Library` object exist on this branch |
 | 1 | T002–T030; T050–T055; T062–T068; T075–T076 | Rust checks pass on Linux and macOS, and the SC-002 command totals at least 1,000 qualifying stops on each. No `kora-ffi` or app change |
 | 2 | T031–T043; T056–T057; T069–T072; T077–T086 | `python3 scripts/apple.py test` passes; `KoraKit`'s launch and refusal tests pass; no app saves yet |
-| 3 | T044–T049; T058–T061; T073–T074; T087–T100 | **Merge** only after #105 closes with its ADR accepted (FR-017, Q2). **Evidence** recorded Pass or Blocked with its gate. **Distribution**: none; saving builds only on the maintainer's devices with the maintainer's own test data until kafkade-core's Phase 4 (Q3) |
+| 3 | T044–T049; T058–T061; T073–T074; T087–T101 | **Merge** only after #105 closes with its ADR accepted (FR-017, Q2). **Evidence** recorded Pass or Blocked with its gate. **Distribution**: none; saving builds only on the maintainer's devices with the maintainer's own test data until kafkade-core's Phase 4 (Q3) |
 
 ## Evidence owners
 
@@ -316,6 +316,7 @@ connection is open; the iPhone app switcher shows a cover.
 **Purpose**: The gate, the frozen format, documents and the pilot gate.
 
 - [ ] T091 Confirm #105 is closed with its ADR accepted before PR 3 merges and record FR-017's merge record in plan.md § Verification; if #105 changes identity or matching, stop and propose a plan revision for migration step 1 instead of changing it silently
+- [ ] T101 Per plan Revision 5 (accepted 2026-12-30; spec 007, ADR-019), add data-model.md `identity_join.replaced`, `identity_join.survivor` and `identity_join.kind`, and the changed data-model.md `episode.show` rule, to migration step 1 in `crates/kora-store/migrations/001_initial_schema.sql`, with a failing-first test in `crates/kora-store/tests/schema.rs` that the table exists with its keys and that an episode's show can't change outside a join; before T092 freezes step 1. Applying a join (data-model.md § `identity_join`) is built with sync (#83)
 - [ ] T092 Freeze migration step 1: add `released_steps_never_change` with `MigrationSet::fingerprints` in `crates/kora-store/tests/schema.rs` (research R4)
 - [ ] T093 [P] Update `docs/trust/threat-model.md`: the library folder is excluded from device backups and is the record of an unfinished creation (Q9 B); the pointer, correlatable but non-secret metadata, isn't excluded; the launch lock; rollback journal, never a write-ahead log; temporary storage in memory through kafkade-store; the rollback exception (P9); saving builds hold the maintainer's own test data until kafkade-core's Phase 4 (Q3)
 - [ ] T094 [P] Update `AGENTS.md`, `PRODUCT.md` and `docs/release-alpha.md` to say the library is saved encrypted on the device, `kora-store` is active, and sync, backups and deletion are still planned (plan policy change 6)

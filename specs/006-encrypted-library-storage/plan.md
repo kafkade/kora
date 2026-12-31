@@ -737,6 +737,27 @@ design's intent; none changes a decision, a table row or a requirement.
 | 10 | kafkade-scan takes only markers of 12 or more ASCII letters or digits, so spec 004's `sentinels.txt` (`KORA-UITEST`, `kora-ui-test.invalid`) can't be its `--markers` | `apple/KoraUITests/markers.txt` holds `KORAUITESTCONTENT`, which every synthetic episode's GUID now carries (not shown, so the screens and their accessibility audits are unchanged); `trust_scan.py` keeps reading `sentinels.txt` | contracts/shared-checks.md § In the apps names `markers.txt` |
 | 11 | `kora-store`'s test-only commit fault compiled its panic, with kora-library's fault message, into every build, so `apple.py`'s Release check found that message in both apps | The panic is compiled only in `kora-store`'s tests | None |
 
+### Revision 5 (proposed 2026-12-30 by spec 007; accepted 2026-12-30)
+
+Spec 007 ([#105](https://github.com/kafkade/kora/issues/105),
+[ADR-019](../../docs/adr/019-joining-identities-across-devices.md), Proposed)
+decides how two identities for one show or episode found on different devices
+are joined. Its FR-012 asks that the saved library hold everything joining needs
+before any build saves, so sync (#83) never has to change a saved identity
+(spec 007 research R7, data-model.md § Saved library). This revision puts that in
+migration step 1 before PR 3 freezes it (T092); T101 builds it.
+
+| # | Change | Where |
+| --- | --- | --- |
+| 1 | A table `identity_join` (`replaced` primary key, 16 bytes, never a live show or episode id; `survivor`, 16 bytes, lowered when a later join lowers it, so a lookup is one step; `kind`, 1 show or 2 episode) | data-model.md § `identity_join` |
+| 2 | `episode.show` may change, but only when a show join moves an absorbed show's episodes to the survivor, in the same transaction | data-model.md § `episode` |
+| 3 | Nothing else: show addresses and `podcast:guid` (`show_address`, `feed_key`, `show.podcast_guid`) and episodes' matching details are already stored. An absorbed episode's details are dropped with its row (spec 007 Revision 1, item 1). Sync's change log, the Lamport device tiebreak and keeping a removed show's records until the tombstone horizon are #83's, later steps that change no identity | – |
+
+Reviewed against step 1's tables (data-model.md § Database schema): no other table
+holds an identity that a join would have to rewrite, since `chapter`, `listening`
+and `queue_entry` reference `episode` and are combined or removed with it, and
+`feed_key` and `show_address` move to the survivor.
+
 ## Approval
 
 <!--
@@ -753,3 +774,4 @@ design's intent; none changes a decision, a table row or a requirement.
 | 2026-12-29 | Revision 3 | Accepted by the maintainer: items 1–5 as built in PR 1. |
 | 2026-12-30 | Implementation | PR 2 authorized by the maintainer ("continue with the remaining work for spec 006"). PR 3 waits for #105. |
 | 2026-12-30 | Revision 4 | Accepted by the maintainer: items 1–11 as built in PR 2. |
+| 2026-12-30 | Revision 5 | Accepted by the maintainer: `identity_join` and the join-only `episode.show` rule in migration step 1 (spec 007, ADR-019); T101 builds them in PR 3. |
