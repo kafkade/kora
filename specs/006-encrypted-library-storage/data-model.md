@@ -138,7 +138,7 @@ equivalent ones.
 | Column | From `Episode` | Rule |
 | --- | --- | --- |
 | `id` | `id` | Primary key |
-| `show` | `show` | References `show`, `ON DELETE RESTRICT`; never changes (checked). *Proposed in Revision 5*: changes only when a show join moves the absorbed show's episodes to the survivor, in the same transaction (spec 007) |
+| `show` | `show` | References `show`, `ON DELETE RESTRICT`; never changes (checked). *Revision 5*: changes only when a show join moves the absorbed show's episodes to the survivor, in the same transaction (spec 007) |
 | `title`, `folded_title` | `title`; `fold(title)` | As for shows |
 | `published`, `duration_secs` | the same | Nullable |
 | `audio` | `audio`, canonical text | |
@@ -174,7 +174,7 @@ absent row is the default state.
 As in `MemoryStore`, any operation on an episode leaves a row, possibly with
 both pairs `NULL`. Index on `(member, index_text, episode)` for `queue()`.
 
-### `identity_join` (proposed in Revision 5)
+### `identity_join` (Revision 5)
 
 From spec 007 ([data-model.md § Saved library](../007-cross-device-identity/data-model.md#saved-library-spec-006-migration-step-1-r7)):
 every identity a join replaced, and its survivor.

@@ -737,7 +737,7 @@ design's intent; none changes a decision, a table row or a requirement.
 | 10 | kafkade-scan takes only markers of 12 or more ASCII letters or digits, so spec 004's `sentinels.txt` (`KORA-UITEST`, `kora-ui-test.invalid`) can't be its `--markers` | `apple/KoraUITests/markers.txt` holds `KORAUITESTCONTENT`, which every synthetic episode's GUID now carries (not shown, so the screens and their accessibility audits are unchanged); `trust_scan.py` keeps reading `sentinels.txt` | contracts/shared-checks.md § In the apps names `markers.txt` |
 | 11 | `kora-store`'s test-only commit fault compiled its panic, with kora-library's fault message, into every build, so `apple.py`'s Release check found that message in both apps | The panic is compiled only in `kora-store`'s tests | None |
 
-### Revision 5 (proposed 2026-12-30 by spec 007; not accepted)
+### Revision 5 (proposed 2026-12-30 by spec 007; accepted 2026-12-30)
 
 Spec 007 ([#105](https://github.com/kafkade/kora/issues/105),
 [ADR-019](../../docs/adr/019-joining-identities-across-devices.md), Proposed)
@@ -774,3 +774,4 @@ and `queue_entry` reference `episode` and are combined or removed with it, and
 | 2026-12-29 | Revision 3 | Accepted by the maintainer: items 1–5 as built in PR 1. |
 | 2026-12-30 | Implementation | PR 2 authorized by the maintainer ("continue with the remaining work for spec 006"). PR 3 waits for #105. |
 | 2026-12-30 | Revision 4 | Accepted by the maintainer: items 1–11 as built in PR 2. |
+| 2026-12-30 | Revision 5 | Accepted by the maintainer: `identity_join` and the join-only `episode.show` rule in migration step 1 (spec 007, ADR-019); T101 builds them in PR 3. |

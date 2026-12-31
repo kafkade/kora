@@ -47,8 +47,9 @@ join fixtures), seeded and replayable ([contracts/simulator.md](contracts/simula
 
 **Project Type**: Shared Rust library rules plus a development-only simulator
 
-**Performance Goals**: The default 10,000-seed run fits ordinary CI's existing
-`Validate` job; a 100,000-seed release run is recorded once.
+**Performance Goals**: The default 10,000-seed run stays under 15 s in a debug
+build, well inside ordinary CI's `Validate` job (Revision 2 item 1; measured
+5.94 s); a 100,000-seed release run is recorded once.
 
 **Constraints**: Identities stay random (FR-013); no I/O in `kora-feed`; the trust
 lab stays out of every app; made-up data only.
@@ -186,7 +187,7 @@ decision (D1–D5 stay option A); the rest are corrections.
 | 4 | U3: a removed show's records weren't said to be kept | They stay shared until the tombstone horizon; keeping them is #83's, an additive change that touches no identity (data-model.md § Shared records) |
 | – | I2, C1, C2, I3, I4, G1, A1, T1 | Snapshots carry replaced identities (T005, data-model § Resolution); shared-record fields named and cited (T006, T020); a restore-after-join fixture (T013); `--test match_known`; five more fixtures (15); a grow-only check (T003); a time budget (T015); "matching details" used in prose |
 
-### Revision 2 (proposed 2026-12-30 by the agent during implementation; not accepted)
+### Revision 2 (proposed 2026-12-30 by the agent during implementation; accepted 2026-12-30)
 
 | # | Found | Built | Proposed change |
 | --- | --- | --- | --- |
@@ -208,3 +209,4 @@ decision (D1–D5 stay option A); the rest are corrections.
 | 2026-12-30 | Revision 1 | Accepted by the maintainer after `/speckit-analyze`: items 1–4 and the corrections, with U3 left to #83. Implementation not yet authorized. |
 | 2026-12-30 | Implementation | Authorized by the maintainer (`/speckit-implement`). |
 | 2026-12-30 | ADR-019 | Accepted by the maintainer, after the evidence in PR #128. |
+| 2026-12-30 | Revision 2 | Accepted by the maintainer: items 1–4 as built. |

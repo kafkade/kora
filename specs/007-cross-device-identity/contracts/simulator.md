@@ -24,6 +24,13 @@ episodes at some tier (publisher identifier, audio address, or normalized title
 with the day). The oracle computes this from the hidden catalogue, never from a
 replica (Revision 1, item 2).
 
+A device's refresh allocates for the catalogue episodes it hasn't found itself,
+by catalogue entry, rather than running `reconcile` against its library, which
+after sync also holds other devices' unjoined identities. That models spec 004's
+one-device guarantee directly; the cross-device matching under test is
+`match_known`'s, and #83's production code refreshes against its joined library
+(plan Revision 2 item 2).
+
 `KORA_MERGE_SEEDS` sets the number of seeds (default 10,000); `KORA_MERGE_SEED`
 replays one. A failure names its seed.
 
@@ -39,6 +46,10 @@ replays one. A failure names its seed.
 | P6 | Delivering a `Join` twice, or recognizing the same match on two devices, changes nothing the second time | Idempotence |
 
 ## Fixtures (table-driven)
+
+Fixtures that change a feed's details between two devices' finds assert their
+outcome directly and skip P2, whose matchability reads the catalogue's current
+details; P1 and P3 to P6 still run (plan Revision 2 item 3).
 
 Separate tests, each with two devices and every delivery order:
 
