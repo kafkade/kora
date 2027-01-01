@@ -4,8 +4,8 @@
 //! read only the fields data-model.md "Inspection, as kora reads it" lists.
 
 use kafkade_store::{
-    Database, Inspection, JournalFormat, KeyCheckState, MigrationSet, OpenError, RepairReason,
-    Standing,
+    Database, Header, Inspection, JournalFormat, KeyCheckState, MigrationSet, OpenError,
+    RepairReason, Standing,
 };
 
 use crate::Refusal;
@@ -13,7 +13,7 @@ use crate::Refusal;
 /// What `open` does next.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OpenDecision {
-    /// B11: roll the journal back, then inspect again.
+    /// B11: roll the journal back, then decide from the header it restored.
     RollBack,
     /// B16: open and maintain; `migrate` for a library part way through the set.
     Accept {
@@ -59,37 +59,38 @@ pub(crate) fn decide_open(found: &Inspection, set: &MigrationSet) -> OpenDecisio
                 Refuse(Refusal::NeedsRepair)
             }
         }
-        Database::Readable(header) => {
-            if header.journal == JournalFormat::WriteAhead {
-                return Refuse(Refusal::NotKoraLibrary);
-            }
-            let migrate = match header.standing(set) {
-                Ok(Standing::Complete { .. }) => false,
-                Ok(Standing::PartWay { .. }) => true,
-                Ok(Standing::Newer { .. }) => return Refuse(Refusal::NewerKora),
-                Ok(
-                    Standing::NotStarted
-                    | Standing::AnotherSet
-                    | Standing::UnmarkedNotEmpty
-                    | Standing::UnmarkedNumbered { .. },
-                ) => return Refuse(Refusal::NotKoraLibrary),
-                Ok(_) | Err(_) => return Refuse(Refusal::Failed),
-            };
-            if found.key_check == Some(KeyCheckState::Unsupported) {
-                Refuse(Refusal::NewerKora)
-            } else {
-                OpenDecision::Accept { migrate }
-            }
-        }
+        Database::Readable(header) => decide_header(&header, found.key_check, set),
         _ => Refuse(Refusal::Failed),
     }
 }
 
-/// After B11's rollback, the second inspection decides from B12 to B16; one
-/// that isn't readable is `Failed`.
-pub(crate) fn decide_after_rollback(found: &Inspection, set: &MigrationSet) -> OpenDecision {
-    if !matches!(found.database, Database::Readable(_)) {
-        return OpenDecision::Refuse(Refusal::Failed);
+/// B12 to B16 over a readable header: a first inspection's, or the one a
+/// B11 rollback restored, which `kafkade_store::open` reads with the key's
+/// proof after the repair (vault format L30; spec 008 FR-009).
+pub(crate) fn decide_header(
+    header: &Header,
+    key_check: Option<KeyCheckState>,
+    set: &MigrationSet,
+) -> OpenDecision {
+    use OpenDecision::Refuse;
+    if header.journal == JournalFormat::WriteAhead {
+        return Refuse(Refusal::NotKoraLibrary);
     }
-    decide_open(found, set)
+    let migrate = match header.standing(set) {
+        Ok(Standing::Complete { .. }) => false,
+        Ok(Standing::PartWay { .. }) => true,
+        Ok(Standing::Newer { .. }) => return Refuse(Refusal::NewerKora),
+        Ok(
+            Standing::NotStarted
+            | Standing::AnotherSet
+            | Standing::UnmarkedNotEmpty
+            | Standing::UnmarkedNumbered { .. },
+        ) => return Refuse(Refusal::NotKoraLibrary),
+        Ok(_) | Err(_) => return Refuse(Refusal::Failed),
+    };
+    if key_check == Some(KeyCheckState::Unsupported) {
+        Refuse(Refusal::NewerKora)
+    } else {
+        OpenDecision::Accept { migrate }
+    }
 }

@@ -17,8 +17,8 @@ use kora_library::store::{LibraryStore, StoreError};
 
 use crate::tests::paths;
 use crate::tests::support::{
-    KEY, LIBRARY_ID, MARKER, address, changes, episode, episode_id, key, other_key, private_show,
-    seed_batch, show, show_id,
+    KEY, LIBRARY_ID, MARKER, address, changes, episode, episode_id, key, names_but_lease,
+    other_key, private_show, seed_batch, show, show_id,
 };
 use crate::{
     EncryptedStore, FolderEntries, KeyFact, LaunchFacts, LibrariesEntries, OpenFailure, Phase,
@@ -144,10 +144,8 @@ fn names_are_exact(root: &Path) -> Result<(), &'static str> {
         return Err("unexpected-library-folders");
     }
     let files = paths(&folder(root));
-    let mut inside: Vec<String> = fs::read_dir(folder(root))
-        .unwrap()
-        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-        .collect();
+    // The lease's empty file is the store's (spec 008 FR-008).
+    let mut inside = names_but_lease(&folder(root));
     inside.sort();
     let expected: Vec<String> = [files.database(), files.key_check()]
         .iter()

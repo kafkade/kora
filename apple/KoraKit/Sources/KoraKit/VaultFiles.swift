@@ -31,6 +31,8 @@ public protocol VaultFiles: Sendable {
     func syncFolder(_ folder: URL) throws
     /// Removes `folder` only if it is empty.
     func removeEmptyFolder(_ folder: URL) throws
+    /// Removes `file`; nothing if it isn't there.
+    func removeFile(_ file: URL) throws
 }
 
 /// The device's file system, through POSIX calls so every write is synced.
@@ -110,6 +112,10 @@ public struct SystemVaultFiles: VaultFiles {
     public func removeEmptyFolder(_ folder: URL) throws {
         // rmdir removes only an empty folder.
         guard rmdir(folder.path) == 0 || errno == ENOENT else { throw POSIXError.current }
+    }
+
+    public func removeFile(_ file: URL) throws {
+        guard unlink(file.path) == 0 || errno == ENOENT else { throw POSIXError.current }
     }
 }
 

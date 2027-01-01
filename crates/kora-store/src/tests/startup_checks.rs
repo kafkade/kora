@@ -143,7 +143,7 @@ mod creation {
         assert_eq!((step.kind, step.make_key), (StepKind::ContinueCreating, false));
         drop(launched.store());
         assert_eq!(one_library_and_one_key(&root), Ok(id));
-        let names = crate::tests::support::names(&root.folder(&id));
+        let names = crate::tests::support::names_but_lease(&root.folder(&id));
         assert_eq!(names, finished_library(&root.folder(&id)));
         assert_eq!(root.key(&id).expose(), key.expose(), "the same key");
     }
@@ -215,10 +215,10 @@ mod creation {
         let folder = TempFolder::new();
         crate::tests::blank_database(paths(folder.path()).database(), &crate::tests::support::KEY);
         crate::tests::write_key_check(folder.path(), &crate::tests::support::KEY);
-        let before = crate::tests::support::files(folder.path());
+        let before = crate::tests::support::files_but_lease(folder.path());
         let failure = EncryptedStore::open(folder.path(), &key()).unwrap_err();
         assert_eq!(failure, crate::OpenFailure::refused(crate::Refusal::NotKoraLibrary));
-        assert_eq!(crate::tests::support::files(folder.path()), before);
+        assert_eq!(crate::tests::support::files_but_lease(folder.path()), before);
     }
 }
 

@@ -7,6 +7,6 @@ resolver = "3"
 # Every kafkade-* crate comes from the same tag; kafkade-testkit is a
 # dev-dependency only.
 [workspace.dependencies]
-kafkade-crypt = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.3.0", version = "0.3.0" }
-kafkade-store = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.3.0", version = "0.3.0" }
-kafkade-testkit = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.3.0", version = "0.3.0" }
+kafkade-crypt = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.4.0", version = "0.4.0" }
+kafkade-store = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.4.0", version = "0.4.0" }
+kafkade-testkit = { git = "https://github.com/kafkade/kafkade-core", tag = "v0.4.0", version = "0.4.0" }

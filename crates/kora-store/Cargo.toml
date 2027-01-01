@@ -25,6 +25,9 @@ kora-library = { path = "../kora-library" }
 rusqlite = { version = "0.44", features = ["bundled-sqlcipher"] }
 
 [dev-dependencies]
+# Constructors for Inspection, Present and Header, so table B's cases can be
+# built without files (spec 008 FR-012). Tests only (scripts/check-boundaries.py).
+kafkade-store = { workspace = true, features = ["sqlcipher", "test-support"] }
 kafkade-testkit = { workspace = true }
 # The same suite MemoryStore passes (spec 004's storage contract).
 kora-library = { path = "../kora-library", features = ["conformance"] }

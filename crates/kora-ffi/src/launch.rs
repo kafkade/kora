@@ -9,6 +9,8 @@
 //! [spec 006 contracts/library-boundary.md]: https://github.com/kafkade/kora/blob/main/specs/006-encrypted-library-storage/contracts/library-boundary.md
 
 use std::fmt;
+use std::path::Path;
+use std::sync::Arc;
 
 use crate::{KoraError, enter};
 
@@ -443,6 +445,35 @@ fn store_facts(facts: LaunchFacts) -> Option<kora_store::LaunchFacts> {
             KeyFact::Failed => kora_store::KeyFact::Failed,
         },
     })
+}
+
+/// The library's lease, held exclusively while Swift removes a library folder
+/// that holds only the lease's file, before starting again (row A15; spec 008
+/// plan Revision 2). Released when Swift drops it.
+#[derive(uniffi::Object)]
+pub struct LibraryFolderHold {
+    hold: kora_store::FolderHold,
+}
+
+#[uniffi::export]
+impl LibraryFolderHold {
+    /// The lease's file name in the folder, for Swift to remove while it holds
+    /// this.
+    pub fn lease_file_name(&self) -> Result<String, KoraError> {
+        enter();
+        Ok(self.hold.file_name().to_string())
+    }
+}
+
+/// Holds the lease of the library in `folder`, which must exist, so Swift may
+/// remove the lease's file and the empty folder. A failure is `CreationFailed`:
+/// starting again stops, and the next launch decides again.
+#[uniffi::export]
+pub fn hold_library_folder(folder: String) -> Result<Arc<LibraryFolderHold>, OpenFailure> {
+    enter();
+    kora_store::FolderHold::take(Path::new(&folder))
+        .map(|hold| Arc::new(LibraryFolderHold { hold }))
+        .map_err(OpenFailure::creation_failed)
 }
 
 /// Debug UI tests only: whether a commit is paused at the write rendezvous

@@ -122,9 +122,11 @@ final class FaultyFiles: VaultFiles, @unchecked Sendable {
     }
 
     func removeEmptyFolder(_ folder: URL) throws { try real.removeEmptyFolder(folder) }
+    func removeFile(_ file: URL) throws { try real.removeFile(file) }
 }
 
-/// A Keychain double that records saves in an `EventLog`.
+/// A Keychain double that records saves, and any existence check or listing,
+/// in an `EventLog`.
 final class LoggingKeychain: KeychainStore, @unchecked Sendable {
     let inner: KeychainDouble
     let log: EventLog
@@ -141,6 +143,17 @@ final class LoggingKeychain: KeychainStore, @unchecked Sendable {
 
     func read(_ item: KeychainItem, prompt: String?) -> ReadResult { inner.read(item, prompt: prompt) }
     func delete(_ item: KeychainItem) -> DeleteResult { inner.delete(item) }
+
+    /// Logged, so tests can show launch never asks (spec 008 D3).
+    func exists(_ item: KeychainItem) -> ExistsResult {
+        log.add("keychain.exists")
+        return inner.exists(item)
+    }
+
+    func list(service: String, accessGroup: String) -> ListResult {
+        log.add("keychain.list")
+        return inner.list(service: service, accessGroup: accessGroup)
+    }
 }
 
 /// A device for the vault: a temporary root, a Keychain double and a fake

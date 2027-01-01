@@ -307,7 +307,6 @@ extension ShowItem {
 /// The add sheet and the removal confirmation, shared by both apps.
 struct LibraryPresentations: ViewModifier {
     @Environment(AppModel.self) private var app
-    @Environment(\.scenePhase) private var scenePhase
 
     func body(content: Content) -> some View {
         @Bindable var app = app
@@ -328,13 +327,6 @@ struct LibraryPresentations: ViewModifier {
             } message: { _ in
                 Text(LibraryMessages.removeMessage)
             }
-            #if os(iOS)
-            // The alert names a show, and no cover can sit above an alert:
-            // it goes when the scene stops being active (FR-015).
-            .onChange(of: scenePhase) { _, phase in
-                if phase != .active { app.confirmingRemoval = nil }
-            }
-            #endif
     }
 
     private var removing: Binding<Bool> {

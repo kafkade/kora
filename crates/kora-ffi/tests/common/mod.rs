@@ -63,3 +63,17 @@ pub fn snapshot(folder: &Path) -> Vec<(String, Vec<u8>)> {
     files.sort();
     files
 }
+
+/// The library's lease's file name: `.lease` after the database's (vault
+/// format, names beside a library).
+pub const LEASE: &str = "library.db.lease";
+
+/// `snapshot(folder)` without the library's lease's file while it is empty: the
+/// one file taking the lease may create (spec 008 FR-008, SC-002). A lease file
+/// holding any byte stays in.
+pub fn snapshot_but_lease(folder: &Path) -> Vec<(String, Vec<u8>)> {
+    snapshot(folder)
+        .into_iter()
+        .filter(|(name, bytes)| !(name == LEASE && bytes.is_empty()))
+        .collect()
+}

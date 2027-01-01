@@ -4,28 +4,53 @@
 //
 //     KoraKitProbe vault <root> <keychain folder> [hold | write]
 //     KoraKitProbe open <library folder> <key as hex>
+//     KoraKitProbe keychain-check <keychain folder>
 //
 // `vault` runs a launch and prints its outcome on one line; with `hold` or
 // `write` it then keeps the library (writing, with `write`) until its standard
 // input closes. `open` opens a library directly, bypassing kora's lock (the
-// L28 check), and prints the outcome. KORA_PROBE_LOCK_TIMEOUT (seconds) shortens
+// L28 check), and prints the outcome. `keychain-check` checks `FileKeychain`'s
+// `exists` and `list` as KafkadeTestSupport's `KeychainConformance` does (the
+// probe isn't a test target, so it can't link that package) and prints "conforms"
+// or each problem. KORA_PROBE_LOCK_TIMEOUT (seconds) shortens
 // the lock's wait and the Busy retry's delay, so tests needn't wait 11 seconds.
 // Made-up data only.
 
 import Foundation
 import KafkadeKeychain
 import KoraKit
+import Security
 
 /// A Keychain kept as files in a folder, so two processes share it. Saving
-/// without replacing is atomic (`O_EXCL`). Tests only.
+/// without replacing is atomic (`O_EXCL`). Each file's name is its service,
+/// access group and item name, each percent-encoded, so no two items share a
+/// name and listing reads names only. Tests only; the `keychain-check`
+/// command checks `exists` and `list` (spec 008 FR-004).
 struct FileKeychain: KeychainStore {
     let folder: URL
 
+    private static func encode(_ part: String) -> String {
+        part.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? part
+    }
+
+    private static func prefix(service: String, accessGroup: String) -> String {
+        "\(encode(service))+\(encode(accessGroup))+"
+    }
+
     private func file(_ item: KeychainItem) -> URL {
-        folder.appendingPathComponent("\(item.service).\(item.accessGroup).\(item.name)")
+        folder.appendingPathComponent(Self.prefix(service: item.service,
+                                                  accessGroup: item.accessGroup)
+            + Self.encode(item.name))
+    }
+
+    private static func valid(_ item: KeychainItem) -> Bool {
+        !item.service.isEmpty && !item.accessGroup.isEmpty && !item.name.isEmpty
     }
 
     func save(_ bytes: Data, as item: KeychainItem, replacing: Bool) -> SaveResult {
+        guard Self.valid(item), !bytes.isEmpty, bytes.count <= KeychainItem.maximumBytes else {
+            return .failed(errSecParam)
+        }
         let path = file(item).path
         let flags = O_WRONLY | O_CREAT | (replacing ? O_TRUNC : O_EXCL)
         let descriptor = open(path, flags, 0o600)
@@ -36,15 +61,31 @@ struct FileKeychain: KeychainStore {
     }
 
     func read(_ item: KeychainItem, prompt: String?) -> ReadResult {
-        guard let bytes = FileManager.default.contents(atPath: file(item).path) else {
-            return .missing
-        }
+        guard Self.valid(item),
+              let bytes = FileManager.default.contents(atPath: file(item).path)
+        else { return .missing }
         return .found(bytes)
     }
 
     func delete(_ item: KeychainItem) -> DeleteResult {
         try? FileManager.default.removeItem(at: file(item))
         return .deleted
+    }
+
+    func exists(_ item: KeychainItem) -> ExistsResult {
+        guard Self.valid(item) else { return .failed(errSecParam) }
+        return FileManager.default.fileExists(atPath: file(item).path) ? .exists : .missing
+    }
+
+    func list(service: String, accessGroup: String) -> ListResult {
+        guard !service.isEmpty, !accessGroup.isEmpty else { return .failed(errSecParam) }
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
+            return .failed(-1)
+        }
+        let prefix = Self.prefix(service: service, accessGroup: accessGroup)
+        return .listed(names.filter { $0.hasPrefix(prefix) }
+            .compactMap { $0.dropFirst(prefix.count).removingPercentEncoding }
+            .sorted())
     }
 }
 
@@ -112,6 +153,40 @@ case "open" where arguments.count == 4:
     } catch {
         say(describe(StartupFailure(boundaryError: error)))
     }
+case "keychain-check" where arguments.count == 3:
+    let store = FileKeychain(folder: URL(fileURLWithPath: arguments[2], isDirectory: true))
+    var problems: [String] = []
+    func check(_ condition: Bool, _ message: String) { if !condition { problems.append(message) } }
+    let x = KeychainItem(service: "probe.list", name: "x", accessGroup: "probe.group",
+                         availability: .whileUnlocked)
+    let y = KeychainItem(service: "probe.list", name: "y", accessGroup: "probe.group",
+                         availability: .afterFirstUnlock)
+    let elsewhere = KeychainItem(service: "probe.list", name: "x", accessGroup: "probe.other",
+                                 availability: .whileUnlocked)
+    let noGroup = KeychainItem(service: "probe.list", name: "x", accessGroup: "",
+                               availability: .whileUnlocked)
+    let key = Data(repeating: 0x11, count: 32)
+    check(store.list(service: "probe.list", accessGroup: "probe.group") == .listed([]),
+          "an unknown service must list as empty")
+    check(store.exists(x) == .missing, "a new item must not exist")
+    _ = store.save(key, as: y, replacing: false)
+    _ = store.save(key, as: x, replacing: false)
+    check(store.exists(x) == .exists, "a saved item must exist")
+    check(store.list(service: "probe.list", accessGroup: "probe.group") == .listed(["x", "y"]),
+          "the list must be every saved name, sorted")
+    check(store.list(service: "probe.list", accessGroup: "probe.other") == .listed([]),
+          "another group must not list this group's items")
+    check(store.exists(elsewhere) == .missing, "another group must not see this group's item")
+    check(store.list(service: "probe", accessGroup: "probe.group") == .listed([]),
+          "a service that is a prefix of another must not list its items")
+    check(store.delete(x) == .deleted, "deleting a listed item must succeed")
+    check(store.exists(x) == .missing, "a deleted item must not exist")
+    check(store.list(service: "probe.list", accessGroup: "probe.group") == .listed(["y"]),
+          "a deleted item must not be listed")
+    check(store.list(service: "", accessGroup: "probe.group") == .failed(errSecParam),
+          "an empty service must be refused")
+    check(store.exists(noGroup) == .failed(errSecParam), "an empty group must be refused")
+    say(problems.isEmpty ? "conforms" : problems.joined(separator: "; "))
 default:
     say("usage")
     exit(2)

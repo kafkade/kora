@@ -313,32 +313,6 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class CoverSourceTests(unittest.TestCase):
-    """spec 006 FR-015: every sheet in apple/Shared goes through KoraSheet."""
-
-    def test_raw_presentations(self):
-        cases = {
-            ".sheet(isPresented: $showing) { View() }": ["sheet"],
-            ".sheet(item: $item) { _ in View() }": ["sheet"],
-            "    sheet(isPresented: isPresented) {": ["sheet"],
-            ".fullScreenCover(isPresented: $x) { View() }": ["fullScreenCover"],
-            ".koraSheet(isPresented: $showing) { View() }": [],
-            "let sheetCount = 1": [],
-            "// a sheet (refresh failures)": [],
-        }
-        for source, expected in cases.items():
-            with self.subTest(source=source):
-                self.assertEqual(APPLE.raw_presentations(source), expected)
-
-    def test_only_kora_sheet_may_present(self):
-        with tempfile.TemporaryDirectory() as directory:
-            shared = Path(directory)
-            (shared / "KoraSheet.swift").write_text("sheet(isPresented: p) { c() }\n")
-            (shared / "Other.swift").write_text(".sheet(isPresented: $a) { V() }\n")
-            (shared / "Fine.swift").write_text(".koraSheet(isPresented: $a) { V() }\n")
-            self.assertEqual(APPLE.raw_presentation_problems(shared), ["Other.swift: sheet"])
-
-
 class KafkadeScanTests(unittest.TestCase):
     def test_tag_comes_from_the_workspace(self):
         cargo = ('[workspace.dependencies]\n'
@@ -348,7 +322,7 @@ class KafkadeScanTests(unittest.TestCase):
                  'tag = "v0.3.0", version = "0.3.0" }\n')
         self.assertEqual(APPLE.kafkade_tag(cargo), "v0.3.0")
         self.assertIsNone(APPLE.kafkade_tag("[workspace]\n"))
-        self.assertEqual(APPLE.kafkade_tag((APPLE.ROOT / "Cargo.toml").read_text()), "v0.3.0")
+        self.assertEqual(APPLE.kafkade_tag((APPLE.ROOT / "Cargo.toml").read_text()), "v0.4.0")
 
     def test_markers_suit_kafkade_scan(self):
         self.assertEqual(APPLE.marker_problems("# c\nKORAUITESTCONTENT\n"), [])

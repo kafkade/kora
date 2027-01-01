@@ -14,7 +14,7 @@ import Testing
         #expect(item.accessGroup == "group")
         // Apple's "this device only" class: never synced, restored only to this device.
         #expect(item.availability == .afterFirstUnlock)
-        #expect(item.faceID == .none)
+        #expect(item.faceID == .notRequired)
         #expect(LibraryItems.databaseKey(library: Data(count: 15), accessGroup: "group") == nil)
         #expect(LibraryItems.uiTestService != LibraryItems.service)
     }

@@ -16,7 +16,9 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 
 use kafkade_crypt::DatabaseKey;
-use kafkade_store::{CreateError, KeyCheckState, MigrationSet, OpenError, Repair};
+use kafkade_store::{
+    CreateError, KeyCheckState, Lease, LeaseError, MigrationSet, OpenError, Repair,
+};
 use kora_feed::chapters::Chapter;
 use kora_library::change::{self, Batch, Change, Op};
 use kora_library::model::{
@@ -28,11 +30,12 @@ use kora_library::store::{EpisodeRecord, LibraryStore, SearchHits, ShowRecord, S
 use rusqlite::{Connection, ErrorCode, OptionalExtension, Row, Transaction, TransactionBehavior};
 
 use crate::codec::{self, CodecError};
-use crate::inspection::{OpenDecision, decide_after_rollback, decide_create, decide_open};
+use crate::inspection::{OpenDecision, decide_create, decide_header, decide_open};
 use crate::keys::{PROVIDER, app};
 use crate::schema::SET;
 use crate::{
-    OpenFailure, OpenNotices, Refusal, create_error, open_error, sqlite_error, store_error,
+    OpenFailure, OpenNotices, Refusal, create_error, lease_error, open_error, sqlite_error,
+    store_error,
 };
 
 /// The database's file name in the library's folder. kafkade-store's
@@ -48,6 +51,10 @@ pub struct EncryptedStore {
     notices: Mutex<OpenNotices>,
     #[cfg(test)]
     fault_next_commit: std::sync::atomic::AtomicBool,
+    /// The library's lease, shared, for as long as the store is open; declared
+    /// last, so the connection closes before it is released (spec 008
+    /// data-model.md `Lease.holder`, `Lease.released`).
+    _lease: Lease,
 }
 
 impl fmt::Debug for EncryptedStore {
@@ -108,12 +115,13 @@ impl EncryptedStore {
         std::mem::take(&mut *notices)
     }
 
-    fn new(conn: Connection, notices: OpenNotices) -> EncryptedStore {
+    fn new(conn: Connection, notices: OpenNotices, lease: Lease) -> EncryptedStore {
         EncryptedStore {
             conn: Mutex::new(Some(conn)),
             notices: Mutex::new(notices),
             #[cfg(test)]
             fault_next_commit: std::sync::atomic::AtomicBool::new(false),
+            _lease: lease,
         }
     }
 
@@ -172,6 +180,88 @@ thread_local! {
     /// change the key check between classification and the repair.
     pub(crate) static BEFORE_KEY_CHECK_REPAIR: std::cell::RefCell<Option<Box<dyn FnOnce()>>> =
         const { std::cell::RefCell::new(None) };
+    /// Tests only: how many times `open_in` on this thread inspected and opened
+    /// the library, for spec 008's one-open rollback (FR-009).
+    pub(crate) static STORE_CALLS: std::cell::Cell<(u32, u32)> =
+        const { std::cell::Cell::new((0, 0)) };
+}
+
+/// Counts one `inspect` (tests only).
+fn counted_inspect() {
+    #[cfg(test)]
+    STORE_CALLS.with(|calls| calls.set((calls.get().0 + 1, calls.get().1)));
+}
+
+/// Counts one `open` (tests only).
+fn counted_open() {
+    #[cfg(test)]
+    STORE_CALLS.with(|calls| calls.set((calls.get().0, calls.get().1 + 1)));
+}
+
+/// How long each taking of the library's lease waits: kora's own lock's wait
+/// (spec 008 data-model.md `Lease.wait`).
+const LEASE_WAIT: Duration = Duration::from_secs(5);
+
+#[cfg(test)]
+thread_local! {
+    /// Tests only: a shorter wait for the lease on this thread.
+    pub(crate) static LEASE_WAIT_FOR_TESTS: std::cell::Cell<Option<Duration>> =
+        const { std::cell::Cell::new(None) };
+}
+
+fn lease_wait() -> Duration {
+    #[cfg(test)]
+    if let Some(wait) = LEASE_WAIT_FOR_TESTS.with(std::cell::Cell::get) {
+        return wait;
+    }
+    LEASE_WAIT
+}
+
+/// Holds the library's path exclusively, before kora inspects, creates, rolls
+/// back, repairs or migrates it (spec 008 contracts/lease.md § Order, steps 3
+/// and 4). Taking it may create its empty file, and nothing else.
+pub(crate) fn exclusive_lease(path: &Path) -> Result<Lease, LeaseError> {
+    Lease::exclusive(path, lease_wait())
+}
+
+/// The library's lease, held exclusively, while the app removes a library
+/// folder that holds only the lease's file before starting again (row A15;
+/// spec 008 plan Revision 2). The vault format lets nothing remove that file,
+/// or the folder, while another process may hold the lease; holding it
+/// exclusively shows none does. Released when dropped.
+pub struct FolderHold {
+    _lease: Lease,
+    file_name: String,
+}
+
+impl FolderHold {
+    /// Holds the lease of the library in `folder`, waiting as kora always does.
+    /// The folder must exist; taking the lease never creates it.
+    pub fn take(folder: &Path) -> Result<FolderHold, Refusal> {
+        let path = folder.join(DATABASE);
+        let lease = exclusive_lease(&path).map_err(lease_error)?;
+        let file_name = kafkade_store::LibraryPaths::new(&path)
+            .and_then(|paths| paths.lease().file_name().map(|name| name.to_owned()))
+            .and_then(|name| name.into_string().ok())
+            .ok_or(Refusal::Failed)?;
+        Ok(FolderHold {
+            _lease: lease,
+            file_name,
+        })
+    }
+
+    /// The lease's file name in the folder, for the app to remove.
+    pub fn file_name(&self) -> &str {
+        &self.file_name
+    }
+}
+
+/// Swaps the exclusive lease for a shared one while the library is open
+/// (step 5). One process holds one lease per path, so the exclusive one goes
+/// first; kora writes nothing in between.
+fn share(exclusive: Lease, path: &Path) -> Result<Lease, Refusal> {
+    drop(exclusive);
+    Lease::shared(path, lease_wait()).map_err(lease_error)
 }
 
 /// `create` with any migration set: kora's in the apps, a test set in tests.
@@ -183,11 +273,13 @@ pub(crate) fn create_in(
     point("kora.before-create");
     let app = app().map_err(OpenFailure::creation_failed)?;
     let path = folder.join(DATABASE);
+    let lease =
+        exclusive_lease(&path).map_err(|error| OpenFailure::creation_failed(lease_error(error)))?;
     let found = kafkade_store::inspect(&path, key, &app, PROVIDER)
         .map_err(|error| OpenFailure::creation_failed(open_error(error)))?;
     decide_create(&found).map_err(OpenFailure::creation_failed)?;
     let created = kafkade_store::create(&path, key, &app, PROVIDER, set, set.last_step());
-    let store = after_create(created, folder, key, set)?;
+    let store = after_create(created, folder, key, set, lease)?;
     point("kora.after-create");
     Ok(store)
 }
@@ -195,19 +287,24 @@ pub(crate) fn create_in(
 /// What a `create` call's result leaves kora to do: a library it put at the path
 /// is opened in the same call; anything else is `creation_failed`, and the next
 /// launch decides again from the disk (research R47).
+/// `lease` is the exclusive lease `create_in` took; a published library is
+/// opened under it, never a second lease (spec 008 research R3).
 pub(crate) fn after_create(
     created: Result<kafkade_store::Library, CreateError>,
     folder: &Path,
     key: &DatabaseKey,
     set: &MigrationSet,
+    lease: Lease,
 ) -> Result<EncryptedStore, OpenFailure> {
     match created {
         Ok(library) => {
             let mut conn = library.into_connection();
             prepare(&mut conn).map_err(OpenFailure::creation_failed)?;
-            Ok(EncryptedStore::new(conn, OpenNotices::default()))
+            let lease =
+                share(lease, &folder.join(DATABASE)).map_err(OpenFailure::creation_failed)?;
+            Ok(EncryptedStore::new(conn, OpenNotices::default(), lease))
         }
-        Err(error) if error.published() => open_in(folder, key, set)
+        Err(error) if error.published() => open_leased(folder, key, set, lease)
             .map_err(|failure| OpenFailure::creation_failed(failure.category)),
         Err(error) => Err(OpenFailure::creation_failed(create_error(&error))),
     }
@@ -220,39 +317,66 @@ pub(crate) fn open_in(
     set: &MigrationSet,
 ) -> Result<EncryptedStore, OpenFailure> {
     point("kora.before-open");
+    let path = folder.join(DATABASE);
+    let lease = exclusive_lease(&path).map_err(|error| {
+        OpenFailure::refused(match error {
+            // L36: no folder, so no library (as `inspect` says without a lease).
+            LeaseError::File(std::io::ErrorKind::NotFound) => Refusal::LibraryMissing,
+            error => lease_error(error),
+        })
+    })?;
+    open_leased(folder, key, set, lease)
+}
+
+/// `open_in`'s work, under the exclusive lease the caller holds (spec 008
+/// contracts/lease.md § Order, step 4), ending with the shared one (step 5).
+fn open_leased(
+    folder: &Path,
+    key: &DatabaseKey,
+    set: &MigrationSet,
+    lease: Lease,
+) -> Result<EncryptedStore, OpenFailure> {
     let app = app().map_err(OpenFailure::refused)?;
     let path = folder.join(DATABASE);
-    let inspect = || kafkade_store::inspect(&path, key, &app, PROVIDER);
+    let inspect = || {
+        counted_inspect();
+        kafkade_store::inspect(&path, key, &app, PROVIDER)
+    };
     let found = inspect().map_err(|error| OpenFailure::refused(open_error(error)))?;
 
     let mut notices = OpenNotices::default();
-    let migrate = match decide_open(&found, set) {
+    let maintenance = OpenFailure::maintenance_failed;
+    let (opened, migrate) = match decide_open(&found, set) {
         OpenDecision::Refuse(category) => return Err(OpenFailure::refused(category)),
-        OpenDecision::Accept { migrate } => migrate,
+        OpenDecision::Accept { migrate } => {
+            counted_open();
+            let opened = kafkade_store::open(&path, key, &app, PROVIDER, Repair::Refuse)
+                .map_err(|error| maintenance(open_error(error)))?;
+            (opened, migrate)
+        }
         OpenDecision::RollBack => {
             // B11: SQLite rolls the journal back only with a matching key check;
-            // every other result of `open` leaves the files as they were.
+            // every other result of `open` leaves the files as they were. The
+            // open library's header is the one the rollback restored, so B12 to
+            // B16 decide from it, and an accepted library stays open (spec 008
+            // FR-009).
+            counted_open();
             let opened =
                 kafkade_store::open(&path, key, &app, PROVIDER, Repair::AllowIfKeyCheckMatches)
                     .map_err(|error| OpenFailure::refused(open_error(error)))?;
             notices.journal_repaired = opened.repaired;
-            drop(opened);
             let rolled_back = |category| OpenFailure {
                 rolled_back: true,
                 ..OpenFailure::refused(category)
             };
-            let found = inspect().map_err(|error| rolled_back(open_error(error)))?;
-            match decide_after_rollback(&found, set) {
-                OpenDecision::Accept { migrate } => migrate,
+            match decide_header(&opened.header, Some(opened.key_check), set) {
+                OpenDecision::Accept { migrate } => (opened, migrate),
                 OpenDecision::Refuse(category) => return Err(rolled_back(category)),
                 OpenDecision::RollBack => return Err(rolled_back(Refusal::Failed)),
             }
         }
     };
 
-    let maintenance = OpenFailure::maintenance_failed;
-    let opened = kafkade_store::open(&path, key, &app, PROVIDER, Repair::Refuse)
-        .map_err(|error| maintenance(open_error(error)))?;
     match opened.key_check {
         KeyCheckState::Matches => {}
         KeyCheckState::NeedsRepair => {
@@ -275,8 +399,9 @@ pub(crate) fn open_in(
             .map_err(|error| maintenance(store_error(&error)))?;
     }
     fill_folded_titles(&mut conn).map_err(maintenance)?;
+    let lease = share(lease, &path).map_err(maintenance)?;
     point("kora.after-open");
-    Ok(EncryptedStore::new(conn, notices))
+    Ok(EncryptedStore::new(conn, notices, lease))
 }
 
 /// The connection's settings: foreign keys, a busy timeout and full syncs.

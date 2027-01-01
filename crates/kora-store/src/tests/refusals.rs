@@ -6,18 +6,19 @@
 use std::fs;
 use std::path::Path;
 
-use kafkade_store::{OpenError, UnsafeEngine};
+use kafkade_store::{OpenError, SqliteFailure, StepId, StoreError, UnsafeEngine};
 use kora_library::store::LibraryStore;
 use rusqlite::Connection;
 
 use crate::tests::support::{
-    KEY, OTHER_KEY, TempFolder, contents, files, key, new_library, other_key, seed_batch,
+    KEY, OTHER_KEY, TempFolder, contents, files, files_but_lease, key, new_library, other_key,
+    seed_batch,
 };
 use crate::tests::{
     blank_database, interrupt_a_write, make_writable, paths, raw, write_key_check,
     write_newer_key_check,
 };
-use crate::{EncryptedStore, OpenFailure, Refusal, open_error};
+use crate::{EncryptedStore, OpenFailure, Refusal, open_error, store_error};
 
 /// A seeded kora library, edited afterwards through a connection of the test's
 /// own.
@@ -31,13 +32,14 @@ fn library_with(edit: impl FnOnce(&Connection)) -> TempFolder {
     folder
 }
 
-/// Opening refuses with `expected`, changing no file.
+/// Opening refuses with `expected`, changing no file but, at most, creating
+/// the lease's empty one (spec 008 FR-008).
 fn refused(folder: &Path, key: &kafkade_crypt::DatabaseKey, expected: Refusal) {
-    let before = files(folder);
+    let before = files_but_lease(folder);
     let failure = EncryptedStore::open(folder, key).unwrap_err();
     assert_eq!(failure, OpenFailure::refused(expected));
     assert_eq!(
-        files(folder),
+        files_but_lease(folder),
         before,
         "{expected:?}: a refusal changes nothing"
     );
@@ -176,14 +178,14 @@ fn refusal_table() {
             _ => files_.key_check(),
         };
         fs::write(path, b"made up").unwrap();
-        let before = files(folder.path());
+        let before = files_but_lease(folder.path());
         let failure = EncryptedStore::create(folder.path(), &key()).unwrap_err();
         assert_eq!(
             failure,
             OpenFailure::creation_failed(Refusal::AlreadyExists),
             "{file}"
         );
-        assert_eq!(files(folder.path()), before);
+        assert_eq!(files_but_lease(folder.path()), before);
     }
     // The rest of the mapping.
     for (error, category) in [
@@ -201,20 +203,64 @@ fn refusal_table() {
             Refusal::CantWrite,
         ),
         (
-            OpenError::Database(rusqlite::ffi::SQLITE_BUSY),
+            OpenError::Database(SqliteFailure::from_code(rusqlite::ffi::SQLITE_BUSY)),
             Refusal::Busy,
         ),
         (
-            OpenError::Database(rusqlite::ffi::SQLITE_FULL),
+            OpenError::Database(SqliteFailure::from_code(rusqlite::ffi::SQLITE_FULL)),
             Refusal::CantWrite,
         ),
         (
-            OpenError::Database(rusqlite::ffi::SQLITE_IOERR_READ),
+            OpenError::Database(SqliteFailure::from_code(rusqlite::ffi::SQLITE_IOERR_READ)),
             Refusal::Failed,
         ),
     ] {
         assert_eq!(open_error(error), category, "{error:?}");
     }
+}
+
+/// Spec 008 FR-003: on kafkade-core v0.4.0, a SQLite failure from inspecting,
+/// opening or the migration runner keeps the category kora gave it before
+/// (data-model.md `Storage failure category`).
+#[test]
+fn store_error_categories() {
+    use rusqlite::ffi;
+    const STEP: StepId = StepId {
+        set: "kora",
+        step: 1,
+        name: "initial schema",
+    };
+    for (code, category) in [
+        (ffi::SQLITE_BUSY, Refusal::Busy),
+        (ffi::SQLITE_BUSY_SNAPSHOT, Refusal::Busy),
+        (ffi::SQLITE_LOCKED, Refusal::Busy),
+        (ffi::SQLITE_FULL, Refusal::CantWrite),
+        (ffi::SQLITE_READONLY, Refusal::CantWrite),
+        (ffi::SQLITE_READONLY_DBMOVED, Refusal::CantWrite),
+        (ffi::SQLITE_CORRUPT, Refusal::Failed),
+        (ffi::SQLITE_NOTADB, Refusal::Failed),
+        (ffi::SQLITE_IOERR_WRITE, Refusal::Failed),
+        (12_345, Refusal::Failed),
+    ] {
+        let cause = SqliteFailure::from_code(code);
+        assert_eq!(open_error(OpenError::Database(cause)), category, "{code}");
+        assert_eq!(
+            store_error(&StoreError::Database(cause)),
+            category,
+            "{code}"
+        );
+        assert_eq!(
+            store_error(&StoreError::StepFailed { at: STEP, cause }),
+            category,
+            "{code}"
+        );
+    }
+    assert_eq!(store_error(&StoreError::Busy { at: None }), Refusal::Busy);
+    assert_eq!(
+        store_error(&StoreError::Busy { at: Some(STEP) }),
+        Refusal::Busy
+    );
+    assert_eq!(open_error(OpenError::Busy), Refusal::Busy);
 }
 
 #[test]
