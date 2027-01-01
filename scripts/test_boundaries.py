@@ -309,6 +309,37 @@ class BoundaryTests(unittest.TestCase):
         code, output = self.check()
         self.assertEqual(code, 0, output)
 
+    def test_store_test_support_only_in_store_tests(self):
+        def store_dependency(kind, features):
+            return lambda m: m["packages"][4]["dependencies"].append(
+                {"name": "kafkade-store", "optional": False, "kind": kind,
+                 "features": features})
+
+        rejected = {
+            "store's own build": lambda m: m["packages"][4]["dependencies"][1].update(
+                features=["sqlcipher", "test-support"]),
+            "another package's build": lambda m: m["packages"][1]["dependencies"].append(
+                {"name": "kafkade-store", "optional": False, "kind": None,
+                 "features": ["test-support"]}),
+            "another package's tests": lambda m: m["packages"][1]["dependencies"].append(
+                {"name": "kafkade-store", "optional": False, "kind": "dev",
+                 "features": ["test-support"]}),
+            "forwarded by a feature": lambda m: m["packages"][4]["features"].update(
+                {"testing": ["kafkade-store/test-support"]}),
+        }
+        for name, mutate in rejected.items():
+            with self.subTest(name=name):
+                metadata = copy.deepcopy(self.metadata)
+                mutate(metadata)
+                code, output = self.check(metadata)
+                self.assertEqual(code, 1, output)
+                self.assertIn("test-support", output)
+
+        allowed = copy.deepcopy(self.metadata)
+        store_dependency("dev", ["test-support"])(allowed)
+        code, output = self.check(allowed)
+        self.assertEqual(code, 0, output)
+
     def test_no_apple_build_enables_memory_backend(self):
         variants = {
             "debug": (["--features", "fault-injection,memory-backend"], "debug"),

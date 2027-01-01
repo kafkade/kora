@@ -15,7 +15,7 @@ use kora_ffi::library::{
 };
 use kora_ffi::{KoraError, prepare_preview, read_feed_preview};
 
-use common::{KEY, TempFolder, snapshot};
+use common::{KEY, TempFolder, snapshot, snapshot_but_lease};
 
 const ADDRESS: &str = "https://example.com/feed.xml";
 
@@ -451,7 +451,7 @@ fn each_open_failure_phase() {
             rolled_back: false,
         })
     );
-    assert!(snapshot(empty.path()).is_empty());
+    assert!(snapshot_but_lease(empty.path()).is_empty());
 }
 
 #[test]

@@ -30,6 +30,6 @@ public enum LibraryItems {
     {
         guard let id = LibraryID(bytes: library) else { return nil }
         return .databaseKey(library: id, service: service, accessGroup: accessGroup,
-                            availability: .afterFirstUnlock, faceID: .none)
+                            availability: .afterFirstUnlock, faceID: .notRequired)
     }
 }

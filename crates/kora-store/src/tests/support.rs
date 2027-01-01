@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use kafkade_crypt::DatabaseKey;
+use kafkade_store::LibraryPaths;
 use kora_feed::chapters::Chapter;
 use kora_library::change::{Batch, Change, Op};
 use kora_library::model::{
@@ -85,6 +86,37 @@ pub fn new_library() -> (TempFolder, EncryptedStore) {
     let folder = TempFolder::new();
     let store = EncryptedStore::create(folder.path(), &key()).expect("create a library");
     (folder, store)
+}
+
+/// The library's lease's file name, from kafkade-store's names.
+pub fn lease_name() -> String {
+    LibraryPaths::new(Path::new(DATABASE))
+        .expect("the database's name")
+        .lease()
+        .file_name()
+        .expect("a file name")
+        .to_string_lossy()
+        .into_owned()
+}
+
+/// `files(folder)`, leaving out the library's lease's file while it is empty:
+/// the one file taking the lease may create (spec 008 FR-008, SC-002). A lease
+/// file holding any byte stays in, so a comparison sees it.
+pub fn files_but_lease(folder: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut files = files(folder);
+    if files.get(&lease_name()).is_some_and(Vec::is_empty) {
+        files.remove(&lease_name());
+    }
+    files
+}
+
+/// `names(folder)`, leaving out the library's lease's file while it is empty.
+pub fn names_but_lease(folder: &Path) -> Vec<String> {
+    let kept = files_but_lease(folder);
+    names(folder)
+        .into_iter()
+        .filter(|name| kept.contains_key(name))
+        .collect()
 }
 
 /// Every file directly in `folder`, by name, with its bytes.

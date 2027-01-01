@@ -16,20 +16,25 @@ import Testing
 
     @Test func createsOnlyWhenNothingExists() async throws {
         let device = VaultDevice()
-        let (vault, outcome) = await device.launch()
-        guard case let .opened(library, notices) = outcome else {
-            Issue.record("the first launch didn't open: \(outcome)")
-            return
+        let id: Data
+        // The first launch's library is gone before the second launch: it holds
+        // the library's lease while it lives (spec 008 FR-008).
+        do {
+            let (vault, outcome) = await device.launch()
+            guard case let .opened(library, notices) = outcome else {
+                Issue.record("the first launch didn't open: \(outcome)")
+                return
+            }
+            #expect(notices.isEmpty)
+            let pointer = try #require(device.pointer)
+            #expect(pointer.kind == .created)
+            #expect(!pointer.startedAgain)
+            id = try #require(pointer.libraryId)
+            #expect(device.key(id)?.count == 32)
+            #expect(device.libraryFolders() == [try libraryFolderName(libraryId: id)])
+            _ = try library.addShow(address: "https://example.com/feed.xml", bytes: feed)
+            await vault.close()
         }
-        #expect(notices.isEmpty)
-        let pointer = try #require(device.pointer)
-        #expect(pointer.kind == .created)
-        #expect(!pointer.startedAgain)
-        let id = try #require(pointer.libraryId)
-        #expect(device.key(id)?.count == 32)
-        #expect(device.libraryFolders() == [try libraryFolderName(libraryId: id)])
-        _ = try library.addShow(address: "https://example.com/feed.xml", bytes: feed)
-        await vault.close()
 
         // The second launch opens the same library with the same key.
         let key = device.key(id)
@@ -78,29 +83,57 @@ import Testing
         let old = Data(repeating: 0x0d, count: 16)
         try device.writePointer(old, .created)
         // A15: a created pointer, but neither the library nor its key is here.
+        let started: Data?
+        // Each library is gone before the next launch (spec 008 FR-008).
+        do {
+            let (vault, outcome) = await device.launch()
+            guard case let .opened(_, notices) = outcome else {
+                Issue.record("didn't start again: \(outcome)")
+                return
+            }
+            #expect(notices == [.startedAgain])
+            let pointer = try #require(device.pointer)
+            #expect(pointer.libraryId != old)
+            #expect(pointer.startedAgain)
+            started = pointer.libraryId
+            await vault.close()
+        }
+
+        // startedAgainSurvivesAStop: closed before it was seen, it is shown again.
+        do {
+            let (second, again) = await device.launch()
+            guard case let .opened(_, kept) = again else {
+                Issue.record("didn't reopen: \(again)")
+                return
+            }
+            #expect(kept == [.startedAgain])
+            #expect(await second.dismissStartedAgain())
+            #expect(device.pointer?.startedAgain == false)
+            #expect(device.pointer?.libraryId == started)
+            await second.close()
+        }
+        #expect(await device.launchAndClose() == [])
+    }
+
+    /// Spec 008 plan Revision 2: a folder kora once opened keeps the lease's
+    /// empty file. With its library and key gone (A15), starting again removes
+    /// that file and the folder while holding the lease, and makes a new one.
+    @Test func startsAgainOverAFolderHoldingOnlyTheLease() async throws {
+        let device = VaultDevice()
+        let old = Data(repeating: 0x0d, count: 16)
+        try device.writePointer(old, .created)
+        let folder = try #require(device.location.folder(old))
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data().write(to: folder.appendingPathComponent("library.db.lease"))
         let (vault, outcome) = await device.launch()
         guard case let .opened(_, notices) = outcome else {
             Issue.record("didn't start again: \(outcome)")
             return
         }
         #expect(notices == [.startedAgain])
-        let pointer = try #require(device.pointer)
-        #expect(pointer.libraryId != old)
-        #expect(pointer.startedAgain)
+        #expect(!FileManager.default.fileExists(atPath: folder.path), "the old folder is gone")
+        #expect(device.libraryFolders().count == 1)
         await vault.close()
-
-        // startedAgainSurvivesAStop: closed before it was seen, it is shown again.
-        let (second, again) = await device.launch()
-        guard case let .opened(_, kept) = again else {
-            Issue.record("didn't reopen: \(again)")
-            return
-        }
-        #expect(kept == [.startedAgain])
-        #expect(await second.dismissStartedAgain())
-        #expect(device.pointer?.startedAgain == false)
-        #expect(device.pointer?.libraryId == pointer.libraryId)
-        await second.close()
-        #expect(await device.launchAndClose() == [])
     }
 
     @Test func continuesAnUnfinishedCreationWithItsOwnKey() async throws {
@@ -404,21 +437,24 @@ import Testing
         // Creating: protection is applied and read back before the key is
         // saved, so before Rust makes the library.
         let log = device.log
-        let vault = device.vault(keychain: LoggingKeychain(device.keychain, log: log))
-        guard case let .opened(library, _) = await vault.open() else {
-            Issue.record("didn't open")
-            return
+        // The first library is gone before reopening (spec 008 FR-008).
+        do {
+            let vault = device.vault(keychain: LoggingKeychain(device.keychain, log: log))
+            guard case let .opened(library, _) = await vault.open() else {
+                Issue.record("didn't open")
+                return
+            }
+            let events = log.all
+            let save = try #require(events.firstIndex(of: "keychain.save"))
+            #expect(events[..<save].contains("protection.apply"))
+            #expect(!events[save...].contains { $0.hasPrefix("protection") })
+            // While the library is open, nothing calls protection.
+            let calls = device.protection.calls.count
+            _ = try library.addShow(address: "https://example.com/feed.xml", bytes: feed)
+            await vault.dismissStartedAgain()
+            #expect(device.protection.calls.count == calls)
+            await vault.close()
         }
-        let events = log.all
-        let save = try #require(events.firstIndex(of: "keychain.save"))
-        #expect(events[..<save].contains("protection.apply"))
-        #expect(!events[save...].contains { $0.hasPrefix("protection") })
-        // While the library is open, nothing calls protection.
-        let calls = device.protection.calls.count
-        _ = try library.addShow(address: "https://example.com/feed.xml", bytes: feed)
-        await vault.dismissStartedAgain()
-        #expect(device.protection.calls.count == calls)
-        await vault.close()
 
         // Opening: one read-only check, in the facts stage only.
         let opening = device.vault()

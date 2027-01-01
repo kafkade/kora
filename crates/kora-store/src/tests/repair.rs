@@ -9,7 +9,7 @@ use kafkade_testkit::this_test;
 use kora_library::MemoryStore;
 use kora_library::store::LibraryStore;
 
-use crate::store::{BEFORE_KEY_CHECK_REPAIR, open_in};
+use crate::store::{BEFORE_KEY_CHECK_REPAIR, STORE_CALLS, open_in};
 use crate::tests::support::{
     KEY, MARKER, OTHER_KEY, TempFolder, contents, files, key, new_library, seed_batch,
 };
@@ -180,4 +180,50 @@ fn migration_stop_after_key_check_repair() {
         .expect_points(&["kora.before-open", "kora.after-open"])
         .expect_ticks()
         .run(&test);
+}
+
+/// Spec 008 FR-009 (D2 A): a library needing rollback is decided from the
+/// header the rollback restored, inspected and opened once: accepted with the
+/// repaired-write notice, or refused with `rolled_back` set.
+#[test]
+fn rollback_decides_in_one_open() {
+    let open_counted = |folder: &std::path::Path| {
+        STORE_CALLS.with(|calls| calls.set((0, 0)));
+        let result = EncryptedStore::open(folder, &key());
+        (result, STORE_CALLS.with(|calls| calls.get()))
+    };
+
+    let (folder, seeded) = seeded_library();
+    interrupt_a_write(folder.path(), &KEY);
+    let (opened, calls) = open_counted(folder.path());
+    let store = opened.unwrap();
+    assert_eq!(calls, (1, 1), "inspected, then opened once");
+    assert_eq!(contents(&store), seeded);
+    assert!(store.notices().journal_repaired);
+    drop(store);
+
+    for (pragma, expected) in [
+        ("PRAGMA user_version = 99;", Refusal::NewerKora),
+        ("PRAGMA application_id = 12345;", Refusal::NotKoraLibrary),
+    ] {
+        let (folder, _) = seeded_library();
+        let conn = crate::tests::raw(paths(folder.path()).database(), &KEY, false);
+        conn.execute_batch(pragma).unwrap();
+        drop(conn);
+        interrupt_a_write(folder.path(), &KEY);
+        let (refused, calls) = open_counted(folder.path());
+        assert_eq!(
+            refused.unwrap_err(),
+            OpenFailure {
+                rolled_back: true,
+                ..OpenFailure::refused(expected)
+            },
+            "{pragma}"
+        );
+        assert_eq!(calls, (1, 1), "{pragma}: inspected, then opened once");
+        assert!(
+            !paths(folder.path()).journal().exists(),
+            "{pragma}: rolled back"
+        );
+    }
 }

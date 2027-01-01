@@ -99,7 +99,9 @@ ciphertext after a crash
 ([spec 003](../specs/003-trust-design/spec.md), ADR-011). The apps keep their
 library in kafkade-core's encrypted store, refuse rather than replace a library
 they can't open, and roll back a write stopped part way, in the iPhone
-Simulator ([spec 006](../specs/006-encrypted-library-storage/spec.md)). Device
+Simulator ([spec 006](../specs/006-encrypted-library-storage/spec.md)). They
+use kafkade-core v0.4.0 and hold the shared vault format's lease on the library
+while they have it ([spec 008](../specs/008-kafkade-core-v0-4/spec.md)). Device
 evidence is pending, so the gate stays pending.
 
 ### R-08

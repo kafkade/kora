@@ -8,6 +8,11 @@ Revision 2, which moves it to kafkade-core v0.3.0; proposed 2026-12-29 and
 revised after an independent review (the plan's Revision 1, rounds 1 to 5).
 Builds on [ADR-016](016-shared-vault-format.md) and
 [ADR-017](017-library-core-and-storage-boundary.md) (accepted on `main`).
+Amended 2026-12-31 by [spec 008](../../specs/008-kafkade-core-v0-4/spec.md)
+(accepted 2026-12-31): kora is on kafkade-core v0.4.0, by tag as below; inside
+its own lock it also holds the library's lease, and it decides a library that
+needed a rollback in the same open. The v0.3.0 named below is the release this
+decision was made on.
 
 ## Context
 

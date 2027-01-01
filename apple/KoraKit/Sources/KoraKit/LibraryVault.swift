@@ -145,6 +145,29 @@ public actor LibraryVault: LibraryOpening {
         return attempt()
     }
 
+    /// Removes the old library's folder before starting again (rows A15 and
+    /// A21), only when it is empty but for the lease's file: that file goes too,
+    /// while this process holds the library's lease, so no other process is
+    /// using it (spec 008 plan Revision 2). A folder that isn't there is fine.
+    private func removeOldFolder(_ folder: URL) -> StartupFailure? {
+        guard FileManager.default.fileExists(atPath: folder.path) else { return nil }
+        let hold: LibraryFolderHold
+        do {
+            hold = try holdLibraryFolder(folder: folder.path)
+        } catch {
+            return StartupFailure(boundaryError: error)
+        }
+        return withExtendedLifetime(hold) {
+            do {
+                try files.removeFile(folder.appendingPathComponent(try hold.leaseFileName()))
+                try files.removeEmptyFolder(folder)
+                return nil
+            } catch {
+                return StartupFailure(phase: .creationFailed, category: Self.category(error))
+            }
+        }
+    }
+
     /// Releases the lock. The caller must have dropped the library first.
     public func close() {
         openLibrary = nil
@@ -256,11 +279,7 @@ public actor LibraryVault: LibraryOpening {
                 guard let folder = location.folder(old) else {
                     return .failed(.init(phase: .creationFailed, category: .failed))
                 }
-                do {
-                    try files.removeEmptyFolder(folder)
-                } catch {
-                    return .failed(.init(phase: .creationFailed, category: Self.category(error)))
-                }
+                if let failure = removeOldFolder(folder) { return .failed(failure) }
             }
             guard let id = try? newLibraryId() else {
                 return .failed(.init(phase: .creationFailed, category: .noRandomness))

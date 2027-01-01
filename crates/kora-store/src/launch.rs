@@ -6,7 +6,7 @@
 use std::ffi::OsStr;
 use std::path::Path;
 
-use kafkade_store::LibraryPaths;
+use kafkade_store::{LibraryPaths, NameKind};
 
 use crate::Refusal;
 use crate::pointer::{PointerKind, PointerRead, hex};
@@ -153,8 +153,8 @@ pub fn library_folder_name(library_id: &[u8; 16]) -> String {
     hex(library_id)
 }
 
-/// What the library's folder holds, sorted by `LibraryPaths` (data-model.md
-/// `Library folder.entries`).
+/// What the library's folder holds, sorted by `LibraryPaths::kind` (data-model.md
+/// `Library folder.entries`; spec 008 data-model.md `Library folder entries`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Sorted {
     library_files: bool,
@@ -172,24 +172,14 @@ fn sort(names: &[String]) -> Sorted {
         sorted.other = !names.is_empty();
         return sorted;
     };
-    let library_files = [
-        paths.database(),
-        paths.journal(),
-        paths.log(),
-        paths.log_index(),
-        paths.key_check(),
-    ];
     for name in names {
-        let name = OsStr::new(name.as_str());
-        if library_files
-            .iter()
-            .any(|file| file.file_name() == Some(name))
-        {
-            sorted.library_files = true;
-        } else if paths.leftover(name).is_some() {
-            sorted.leftovers = true;
-        } else {
-            sorted.other = true;
+        match paths.kind(OsStr::new(name.as_str())) {
+            NameKind::LibraryFile => sorted.library_files = true,
+            NameKind::Leftover(_) => sorted.leftovers = true,
+            // The lease's file never decides anything (vault format L35; spec
+            // 008 FR-008).
+            NameKind::Lease => {}
+            _ => sorted.other = true,
         }
     }
     sorted

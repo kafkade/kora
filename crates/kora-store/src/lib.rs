@@ -36,7 +36,7 @@ extern crate self as kora_store;
 use std::fmt;
 use std::io;
 
-use kafkade_store::{CreateError, OpenError, StoreError};
+use kafkade_store::{CreateError, LeaseError, OpenError, StoreError};
 use rusqlite::ffi;
 
 pub use keys::{KEY_LENGTH, database_key, new_database_key, new_library_id};
@@ -48,7 +48,7 @@ pub use pointer::{PointerKind, PointerRead, PointerState, pointer_bytes, read_po
 pub use schema::SET;
 #[cfg(feature = "write-rendezvous")]
 pub use store::rendezvous;
-pub use store::{DATABASE, EncryptedStore};
+pub use store::{DATABASE, EncryptedStore, FolderHold};
 
 /// Why kora didn't open or make its library (contracts/refusals.md): a
 /// category only, with no data. Swift words each one.
@@ -195,7 +195,7 @@ pub(crate) fn open_error(error: OpenError) -> Refusal {
         OpenError::KeyCheckNewer => Refusal::NewerKora,
         OpenError::CantWrite => Refusal::CantWrite,
         OpenError::File(kind) => file_error(kind),
-        OpenError::Database(code) => sqlite_code(code),
+        OpenError::Database(failure) => sqlite_code(failure.code()),
         _ => Refusal::Failed,
     }
 }
@@ -211,10 +211,15 @@ pub(crate) fn create_error(error: &CreateError) -> Refusal {
 }
 
 /// The category of a migration runner error, read by variant; for a failed
-/// step or database error only SQLite's extended code is read (research R17).
+/// step or database error only SQLite's extended code is read (research R17),
+/// so each keeps the category it had before kafkade-core v0.4.0 (spec 008
+/// research R2).
 pub(crate) fn store_error(error: &StoreError) -> Refusal {
     match error {
-        StoreError::StepFailed { cause, .. } | StoreError::Database(cause) => sqlite_error(cause),
+        StoreError::StepFailed { cause, .. } | StoreError::Database(cause) => {
+            sqlite_code(cause.code())
+        }
+        StoreError::Busy { .. } => Refusal::Busy,
         StoreError::Ahead { .. } => Refusal::NewerKora,
         StoreError::AnotherSet
         | StoreError::UnmarkedNotEmpty
@@ -235,6 +240,16 @@ fn sqlite_code(code: i32) -> Refusal {
     match code & 0xff {
         ffi::SQLITE_BUSY | ffi::SQLITE_LOCKED => Refusal::Busy,
         ffi::SQLITE_FULL | ffi::SQLITE_READONLY => Refusal::CantWrite,
+        _ => Refusal::Failed,
+    }
+}
+
+/// The category of a lease that wasn't taken (spec 008 data-model.md
+/// `Storage failure category`).
+pub(crate) fn lease_error(error: LeaseError) -> Refusal {
+    match error {
+        LeaseError::Busy => Refusal::Busy,
+        LeaseError::File(kind) => file_error(kind),
         _ => Refusal::Failed,
     }
 }
