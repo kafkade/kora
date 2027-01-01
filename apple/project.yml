@@ -13,6 +13,12 @@ configFiles:
 packages:
   KoraKit:
     path: KoraKit
+  # kafkade-core's Swift package, at the exact version KoraKit uses (KoraKit/Package.swift);
+  # change both together. Declared here so Xcode writes the project's Package.resolved, which is
+  # committed: it's the pin the app builds with, and the one kafkade's version check reads.
+  KafkadeKit:
+    url: https://github.com/kafkade/kafkade-core
+    exactVersion: 0.4.0
 settings:
   base:
     SWIFT_VERSION: "6.0"

@@ -6,7 +6,9 @@ __pycache__/
 *.swo
 .DS_Store
 
-# Apple build outputs (scripts/apple.py); never edited or committed
+# Apple build outputs (scripts/apple.py); never edited or committed, except the project's
+# project.xcworkspace/xcshareddata/swiftpm/Package.resolved, tracked with `git add -f`
+# (see apple/project.yml)
 /apple/Kora.xcodeproj/
 /apple/KoraKit/.build/
 /apple/KoraKit/.swiftpm/
