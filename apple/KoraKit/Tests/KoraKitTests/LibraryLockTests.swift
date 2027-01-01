@@ -45,6 +45,19 @@ import Testing
         }
     }
 
+    /// Spec 008 SC-004: through kora's lock, 100 second launches while one
+    /// holds the library are each `Busy`, never damaged or failed.
+    @Test func aSecondLaunchIsBusyEveryTime() throws {
+        let device = ProbeDevice()
+        let holder = try Probe.start(device, mode: "hold")
+        #expect(holder.line() == "opened")
+        for round in 0..<100 {
+            #expect(try Probe.start(device).finish() == "failed refused busy", "round \(round)")
+        }
+        holder.stop()
+        #expect(try Probe.start(device).finish() == "opened")
+    }
+
     @Test func aKilledHolderLeavesTheLockFree() throws {
         let device = ProbeDevice()
         let holder = try Probe.start(device, mode: "hold")
@@ -55,9 +68,10 @@ import Testing
 
     /// L28, reduced (plan Revision 4): while a holder writes, opening the
     /// library from a second process that bypasses kora's lock, and reading
-    /// its protection there, opens or is refused as `Busy` or `Failed` (pilot
-    /// report P20), never as damaged or not kora's, and never damages it. An
-    /// idle holder keeps no SQLite lock, so the open's result isn't fixed.
+    /// its protection there, never damages it. The holder keeps the library's
+    /// lease shared, so that open waits for it and is `Busy` every time (spec
+    /// 008 FR-008; pilot report P20, which before the lease was `Busy` or
+    /// `Failed`).
     @Test func bypassingTheLockNeverDamagesAWritingHolder() throws {
         let device = ProbeDevice()
         let holder = try Probe.start(device, mode: "write")
@@ -65,13 +79,10 @@ import Testing
         let folder = try #require(device.libraries().first)
         let key = try #require(device.keyItems().first)
         let hex = try Data(contentsOf: key).map { String(format: "%02x", $0) }.joined()
-        for _ in 0..<5 {
+        for _ in 0..<2 {
             #expect(FolderProtection(platform: .mac).check(folder) == .held)
-            let outcome = try Probe.run(["open", folder.path, hex])
-            // From the inspection, or from the maintain step's open when the
-            // inspection fell between two writes (plan Revision 3 item 3).
-            #expect(outcome == "opened" || outcome.hasSuffix(" busy")
-                || outcome.hasSuffix(" failed"), "\(outcome)")
+            // The lease's 5-second wait, then busy.
+            #expect(try Probe.run(["open", folder.path, hex]) == "failed refused busy")
         }
         holder.stop()
         #expect(try Probe.start(device).finish() == "opened")

@@ -59,6 +59,9 @@ RENDEZVOUS = "write-rendezvous"
 # kora-ffi's in-memory store: only kora-ffi's own tests enable it, never a
 # dependency or an app build (spec 006 contracts/library-boundary.md).
 MEMORY_BACKEND = "memory-backend"
+# kafkade-store's constructors for tests (spec 008 FR-012), in kora-store's
+# dev-dependencies only.
+STORE_TEST_SUPPORT = "test-support"
 APPLE_SCRIPT = Path(__file__).with_name("apple.py")
 # Sources that must not reach files, the network or other processes (ADR-017).
 # kora-ffi's src/bin holds only UniFFI's binding generator, a build tool;
@@ -220,7 +223,8 @@ def forwards(enables, dependency, feature):
 
 
 def test_only_in_builds(active):
-    """kafkade-testkit and kora-library's conformance suite only in tests."""
+    """kafkade-testkit, kora-library's conformance suite and kafkade-store's test
+    support only in tests."""
     errors = []
     for package in active:
         name = package["name"]
@@ -233,7 +237,15 @@ def test_only_in_builds(active):
                     and CONFORMANCE in dependency.get("features", [])):
                 errors.append(f"{name} enables kora-library's {CONFORMANCE} feature "
                               "outside its tests.")
+            if (dependency["name"] == "kafkade-store"
+                    and STORE_TEST_SUPPORT in dependency.get("features", [])
+                    and not (dev and name == "kora-store")):
+                errors.append(f"{name} enables kafkade-store's {STORE_TEST_SUPPORT} feature; "
+                              "only kora-store's tests may (spec 008 FR-012).")
         for feature, enables in package.get("features", {}).items():
+            if forwards(enables, "kafkade-store", STORE_TEST_SUPPORT):
+                errors.append(f"{name}'s {feature!r} feature enables kafkade-store's "
+                              f"{STORE_TEST_SUPPORT}; only kora-store's tests may.")
             if forwards(enables, "kora-library", CONFORMANCE) or (
                     name == "kora-library" and feature == "default"
                     and CONFORMANCE in enables):

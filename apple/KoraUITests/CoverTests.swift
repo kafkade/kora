@@ -1,8 +1,8 @@
 import XCTest
 
-/// spec 006 FR-015: while kora isn't active, the iPhone's app switcher shows
-/// kora's cover over the root and every sheet, and the removal alert, which
-/// names a show, is gone.
+/// spec 006 FR-015 and spec 008 FR-011: while kora isn't active, the iPhone's
+/// app switcher shows kora's one cover, above the root, every sheet and the
+/// removal alert, which names a show and stays open beneath it.
 final class CoverTests: XCTestCase {
     private var app: XCUIApplication!
 
@@ -22,7 +22,7 @@ final class CoverTests: XCTestCase {
         // The "Add a show" sheet.
         app.openAddShow()
         whileInactive { covers in
-            XCTAssertEqual(covers, 2, "the root and the add sheet are each covered")
+            XCTAssertEqual(covers, 1, "one cover, above the add sheet")
         }
         app.buttons["Cancel"].tap()
 
@@ -34,11 +34,11 @@ final class CoverTests: XCTestCase {
         failures.tap()
         XCTAssertTrue(app.navigationBars["Couldn't Refresh"].waitForExistence(timeout: 5))
         whileInactive { covers in
-            XCTAssertEqual(covers, 2, "the root and the failures sheet are each covered")
+            XCTAssertEqual(covers, 1, "one cover, above the failures sheet")
         }
         app.buttons["Done"].tap()
 
-        // The removal alert names the show: it goes.
+        // The removal alert names the show: the cover hides it, and it stays.
         app.showRow("KORA-UITEST Flaky Show").tap()
         XCTAssertTrue(app.navigationBars["KORA-UITEST Flaky Show"].waitForExistence(timeout: 5))
         app.buttons["showMore"].tap()
@@ -46,10 +46,11 @@ final class CoverTests: XCTestCase {
         let alert = app.alerts["Remove KORA-UITEST Flaky Show?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         whileInactive { covers in
-            XCTAssertFalse(alert.exists, "the alert is dismissed")
-            XCTAssertEqual(covers, 1)
+            XCTAssertEqual(covers, 1, "one cover, above the alert")
+            XCTAssertFalse(alert.buttons["Remove"].isHittable, "the alert is beneath the cover")
         }
-        XCTAssertFalse(alert.exists)
+        XCTAssertTrue(alert.exists, "the alert is still open")
+        alert.buttons["Cancel"].tap()
         XCTAssertTrue(app.navigationBars["KORA-UITEST Flaky Show"].exists, "nothing was removed")
     }
 

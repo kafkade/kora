@@ -13,10 +13,20 @@ import Testing
         Inspection(protection: protection, excludedFromBackup: excluded)
     }
 
+    /// Spec 008 FR-006: unreadable comes from the inspector, not an empty report.
+    @Test func anUnreadableFolderIsReportedByTheInspector() {
+        for reason: Unreadable in [.missing, .notAFolder, .failed(13)] {
+            for platform in [FolderProtection.Platform.iPhone, .simulator, .mac] {
+                #expect(FolderProtection.evaluate(.unreadable(reason), root: root,
+                                                  platform: platform) == .unreadable)
+            }
+        }
+    }
+
     @Test func anEmptyOrRootlessReportIsUnreadable() {
         for platform in [FolderProtection.Platform.iPhone, .simulator, .mac] {
-            #expect(FolderProtection.evaluate([:], root: root, platform: platform) == .unreadable)
-            #expect(FolderProtection.evaluate([file: entry(nil)], root: root, platform: platform)
+            #expect(FolderProtection.evaluate(.inspected([:]), root: root, platform: platform) == .unreadable)
+            #expect(FolderProtection.evaluate(.inspected([file: entry(nil)]), root: root, platform: platform)
                 == .unreadable)
         }
     }
@@ -25,16 +35,16 @@ import Testing
         let report = [root: entry(.completeUntilFirstUserAuthentication),
                       file: entry(.completeUntilFirstUserAuthentication, excluded: false)]
         for platform in [FolderProtection.Platform.iPhone, .simulator, .mac] {
-            #expect(FolderProtection.evaluate(report, root: root, platform: platform) == .notHeld)
+            #expect(FolderProtection.evaluate(.inspected(report), root: root, platform: platform) == .notHeld)
         }
     }
 
     @Test func anIPhoneNeedsTheClassOnEveryEntry() {
         let good = FileProtection.completeUntilFirstUserAuthentication
-        #expect(FolderProtection.evaluate([root: entry(good), file: entry(good)], root: root,
+        #expect(FolderProtection.evaluate(.inspected([root: entry(good), file: entry(good)]), root: root,
                                           platform: .iPhone) == .held)
         for wrong: FileProtection? in [nil, .complete, .completeUnlessOpen] {
-            #expect(FolderProtection.evaluate([root: entry(good), file: entry(wrong)], root: root,
+            #expect(FolderProtection.evaluate(.inspected([root: entry(good), file: entry(wrong)]), root: root,
                                               platform: .iPhone) == .notHeld)
         }
     }
@@ -42,8 +52,8 @@ import Testing
     @Test func theMacAndTheSimulatorAcceptAnUnreportedClass() {
         // On the Simulator this is recorded apart: never device evidence.
         let report = [root: entry(nil), file: entry(nil)]
-        #expect(FolderProtection.evaluate(report, root: root, platform: .mac) == .held)
-        #expect(FolderProtection.evaluate(report, root: root, platform: .simulator) == .held)
+        #expect(FolderProtection.evaluate(.inspected(report), root: root, platform: .mac) == .held)
+        #expect(FolderProtection.evaluate(.inspected(report), root: root, platform: .simulator) == .held)
     }
 
     @Test func checkAndApplyOnThisDevice() throws {
@@ -56,6 +66,10 @@ import Testing
         #if os(macOS) || targetEnvironment(simulator)
         #expect(protection.check(folder) == .notHeld)
         #expect(protection.apply(folder))
+        #expect(protection.check(folder) == .held)
+        // A file the store creates later, such as the lease's (spec 008
+        // research R4), is held too.
+        try Data().write(to: folder.appendingPathComponent("library.db.lease"))
         #expect(protection.check(folder) == .held)
         #endif
     }

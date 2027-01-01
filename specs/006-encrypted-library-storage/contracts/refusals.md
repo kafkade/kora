@@ -11,6 +11,14 @@ and by Revision 2 (proposed 2026-12-29; not yet accepted) for kafkade-core v0.3.
 Rust maps; Swift words. Messages are drafts, settled in PR 2's review; the
 categories, sources and actions are the contract.
 
+> **Spec 008 (kafkade-core v0.4.0).** The rollback exception below still holds:
+> v0.4.0 rolls back before it can classify, and kora now decides in the same
+> open. A refusal may also leave the library lease's empty file, the one file
+> taking the lease may create; every other file and the key item stay byte for
+> byte. Holding the lease past its wait, and the migration runner's own
+> `StoreError::Busy`, are `Busy`
+> ([what changes](../../008-kafkade-core-v0-4/contracts/spec-006-changes.md)).
+
 ## Rules
 
 - **Nothing changes.** A refusal, decided before any write (the facts and

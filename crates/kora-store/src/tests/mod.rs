@@ -9,8 +9,10 @@ pub(crate) mod support;
 
 mod commit;
 mod conformance;
+mod decisions;
 mod engine;
 mod first_launch;
+mod lease;
 mod maintenance;
 mod phases;
 mod refusals;

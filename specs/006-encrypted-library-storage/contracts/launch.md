@@ -12,6 +12,16 @@ pointer, the folder and the Keychain. Names are those of
 [data-model.md](../data-model.md#values-that-cross-to-swift). Each row is a Rust
 test, and each refusal row also a `KoraKit` test.
 
+> **Spec 008 (kafkade-core v0.4.0).** kora's lock below stays, and inside it
+> `kora-store` now holds the library's lease: exclusive while it inspects,
+> creates, rolls back, repairs and migrates, then shared while the library is
+> open ([lease.md](../../008-kafkade-core-v0-4/contracts/lease.md)). The lease's
+> empty file, `library.db.lease`, is neither a library file, a leftover nor an
+> unexpected name in table A. Row B11 decides B12 to B16 from the header the
+> rollback restored, in the same open, and keeps an accepted library open.
+> Outcomes are unchanged
+> ([what changes](../../008-kafkade-core-v0-4/contracts/spec-006-changes.md)).
+
 ## The lock
 
 Before reading anything, Swift takes the library lock (data-model.md

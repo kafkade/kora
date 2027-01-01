@@ -36,5 +36,21 @@ import Testing
         #expect(!UITestFixture.reset(at: apps, keychain: KeychainDouble(), accessGroup: "group"))
         #expect(!FileManager.default.fileExists(atPath: apps.root.path))
     }
+
+    /// Quickstart check 10's library: 200 shows of 250 episodes each.
+    @Test func largeLibraryIsTwoHundredShowsOf250Episodes() async throws {
+        let summary = try TestLibrary.library().readImport(bytes: UITestSupport.largeSubscriptions)
+        #expect(summary.new.count == 200)
+        #expect(summary.new.first?.title == "KORA-UITEST Large 001")
+        #expect(summary.skipped.isEmpty)
+
+        let request = FeedRequest(url: try #require(URL(
+            string: "https://kora-ui-test.invalid/large/200.xml")), isPrivate: false)
+        let feed = try await SyntheticTransport().fetch(request).get()
+        let preview = try readFeedPreview(bytes: feed)
+        #expect(preview.title == "KORA-UITEST Large 200")
+        #expect(preview.episodes.count == 250)
+        #expect(preview.episodes.allSatisfy { $0.title.hasPrefix("KORA-UITEST Large 200 ") })
+    }
 }
 #endif

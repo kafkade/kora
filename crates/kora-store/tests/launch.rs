@@ -514,3 +514,45 @@ fn newer_library_is_refused() {
     };
     assert_eq!(refused(&newer), Refusal::NewerKora);
 }
+
+/// Spec 008 FR-008: the lease's file, beside a library or alone, never
+/// decides anything (vault format L35), while a look-alike name is still
+/// unexpected (A7).
+#[test]
+fn the_lease_file_never_decides() {
+    let lease = name(paths().lease());
+    let leftovers = vec![creating_leftover(), key_check_leftover()];
+    let library = vec![database(), key_check()];
+    for names in [Vec::new(), leftovers, library] {
+        let mut with_lease = names.clone();
+        with_lease.push(lease.clone());
+        for kind in [Created, Creating] {
+            for protection in [Held, NotHeld, Unreadable, NoFolder] {
+                for key in [Found, Missing, NotAvailableNow, WrongLength, Failed] {
+                    assert_eq!(
+                        plan_launch(&facts(
+                            kind,
+                            own_folder(),
+                            folder(&with_lease),
+                            protection,
+                            key
+                        )),
+                        plan_launch(&facts(kind, own_folder(), folder(&names), protection, key)),
+                        "{kind:?} {protection:?} {key:?} {names:?}"
+                    );
+                }
+            }
+        }
+    }
+    let look_alike = vec![database(), key_check(), format!("{lease}.x")];
+    assert_eq!(
+        refused(&facts(
+            Created,
+            own_folder(),
+            folder(&look_alike),
+            Held,
+            Found
+        )),
+        Refusal::UnexpectedFiles
+    );
+}

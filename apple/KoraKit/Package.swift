@@ -10,7 +10,7 @@ let package = Package(
     dependencies: [
         // kafkade's shared Keychain and file protection code, at the same
         // release as the Rust crates (spec 006, ADR-016, ADR-018).
-        .package(url: "https://github.com/kafkade/kafkade-core", exact: "0.3.0"),
+        .package(url: "https://github.com/kafkade/kafkade-core", exact: "0.4.0"),
     ],
     targets: [
         .systemLibrary(name: "KoraFFI", path: "Sources/KoraFFI"),

@@ -55,3 +55,43 @@ the same store, and nothing in PR 3 changed how kora reaches kafkade-store.
 | --- | --- | --- |
 | P22 | `kafkade_testkit::interrupt::point` exists only in test builds, so an app's UI tests can't stop the real app part way through a write with it, and kafkade-store offers no hook that pauses a commit once its pages reach the file | kora's own Debug-only `write-rendezvous` feature: armed by a launch argument, one commit writes its pages (`cache_flush`) and pauses inside its transaction; `scripts/apple.py` then stops kora, checks the journal and the changed database, scans, and relaunches |
 | P23 | `MigrationSet` gives each step's fingerprint but not its SQL, so an app's own schema tests that run a step on a plain connection must include the step's file a second time | kora's `tests/schema.rs` includes `migrations/001_initial_schema.sql` directly and pins step 1's fingerprint |
+
+## Status in v0.4.0 (spec 008)
+
+kora moved to kafkade-core v0.4.0 (tag commit `cc5f892`) in
+[spec 008](../008-kafkade-core-v0-4/spec.md). Each status was checked against the
+tag's source. The tables above stay as the pilot's v0.3.0 baseline (spec 008 D5).
+
+| # | Status in v0.4.0 | kora after spec 008 |
+| --- | --- | --- |
+| P1 | Unchanged | Unchanged |
+| P2 | Unchanged | Unchanged |
+| P3 | Fixed: `KeychainStore.exists` and `list` | Its stores conform; launch uses neither (spec 008 D3); orphaned key items stay with erasing (#85) |
+| P4 | Partly: as P9 | As P9 |
+| P5 | Fixed: the runner reports `StoreError::Busy` | Read as `Busy` |
+| P6 | Unchanged | Unchanged |
+| P7 | Unchanged | Unchanged |
+| P8 | Fixed: kafkade-store turns on none of `rusqlite`'s default features | kora's own `rusqlite` dependency keeps them, so its statement cache stays |
+| P9 | Partly: `Opened::header` is the header the rollback restored, so an app classifies it in the same open; the rollback still comes first | Decides B11 in one open (spec 008 D2); the rollback is still the one change a refusal makes |
+| P10 | Fixed: `SqliteFailure`, with SQLite's code and a category, never SQL text | Reads the code, so every category stays as before (spec 008 research R2) |
+| P11 | Fixed: `Lease`, the vault format's hold on a library's path | Holds it inside its own lock, which stays because it guards launch before a library is known (spec 008 D1) |
+| P12 | Fixed: `FolderInspection.unreadable` | Uses it; the Simulator still reports no class |
+| P13 | Unchanged | Unchanged |
+| P14 | Fixed in v0.3.0; v0.4.0 adds `folder`, `LibraryPaths::kind` and `NameKind` | Sorts a library folder's names with `kind` |
+| P15 | Fixed in v0.3.0 | Unchanged |
+| P16 | Unchanged | Unchanged |
+| P17 | Unchanged | Unchanged |
+| P18 | Fixed: `test-support` constructors for `Inspection`, `Present` and `Header` | Table B's readable-header rows also run on built headers, beside the real-library tests |
+| P19 | Unchanged | Unchanged |
+| P20 | Fixed for lease holders | A process that bypasses kora's lock now waits for kora's shared lease and is `Busy` every time |
+| P21 | Partly: `kafkade_testkit::child` runs a second process, but `KeychainDouble` still lives in one | Keeps the probe's file-backed Keychain, which now answers `exists` and `list` |
+| P22 | Unchanged | Unchanged |
+| P23 | Unchanged | Unchanged |
+
+## Found while adopting v0.4.0 (spec 008)
+
+| # | Case | What kora did instead |
+| --- | --- | --- |
+| P24 | A lease is a system lock on an open file. A process that starts another shares every open file with the new process until it runs its own program, so for that moment a lease the first process dropped can still look held, and a taking with no wait can fail | kora's library always waits for the lease (5 seconds). Its tests, which start child processes, wait too, rather than taking a lease with no wait |
+| P25 | The lease's file is a new store name. An app built on v0.3.0 sorts it as one of its own, unknown names, so a library a v0.4.0 build has opened looks foreign to an earlier build | kora's v0.3.0 builds refuse such a folder as unexpected files, changing nothing; going back from v0.4.0 isn't supported (spec 008 D1) |
+| P26 | Nothing in the store removes the lease's file, and the format lets nothing remove it while another process may hold the lease, so an app removing a library's folder (starting again, erasing) must take the lease and remove the file itself; there is no shared removal | kora exports a hold on the lease, and Swift removes the file and the empty folder while holding it (spec 008 plan Revision 2) |

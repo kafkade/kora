@@ -13,6 +13,8 @@
 //! [contracts/library-boundary.md]: https://github.com/kafkade/kora/blob/main/specs/004-podcast-library/contracts/library-boundary.md
 //! [ADR-017]: https://github.com/kafkade/kora/blob/main/docs/adr/017-library-core-and-storage-boundary.md
 
+use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -461,7 +463,93 @@ impl Library {
         self.inner.fail_refresh(&request, reason.into())?;
         Ok(())
     }
+
+    /// Up Next, in order. Each is an `EpisodeItem`, the contract's `UpNextItem`.
+    pub fn up_next(&self) -> Result<Vec<EpisodeItem>, KoraError> {
+        enter();
+        let mut titles = ShowTitles::default();
+        self.inner
+            .up_next()?
+            .into_iter()
+            .map(|view| self.titled_item(view, &mut titles))
+            .collect()
+    }
+
+    /// Put the episode first in Up Next, moving it if it's already there.
+    pub fn play_next(&self, episode: Vec<u8>) -> Result<(), KoraError> {
+        enter();
+        Ok(self.inner.play_next(episode_id(&episode)?)?)
+    }
+
+    /// Put the episode last in Up Next, moving it if it's already there.
+    pub fn add_to_end(&self, episode: Vec<u8>) -> Result<(), KoraError> {
+        enter();
+        Ok(self.inner.add_to_end(episode_id(&episode)?)?)
+    }
+
+    /// Move a queued episode before another queued one, or to the end when
+    /// `before` is absent.
+    pub fn move_up_next(&self, episode: Vec<u8>, before: Option<Vec<u8>>) -> Result<(), KoraError> {
+        enter();
+        let before = before.as_deref().map(episode_id).transpose()?;
+        Ok(self.inner.move_in_up_next(episode_id(&episode)?, before)?)
+    }
+
+    /// Take the episode out of Up Next. Played state and position stay.
+    pub fn remove_from_up_next(&self, episode: Vec<u8>) -> Result<(), KoraError> {
+        enter();
+        Ok(self.inner.remove_from_up_next(episode_id(&episode)?)?)
+    }
+
+    /// Mark the episode played; it leaves Up Next. Position is unchanged.
+    pub fn mark_played(&self, episode: Vec<u8>) -> Result<(), KoraError> {
+        enter();
+        Ok(self.inner.mark_played(episode_id(&episode)?)?)
+    }
+
+    /// Mark the episode unplayed, from the start. Up Next is unchanged.
+    pub fn mark_unplayed(&self, episode: Vec<u8>) -> Result<(), KoraError> {
+        enter();
+        Ok(self.inner.mark_unplayed(episode_id(&episode)?)?)
+    }
+
+    /// Shows and episodes whose titles contain `text`, ignoring capitals and
+    /// accents. Text of only spaces or symbols finds nothing.
+    pub fn search(&self, text: String) -> Result<SearchResults, KoraError> {
+        enter();
+        let results = self.inner.search(&text)?;
+        let mut titles = ShowTitles::default();
+        Ok(SearchResults {
+            shows: results
+                .shows
+                .into_iter()
+                .map(|record| self.show_item(record))
+                .collect::<Result<_, _>>()?,
+            episodes: results
+                .episodes
+                .into_iter()
+                .map(|view| self.titled_item(view, &mut titles))
+                .collect::<Result<_, _>>()?,
+            total_episodes: u64::try_from(results.total_episodes).unwrap_or(u64::MAX),
+        })
+    }
 }
+
+/// Shows and episodes found by a search (spec 004 data-model.md Limits:
+/// at most 200 episodes are listed).
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct SearchResults {
+    /// Every matching show, by title.
+    pub shows: Vec<ShowItem>,
+    /// At most 200 matching episodes, by show, then newest first.
+    pub episodes: Vec<EpisodeItem>,
+    /// How many episodes matched in all.
+    pub total_episodes: u64,
+}
+
+/// Show titles already looked up while listing episodes from several shows.
+#[derive(Default)]
+struct ShowTitles(HashMap<ShowId, String>);
 
 /// Rust-only helpers, not part of the bindings.
 impl Library {
@@ -502,6 +590,20 @@ impl Library {
             inner: kora_library::Library::new(store),
             ids,
         })
+    }
+
+    /// An episode item with its show's title, looked up once per show.
+    fn titled_item(
+        &self,
+        view: EpisodeView,
+        titles: &mut ShowTitles,
+    ) -> Result<EpisodeItem, KoraError> {
+        let show = view.episode.show;
+        let title = match titles.0.entry(show) {
+            Entry::Occupied(entry) => entry.into_mut(),
+            Entry::Vacant(entry) => entry.insert(self.inner.show(show)?.title),
+        };
+        Ok(episode_item(view, title))
     }
 
     fn show_item(&self, record: ShowRecord) -> Result<ShowItem, KoraError> {
@@ -564,6 +666,11 @@ impl From<opml::SkipReason> for SkipReason {
 fn show_id(bytes: &[u8]) -> Result<ShowId, KoraError> {
     let bytes: [u8; 16] = bytes.try_into().map_err(|_| KoraError::NotFound)?;
     Ok(ShowId::from_bytes(bytes))
+}
+
+fn episode_id(bytes: &[u8]) -> Result<EpisodeId, KoraError> {
+    let bytes: [u8; 16] = bytes.try_into().map_err(|_| KoraError::NotFound)?;
+    Ok(EpisodeId::from_bytes(bytes))
 }
 
 fn episode_item(view: EpisodeView, show_title: &str) -> EpisodeItem {

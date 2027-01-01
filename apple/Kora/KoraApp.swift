@@ -13,17 +13,32 @@ struct KoraApp: App {
     var body: some Scene {
         WindowGroup {
             StartupGate {
-                NavigationStack(path: path) {
-                    LibraryView()
-                        .navigationDestination(for: ShowID.self) { show in
-                            ShowView(show: show)
-                        }
+                // Library, then Up Next (D1).
+                TabView(selection: tab) {
+                    NavigationStack(path: path) {
+                        LibraryView()
+                            .navigationDestination(for: ShowID.self) { show in
+                                ShowView(show: show)
+                            }
+                    }
+                    .tabItem { Label("Library", systemImage: "square.stack") }
+                    .tag(false)
+                    NavigationStack {
+                        UpNextView()
+                    }
+                    .tabItem { Label("Up Next", systemImage: "list.bullet") }
+                    .tag(true)
                 }
             }
             .libraryPresentations()
             .koraCovered()
             .environment(model)
         }
+    }
+
+    /// Whether the Up Next tab is showing.
+    private var tab: Binding<Bool> {
+        Binding(get: { model.showingUpNext }, set: { model.showingUpNext = $0 })
     }
 
     /// The open show, pushed onto Library.

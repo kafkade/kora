@@ -11,10 +11,11 @@ use kafkade_store::{CreateError, OpenError, WRITING_KEY_CHECK};
 use kora_library::store::LibraryStore;
 
 use crate::schema::SET;
-use crate::store::{FAULT_FILL, after_create, create_in};
+use crate::store::{FAULT_FILL, after_create, create_in, exclusive_lease};
 use crate::tests::launcher::Root;
 use crate::tests::support::{
-    KEY, OTHER_KEY, TempFolder, files, key, names, new_library, other_key, seed_batch,
+    KEY, OTHER_KEY, TempFolder, files, key, names, names_but_lease, new_library, other_key,
+    seed_batch,
 };
 use crate::tests::{
     creating_leftovers, finished_library, make_read_only, make_writable, name, paths, raw,
@@ -94,14 +95,14 @@ fn failure_phases_migration_failed() {
     let broken = set_with_second_step("INSERT INTO nowhere VALUES (1);");
     let failure = create_in(&folder, &key(), &broken).unwrap_err();
     assert_eq!(failure, OpenFailure::creation_failed(Refusal::Failed));
-    let left = names(&folder);
+    let left = names_but_lease(&folder);
     assert!(
         left.iter()
             .all(|name| paths(&folder).leftover(name.as_ref()).is_some()),
         "only the store's leftovers, if any: {left:?}"
     );
     next_launch(&root, &id, StepKind::ContinueCreating, false);
-    assert_eq!(names(&folder), finished_library(&folder));
+    assert_eq!(names_but_lease(&folder), finished_library(&folder));
 }
 
 #[test]
@@ -112,7 +113,14 @@ fn failure_phases_published_without_key_check() {
     drop(store);
     fs::remove_file(paths(folder.path()).key_check()).unwrap();
     let error = CreateError::PublishedWithoutKeyCheck(OpenError::File(std::io::ErrorKind::Other));
-    let store = after_create(Err(error), folder.path(), &key(), &SET).unwrap();
+    let store = after_create(
+        Err(error),
+        folder.path(),
+        &key(),
+        &SET,
+        lease(folder.path()),
+    )
+    .unwrap();
     assert!(store.notices().key_check_repaired);
     assert_eq!(store.counter(), Ok(0));
 
@@ -128,7 +136,7 @@ fn failure_phases_published_without_key_check() {
     }
     let before = files(&folder);
     let error = CreateError::PublishedWithoutKeyCheck(OpenError::File(std::io::ErrorKind::Other));
-    let failure = after_create(Err(error), &folder, &key(), &SET).unwrap_err();
+    let failure = after_create(Err(error), &folder, &key(), &SET, lease(&folder)).unwrap_err();
     make_writable(&folder);
     assert_eq!(failure, OpenFailure::creation_failed(Refusal::Failed));
     assert_eq!(files(&folder), before);
@@ -145,6 +153,7 @@ fn failure_phases_published() {
         folder.path(),
         &key(),
         &SET,
+        lease(folder.path()),
     )
     .unwrap();
     assert_eq!(store.counter(), Ok(5));
@@ -203,4 +212,9 @@ fn failure_phases_maintenance_failed() {
             .len(),
         1
     );
+}
+
+/// The exclusive lease `create_in` holds when it calls `after_create`.
+fn lease(folder: &std::path::Path) -> kafkade_store::Lease {
+    exclusive_lease(&folder.join(crate::DATABASE)).unwrap()
 }

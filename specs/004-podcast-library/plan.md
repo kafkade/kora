@@ -224,8 +224,8 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-005 | Rust: `shows_and_episodes_are_ordered`; Apple: `episodeStatusIsWritten` | Pass | `shows_and_episodes_are_ordered` (PR 1) and `episodeStatusIsWritten` passed; `python3 scripts/apple.py test` passed (2026-12-28, PR 2) |
 | FR-006 | Rust: `removing_a_show_removes_everything`; Apple: UI test `testRemoveShowAsksFirst` | Pass | `removing_a_show_removes_everything` (PR 1) and UI test `testRemoveShowAsksFirst` passed (2026-12-28, PR 2) |
 | FR-007 | Rust: `late_refresh_cannot_restore_a_show`; generated sequences | Pass | `late_refresh_cannot_restore_a_show` and `generated_sequences_match_the_model` passed (2026-12-28, PR 1) |
-| FR-008 | Apple: UI test `testNoticeIsShown` on Library, Up Next, add and import; Manual 1 | Pending | Import: UI test `testImportShowsSummaryFirst` finds the notice on the import summary before confirming (2026-12-31, PR 3) |
-| FR-009 | Apple: source check and storage scan; Manual 9 | Pending | |
+| FR-008 | Apple: UI test `testNoticeIsShown` on Library, Up Next, add and import; Manual 1 | Pending: Manual 1 | Import: UI test `testImportShowsSummaryFirst` finds the notice on the import summary before confirming (2026-12-31, PR 3). Spec 006's notice replaces this one, on Library only: `testNoticeIsShown` passed there; Up Next has none (Revision 6, proposed) (2026-12-31, PR 4) |
+| FR-009 | Apple: source check and storage scan; Manual 9 | Pending: Manual 9 | `python3 scripts/apple.py test` passed: the source check, and three storage scans of the simulator container (0 matches for 4 sentinels each, including the search term) and kafkade-scan; macOS 27.3.1, Xcode 27.3, the `kora tests` iPhone Simulator (iOS 27.0), Rust 1.100.1 (2026-12-31, PR 4) |
 | FR-010 | `python3 scripts/check-boundaries.py`; `python3 -m unittest discover -s scripts` | Pass | `python3 scripts/check-boundaries.py` passed; `python3 -m unittest discover -s scripts` passed, 39 tests (2026-12-28, PR 2) |
 | FR-011 | Apple: `refreshesOneShowOrAll`, `nothingRefreshesUnasked` | Pass | `refreshesOneShowOrAll` and `nothingRefreshesUnasked` passed (2026-12-28, PR 2) |
 | FR-012 | Rust: `refresh_fixtures_keep_identity_and_state` | Pass | `refresh_fixtures_keep_identity_and_state` passed over all 10 pairs in `crates/kora-feed/tests/fixtures/refresh/` (2026-12-28, PR 1) |
@@ -240,17 +240,17 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-021 | Rust: `export_uses_current_titles_and_addresses`; Manual 2 | Pending: Manual 2 | `export_uses_current_titles_and_addresses` (PR 1) and `kora-ffi`'s `export_round_trips_and_leaves_private_shows_out_by_default` passed (2026-12-31, PR 3) |
 | FR-022 | Rust: `private_shows_are_left_out_by_default`; Apple: UI test `testPrivateExportChoice`; Manual 3 | Pending: Manual 3 | `private_shows_are_left_out_by_default` (PR 1), `exportLeavesPrivateShowsOutUnlessChosen` and UI test `testPrivateExportChoice` (the wording, Leave Them Out as default, Include Them, Cancel) passed (2026-12-31, PR 3) |
 | FR-023 | Apple: `temporaryFilesAreRemoved`, storage scan; Manual 9 | Pending: T074, Manual 9 | `temporaryFilesAreRemoved` passed; the storage scan and kafkade-scan of the simulator container passed, including the private test address's token (2026-12-31, PR 3). The save dialog's leftovers (research R9) need T074 on a device |
-| FR-024 | Rust: `queue_actions_table`; Apple: UI test `testBuildAndReorderUpNext` | Pending | |
-| FR-025 | Rust: `refresh_and_import_leave_up_next_alone`; generated sequences | Pending | |
-| FR-026 | Rust: `played_actions_table`; Apple: UI test `testMarkPlayedAndUnplayed` | Pending | |
+| FR-024 | Rust: `queue_actions_table`; Apple: UI test `testBuildAndReorderUpNext` | Pass | `queue_actions_table` (PR 1); `kora-ffi`'s `up_next_actions_follow_the_queue_rules`, KoraKit's `queueActionsReload` and UI test `testBuildAndReorderUpNext` (context menu, swipe, Move Up and Move Down, drag, remove) passed; macOS 27.3.1, Xcode 27.3, the `kora tests` iPhone Simulator (iOS 27.0), Rust 1.100.1 (2026-12-31, PR 4) |
+| FR-025 | Rust: `refresh_and_import_leave_up_next_alone`; generated sequences | Pass | `refresh_and_import_leave_up_next_alone` and `generated_sequences_match_the_model` passed (2026-12-28, PR 1; again 2026-12-31, PR 4) |
+| FR-026 | Rust: `played_actions_table`; Apple: UI test `testMarkPlayedAndUnplayed` | Pass | `played_actions_table` (PR 1); `kora-ffi`'s `played_actions_leave_up_next_and_start_again`, KoraKit's `playedActionsReload` and UI test `testMarkPlayedAndUnplayed` passed; macOS 27.3.1, Xcode 27.3, the `kora tests` iPhone Simulator (iOS 27.0), Rust 1.100.1 (2026-12-31, PR 4) |
 | FR-027 | Rust: `progress_and_seek_table` | Pass | `progress_and_seek_table` passed (2026-12-28, PR 1) |
 | FR-028 | Rust: `finishing_rule_table` | Pass | `finishing_rule_table` passed (2026-12-28, PR 1) |
 | FR-029 | Rust: `starting_a_played_episode_begins_again` | Pass | `starting_a_played_episode_begins_again` passed (2026-12-28, PR 1) |
-| FR-030 | Review: no playback type or call in `kora-library`, `kora-ffi` or `apple/` | Pending | |
+| FR-030 | Review: no playback type or call in `kora-library`, `kora-ffi` or `apple/` | Pass | No AVFoundation, AVPlayer, AVAudio, MediaPlayer, Now Playing, remote command, CPAL, rodio or symphonia in `crates/kora-library`, `crates/kora-ffi`, `crates/kora-store` or `apple/` outside the trust lab; `listening_actions_are_not_exported` and UI test `testProgressShowsWithoutPlayback` (no Play, Pause or Resume) passed (2026-12-31, PR 4) |
 | FR-031 | Rust: `actions_produce_adr_013_operations` | Pass | `actions_produce_adr_013_operations` passed (2026-12-28, PR 1) |
-| FR-032 | Rust: `search_folds_case_and_accents`; Apple: `searchMakesNoRequests`; Manual 4 | Pending | |
-| FR-033 | Apple: `launchMakesNoRequests`; Manual 5 | Pending | |
-| FR-034 | Apple: UI accessibility audits of every screen and state (contrast excluded until #86); Manual 6, 7, 8 | Pending | |
+| FR-032 | Rust: `search_folds_case_and_accents`; Apple: `searchMakesNoRequests`; Manual 4 | Pending: Manual 4 | `search_folds_case_and_accents` (PR 1); `kora-ffi`'s `search_folds_case_and_accents_and_groups_results`, KoraKit's `searchMakesNoRequests` and UI test `testSearchFoldsCaseAndAccents` passed; macOS 27.3.1, Xcode 27.3, the `kora tests` iPhone Simulator (iOS 27.0), Rust 1.100.1 (2026-12-31, PR 4) |
+| FR-033 | Apple: `launchMakesNoRequests`; Manual 5 | Pending: Manual 5 | `launchMakesNoRequests` passed in `python3 scripts/apple.py test` (2026-12-31, PR 4) |
+| FR-034 | Apple: UI accessibility audits of every screen and state (contrast excluded until #86); Manual 6, 7, 8 | Pending: Manual 6, 7, 8 | Every UI test's audits passed, 23 tests, including Up Next (empty and full), the show with queued and played episodes, and search results and no results (Revision 6 item 4); macOS 27.3.1, Xcode 27.3, the `kora tests` iPhone Simulator (iOS 27.0), Rust 1.100.1 (2026-12-31, PR 4) |
 | FR-035 | Manual 6 and 7, against the [actions table](contracts/screens.md#actions) | Pending | |
 | FR-036 | `cargo test -p kora-ffi --locked` `errors_carry_no_text`; Apple: source check, `feedRequestRedactsAddress` | Pass | `errors_carry_no_text` (both `kora-ffi` suites), the Apple source check and `feedRequestRedactsAddress` passed (2026-12-28, PR 2) |
 | FR-037 | The encrypted store passes the conformance suite; storage scan | Blocked: Stage 2 (#82) | |
@@ -260,11 +260,11 @@ Test names are planned; `/speckit-tasks` fixes them. "Rust" is
 | FR-041 | #105 closed, with its ADR accepted, before PR 5 | Blocked: Stage 2 (#82) | |
 | SC-001 | Rust: `refresh_fixtures_keep_identity_and_state`, `unchanged_feed_writes_nothing` | Pass | `refresh_fixtures_keep_identity_and_state` and `unchanged_feed_writes_nothing` passed (2026-12-28, PR 1) |
 | SC-002 | Rust: `pocket_casts_round_trip`; Manual 2 | Pending: Manual 2 | `pocket_casts_round_trip` (PR 1) and `kora-ffi`'s `export_round_trips_and_leaves_private_shows_out_by_default` (172 shows in, 173 back out) passed (2026-12-31, PR 3) |
-| SC-003 | Apple: storage scan after the scripted UI session; Manual 9 | Pending | |
+| SC-003 | Apple: storage scan after the scripted UI session; Manual 9 | Pending: Manual 9 | Three storage scans of the simulator container after the UI tests: 0 matches for 4 sentinels each (2026-12-31, PR 4) |
 | SC-004 | Rust: `generated_sequences_match_the_model` (10,000 seeds) | Pass | `generated_sequences_match_the_model` passed: 10,000 seeds, every tenth up to 200 actions and the rest up to 50, compared after every action (2026-12-28, PR 1) |
 | SC-005 | Apple: `requestsGoOnlyToTheShowsInvolved`; Manual 5 | Pending | |
-| SC-006 | Apple: UI accessibility audits; Manual 6 and 7 | Pending | |
-| SC-007 | Manual 10 | Pending | |
+| SC-006 | Apple: UI accessibility audits; Manual 6 and 7 | Pending: Manual 6 and 7 | As FR-034 (2026-12-31, PR 4) |
+| SC-007 | Manual 10 | Pending: Manual 10 | The Debug build's large synthetic library exists: `--kora-ui-test-large-library`, then import from the **+** menu (`largeLibraryIsTwoHundredShowsOf250Episodes` passed, 2026-12-31, PR 4) |
 | SC-008 | Manual 1, with a person new to kora | Pending | |
 | SC-009 | Offline reopening on both apps | Blocked: Stage 2 (#82) | |
 | SC-010 | At least 1,000 abrupt stops | Blocked: Stage 2 (#82) | |
@@ -366,6 +366,34 @@ Two follow-ons, so neither spec drops them:
   spec 006's PR 3 merges second adds the export sentence to that notice, with its
   test ([spec 006 research R19](../006-encrypted-library-storage/research.md#r19-backends-release-checks-and-evidence-gates-c2-f11-f9-b1-f10)).
 
+### Revision 6 (proposed 2026-12-31 by the agent, not accepted)
+
+PR 4 (Up Next, played state, progress display and search) differs from the
+plan in five small ways; no design change:
+
+1. **No notice on Up Next.** Spec 006 replaced FR-008's notice with one that
+   says where the library is kept, shown on the Library screen only (spec 006
+   contracts/refusals.md § Notices), and PR 3 already took it off Add and
+   Import. So T084's Up Next has no notice, and T087's `testNoticeIsShown` on
+   Up Next doesn't apply. On Mac the notice stays at the bottom of the sidebar,
+   under Up Next. FR-008's Verification row records the Library notice's tests.
+2. **`up_next()` returns `[EpisodeItem]`.** The boundary contract defines
+   `UpNextItem` as an `EpisodeItem`, and UniFFI has no type alias, so a second
+   record would only copy it.
+3. **The Move Up and Move Down actions are also in Up Next's context menu.**
+   They are VoiceOver actions as the contract says, but XCUITest can't invoke
+   VoiceOver's custom actions, so `testBuildAndReorderUpNext` uses the same
+   actions from the context menu. Hearing them with VoiceOver stays quickstart
+   check 7.
+4. **The search accessibility audit skips one system control.** With text in
+   the search field, the audit flags the field's own Clear text button as
+   smaller than its touch target. The system draws it, so `SearchTests` ignores
+   that one hit-area issue and fails on every other.
+5. **The Mac's Episode menu acts on the selected episode** in Up Next, an open
+   show or search results; the contract named the menu but not what it acts on.
+   The selection clears when the main area changes, and choosing in the
+   sidebar leaves a search, so the menu never acts on an episode out of view.
+
 ## Approval
 
 <!--
@@ -382,3 +410,4 @@ Two follow-ons, so neither spec drops them:
 | 2026-12-28 | Implementation | PR 2 authorized by the maintainer (`/speckit-implement` "spec 004 PR2"). PRs 3 and 4 not yet authorized. |
 | 2026-12-30 | Implementation | PR 3 authorized by the maintainer (chosen as the next PR, then `/speckit-implement`). PR 4 not yet authorized. |
 | 2026-12-31 | Revision 5 | Accepted by the maintainer: PR 3's four deviations (the Debug save-dialog label, cleanup through the dialog's binding, symbol toolbar buttons on the import summary, and its audit without Dynamic Type). |
+| 2026-12-31 | Implementation | PR 4 authorized by the maintainer ("implement PR 4"). |

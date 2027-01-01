@@ -63,12 +63,14 @@ public struct FolderProtection: FolderProtecting {
         return protector.excludeFromBackup(folder) == .applied
     }
 
-    /// The rules over a read-back report: an empty report, or one without the
-    /// folder itself, is `unreadable`; any entry not excluded from backups, or
-    /// on an iPhone without the required class, is `notHeld`.
-    static func evaluate(_ report: [URL: Inspection], root: URL, platform: Platform)
+    /// The rules over a read-back report: a folder the inspector couldn't read,
+    /// or a report without the folder itself, is `unreadable`; any entry not
+    /// excluded from backups, or on an iPhone without the required class, is
+    /// `notHeld` (spec 008 FR-006).
+    static func evaluate(_ inspection: FolderInspection, root: URL, platform: Platform)
         -> Protection
     {
+        guard case let .inspected(report) = inspection else { return .unreadable }
         guard report.keys.contains(where: { $0.path == root.path }) else { return .unreadable }
         for inspection in report.values {
             guard inspection.excludedFromBackup else { return .notHeld }

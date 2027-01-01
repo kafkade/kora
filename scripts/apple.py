@@ -74,14 +74,6 @@ MARKERS = APPLE / "KoraUITests/markers.txt"
 KAFKADE_CORE = "https://github.com/kafkade/kafkade-core"
 KAFKADE_SCAN_ROOT = TOOLS / "kafkade-scan"
 KAFKADE_SCAN = KAFKADE_SCAN_ROOT / "bin/kafkade-scan"
-# Every sheet in apple/Shared goes through KoraSheet, which covers it on
-# iPhone while kora isn't active (spec 006 FR-015).
-SHARED = APPLE / "Shared"
-KORA_SHEET = "KoraSheet.swift"
-RAW_PRESENTATIONS = [
-    ("sheet", re.compile(r"(?<![\w])sheet\(")),
-    ("fullScreenCover", re.compile(r"(?<![\w])fullScreenCover\(")),
-]
 # What a build of kora-ffi may not resolve (spec 006 research R19): OpenSSL,
 # the in-memory backend, and, in Release, the UI test write rendezvous.
 FORBIDDEN_FEATURES = ("bundled-sqlcipher-vendored-openssl", "memory-backend")
@@ -239,21 +231,6 @@ def retired_notice(source: str) -> list:
 
 def forbidden_storage(source: str) -> list:
     return [name for name, pattern in FORBIDDEN_STORAGE if pattern.search(source)]
-
-
-def raw_presentations(source: str) -> list:
-    """Sheets and full-screen covers presented without KoraSheet."""
-    return [name for name, pattern in RAW_PRESENTATIONS if pattern.search(source)]
-
-
-def raw_presentation_problems(shared: Path) -> list:
-    problems = []
-    for path in sorted(shared.rglob("*.swift")):
-        if path.name == KORA_SHEET:
-            continue
-        for name in raw_presentations(path.read_text(errors="replace")):
-            problems.append(f"{path.relative_to(shared).as_posix()}: {name}")
-    return problems
 
 
 def kafkade_tag(cargo_toml: str):
@@ -663,10 +640,6 @@ def check_sources() -> None:
     if problems:
         raise Failure("spec 004's notice that nothing is saved is retired now that the apps "
                       "save (spec 006 FR-005):\n  " + "\n  ".join(problems))
-    problems = raw_presentation_problems(SHARED)
-    if problems:
-        raise Failure("present sheets with .koraSheet, which covers them on iPhone while kora "
-                      "isn't active (spec 006 FR-015):\n  " + "\n  ".join(problems))
 
 
 def simulator() -> str:

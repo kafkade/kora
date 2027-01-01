@@ -59,6 +59,46 @@ public actor LibraryService {
         call { try library.exportSubscriptions(includePrivate: includePrivate) }
     }
 
+    /// Up Next, in order.
+    public func upNext() -> Result<[EpisodeItem], LibraryFailure> {
+        call { try library.upNext() }
+    }
+
+    /// Puts the episode first in Up Next, moving it if it's already there.
+    public func playNext(_ episode: EpisodeID) -> Result<Void, LibraryFailure> {
+        call { try library.playNext(episode: episode.bytes) }
+    }
+
+    /// Puts the episode last in Up Next, moving it if it's already there.
+    public func addToEnd(_ episode: EpisodeID) -> Result<Void, LibraryFailure> {
+        call { try library.addToEnd(episode: episode.bytes) }
+    }
+
+    /// Moves a queued episode before another, or to the end when `before` is nil.
+    public func move(_ episode: EpisodeID, before: EpisodeID?) -> Result<Void, LibraryFailure> {
+        call { try library.moveUpNext(episode: episode.bytes, before: before?.bytes) }
+    }
+
+    public func removeFromUpNext(_ episode: EpisodeID) -> Result<Void, LibraryFailure> {
+        call { try library.removeFromUpNext(episode: episode.bytes) }
+    }
+
+    /// Marks the episode played; it leaves Up Next.
+    public func markPlayed(_ episode: EpisodeID) -> Result<Void, LibraryFailure> {
+        call { try library.markPlayed(episode: episode.bytes) }
+    }
+
+    /// Marks the episode unplayed, from the start.
+    public func markUnplayed(_ episode: EpisodeID) -> Result<Void, LibraryFailure> {
+        call { try library.markUnplayed(episode: episode.bytes) }
+    }
+
+    /// Shows and episodes whose titles contain `text`, ignoring capitals and
+    /// accents. Makes no request.
+    public func search(_ text: String) -> Result<SearchResults, LibraryFailure> {
+        call { try library.search(text: text) }
+    }
+
     /// What to retrieve to refresh a show. Its address is wrapped at once in a
     /// redacting `FeedRequest`.
     func beginRefresh(_ show: ShowID) -> Result<RefreshTicket, LibraryFailure> {
