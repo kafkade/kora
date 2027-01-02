@@ -116,7 +116,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The kora mark, and the iPhone and Mac development apps' icon, gain a tinted
   page turning behind the fold; the fold and ember move left to make room,
   with their shapes unchanged.
-- kora uses kafkade-core v0.4.0. While kora has its library open it holds the
+- kora uses kafkade-core v0.4.1. While kora has its library open it holds the
   library's shared lease, so another kafkade tool waits for it, and a second
   copy of kora reports that the library is busy, as before. A library this
   build has opened can't be opened by earlier builds (spec 008).
