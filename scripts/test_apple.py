@@ -322,7 +322,7 @@ class KafkadeScanTests(unittest.TestCase):
                  'tag = "v0.3.0", version = "0.3.0" }\n')
         self.assertEqual(APPLE.kafkade_tag(cargo), "v0.3.0")
         self.assertIsNone(APPLE.kafkade_tag("[workspace]\n"))
-        self.assertEqual(APPLE.kafkade_tag((APPLE.ROOT / "Cargo.toml").read_text()), "v0.4.0")
+        self.assertEqual(APPLE.kafkade_tag((APPLE.ROOT / "Cargo.toml").read_text()), "v0.4.1")
 
     def test_markers_suit_kafkade_scan(self):
         self.assertEqual(APPLE.marker_problems("# c\nKORAUITESTCONTENT\n"), [])
