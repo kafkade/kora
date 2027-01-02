@@ -86,7 +86,10 @@ create `apple/Config/Local.xcconfig` (ignored) with your
 identifier, such as `KORA_BUNDLE_ID = dev.<name>.kora`: only the maintainer's
 team signs `com.kafkade.kora` (ADR-010), and the scripts refuse other
 `com.kafkade.` identifiers. Tests use a dedicated `kora tests` simulator, so
-they don't disturb other projects' simulators.
+they don't disturb other projects' simulators. Other projects' UI tests on the
+same Mac still slow kora's and can drop keystrokes, so check
+`ps aux | grep xcodebuild` before `apple.py test`, and rerun a UI test that
+fails only while others run before treating it as a bug.
 
 ## Contribution practices
 
